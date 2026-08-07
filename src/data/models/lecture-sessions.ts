@@ -16,8 +16,8 @@ export const LectureSessions = {
         const [newSession] = await db.insert(lectureSessions).values(data).returning();
         return newSession;
     },
-    getByCourseId: async (courseId: number) => {
-        const courseSessions = await db.select().from(lectureSessions).where(eq(lectureSessions.courseId, courseId));
+    getByCourseId: async (courseCode: string) => {
+        const courseSessions = await db.select().from(lectureSessions).where(eq(lectureSessions.courseCode, courseCode));
         return courseSessions;
     },
     getAttendanceRooms: async (id: number) => {
@@ -41,7 +41,7 @@ export const LectureSessions = {
         const [newRecord] = await db.insert(attendanceRecords).values({
             sessionId: id,
             studentId: studentId,
-            attendanceRecord: attendanceRecord,
+            record: attendanceRecord,
         }).returning({ recordId: attendanceRecords.id });
         return newRecord;
     },

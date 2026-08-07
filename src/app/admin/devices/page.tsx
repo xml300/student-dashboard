@@ -17,7 +17,7 @@ export default async function DevicesManagementPage() {
   const devices: Device[] = dbDevices.map((dbDevice) => ({
     id: dbDevice.id,
     name: `Device ${dbDevice.id}`,
-    type: dbDevice.deviceType ?? 'Unknown',
+    type: dbDevice.type ?? 'Unknown',
     model: 'Unknown Model',
     owner: 'Unknown Owner',
     status: (dbDevice.status as 'online' | 'offline' | 'maintenance') ?? 'offline',

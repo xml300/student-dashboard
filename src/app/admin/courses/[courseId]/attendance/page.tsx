@@ -124,7 +124,7 @@ const AttendancePage = () => {
               const newSession = await api.post<LectureSession>(`/admin/lectureSessions`, { courseId });
               const records = await api.get<AttendanceRecord[]>(`/admin/attendance/${courseId}`);
 
-              const createdSession = records.find((s: AttendanceRecord) => s.id === newSession.id || s.date === newSession.sessionDatetime?.toISOString());
+              const createdSession = records.find((s: AttendanceRecord) => s.id === newSession.id || s.date === newSession.startedAt?.toISOString());
               if (createdSession) {
                 setAttendanceRecords([createdSession]);
                 setNewSessionDisabled(true);

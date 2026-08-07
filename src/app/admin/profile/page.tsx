@@ -25,41 +25,41 @@ export default async function LecturerProfilePage() {
   
   const courseRows = await db.select({ course: courses, assignment: courseAssignments })
     .from(courses)
-    .innerJoin(courseAssignments, eq(courseAssignments.courseId, courses.id))
+    .innerJoin(courseAssignments, eq(courseAssignments.courseCode, courses.code))
     .where(eq(courseAssignments.lecturerId, lecturerId));
 
   
   const coursesData = await Promise.all(courseRows.map(async ({ course }) => {
-    const enrollments = await db.select().from(studentEnrollments).where(eq(studentEnrollments.courseId, course.id));
+    const enrollments = await db.select().from(studentEnrollments).where(eq(studentEnrollments.courseCode, course.code));
     const students = enrollments.length;
-    const sessions = await db.select().from(lectureSessions).orderBy(desc(lectureSessions.sessionDatetime)).where(eq(lectureSessions.courseId, course.id));
+    const sessions = await db.select().from(lectureSessions).orderBy(desc(lectureSessions.startedAt)).where(eq(lectureSessions.courseCode, course.code));
     const attendanceRate = 0; 
     let nextSession;
-    if (sessions.length > 0 && sessions[0].sessionDatetime) {
-        nextSession = new Date(sessions[0].sessionDatetime);
+    if (sessions.length > 0 && sessions[0].startedAt) {
+        nextSession = new Date(sessions[0].startedAt);
         nextSession.setDate(nextSession.getDate() + 7);
     }
     const recentSessionsData = sessions.map(s => ({
       id: s.id.toString(),
-      course: course.courseName,
-      date: s.sessionDatetime?.toDateString() || '',
-      time: s.sessionDatetime?.toTimeString() || '',
+      course: course.name,
+      date: s.startedAt?.toDateString() || '',
+      time: s.startedAt?.toTimeString() || '',
       attendance: '0%', 
       rate: 0, 
-      sessionDatetime: s.sessionDatetime?.toISOString() || '',
+      sessionDatetime: s.startedAt?.toISOString() || '',
       attendees: 0, 
       totalStudents: students,
     }));
     return {
-      id: course.courseCode,
-      name: course.courseName,
-      title: course.courseName,
+      id: course.code,
+      name: course.name,
+      title: course.name,
       students,
       semester: course.semester,
-      description: course.courseDesc,
-      credits: course.courseUnit,
+      description: course.desc,
+      credits: course.unit,
       devices: 0, 
-      lastAttendance: sessions[0]?.sessionDatetime?.toDateString() || '', 
+      lastAttendance: sessions[0]?.startedAt?.toDateString() || '', 
       nextSession: nextSession?.toDateString() || '',
       recentSessions: recentSessionsData, 
       status: course.status,
@@ -70,18 +70,18 @@ export default async function LecturerProfilePage() {
   const devices = await db.select().from(authorizedDevices).where(eq(authorizedDevices.userId, lecturerId));
 
   
-  const courseIds = courseRows.map(c => c.course.id);
+  const courseIds = courseRows.map(c => c.course.code);
   const recentSessionsRaw = courseIds.length > 0 
-    ? await db.select().from(lectureSessions).where(inArray(lectureSessions.courseId, courseIds)).orderBy(desc(lectureSessions.sessionDatetime)).limit(5)
+    ? await db.select().from(lectureSessions).where(inArray(lectureSessions.courseCode, courseIds)).orderBy(desc(lectureSessions.startedAt)).limit(5)
     : [];
   const recentSessions = recentSessionsRaw.map(s => ({
     id: s.id,
-    course: courseRows.find(c => c.course.id === s.courseId)?.course.courseName || '',
-    date: s.sessionDatetime?.toDateString() || '',
-    time: s.sessionDatetime?.toTimeString() || '',
+    course: courseRows.find(c => c.course.code === s.courseCode)?.course.name || '',
+    date: s.startedAt?.toDateString() || '',
+    time: s.startedAt?.toTimeString() || '',
     attendance: '0%', 
     rate: 0, 
-    sessionDatetime: s.sessionDatetime ? new Date(s.sessionDatetime) : new Date(),
+    sessionDatetime: s.startedAt ? s.startedAt : new Date(),
     attendees: 0, 
     totalStudents: 0, 
   }));
@@ -89,7 +89,7 @@ export default async function LecturerProfilePage() {
   
   const lecturerProfile = {
     id: lecturer.id,
-    name: user?.username || '',
+    name: user.username || '',
     title: '',
     department: '', 
     email: '', 

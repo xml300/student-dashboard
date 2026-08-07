@@ -9,16 +9,16 @@ const ScheduleServer = async () => {
   const schedule = await db
     .select({
       id: lectureSessions.id,
-      title: courses.courseName,
-      date: lectureSessions.sessionDatetime,
-      startTime: lectureSessions.sessionDatetime,
-      endTime: lectureSessions.sessionDatetime, 
-      location: courses.courseName, 
-      type: courses.courseCode,
-      courseCode: courses.courseCode,
+      title: courses.name,
+      date: lectureSessions.startedAt,
+      startTime: lectureSessions.startedAt,
+      endTime: lectureSessions.endedAt, 
+      location: courses.name, 
+      type: courses.code,
+      courseCode: courses.code,
     })
     .from(lectureSessions)
-    .leftJoin(courses, eq(lectureSessions.courseId, courses.id));
+    .leftJoin(courses, eq(lectureSessions.courseCode, courses.code));
 
   const formatted = schedule.map((event) => ({
     ...event,

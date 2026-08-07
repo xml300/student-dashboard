@@ -14,41 +14,33 @@ export async function getCourses({ studentId }: { studentId?: number } = {}) {
   if (studentId) {
     const allCourses = await db
       .select({
-        id: courses.courseCode,
-        courseId: courses.id,
-        name: courses.courseName,
-        title: courses.courseName,
-        description: courses.courseDesc,
+        id: courses.code,
+        name: courses.name,
+        title: courses.name,
+        description: courses.desc,
         semester: courses.semester,
         status: courses.status,
         students: countDistinct(studentEnrollments.studentId),
-        credits: courses.courseUnit,
+        credits: courses.unit,
         activeSessionId: max(lectureSessions.id),
-        activeSessionDatetime: max(lectureSessions.sessionDatetime)
+        activeSessionDatetime: max(lectureSessions.startedAt)
       })
       .from(courses)
-      .innerJoin(lectureSessions, eq(lectureSessions.courseId, courses.id))
-      .leftJoin(studentEnrollments, eq(studentEnrollments.courseId, courses.id))
-      .groupBy(courses.courseCode,
-        courses.id,
-        courses.courseName,
-        courses.courseDesc,
-        courses.semester,
-        courses.status,
-        courses.courseUnit,
-      )
+      .innerJoin(lectureSessions, eq(lectureSessions.courseCode, courses.code))
+      .leftJoin(studentEnrollments, eq(studentEnrollments.courseCode, courses.code))
+      .groupBy(courses.code)
       .where(eq(studentEnrollments.studentId, studentId));
     return allCourses;
   }
   const allCourses = db
     .select({
-      id: courses.courseCode,
-      name: courses.courseName,
-      title: courses.courseName,
-      description: courses.courseDesc,
+      id: courses.code,
+      name: courses.name,
+      title: courses.name,
+      description: courses.desc,
       semester: courses.semester,
       status: courses.status,
-      credits: courses.courseUnit
+      credits: courses.unit
     })
     .from(courses);
   return allCourses;

@@ -29,11 +29,11 @@ const SessionDetailsPage = async ({ params }: { params: Promise<{ courseId: stri
 
   return (
     <div>
-      <PageHeading title={`Session Report - ${session.sessionDatetime ? formatter.format(new Date(session.sessionDatetime)) : 'N/A'}`} />
+      <PageHeading title={`Session Report - ${session.startedAt ? formatter.format(new Date(session.startedAt)) : 'N/A'}`} />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
         <div className="bg-card-background p-4 rounded-lg border border-border-color">
           <h3 className="text-lg font-medium mb-2">Session Details</h3>
-          <p><strong>Date:</strong> {session.sessionDatetime ? formatter.format(new Date(session.sessionDatetime)) : 'N/A'}</p>
+          <p><strong>Date:</strong> {session.startedAt ? formatter.format(new Date(session.startedAt)) : 'N/A'}</p>
         </div>
         <div className="bg-card-background p-4 rounded-lg border border-border-color">
           <h3 className="text-lg font-medium mb-2">Attendance Summary</h3>

@@ -47,10 +47,10 @@ const main = async () => {
 
     for (const course of courseData) {
         const newCourse = await db.insert(courses).values({
-            courseName: course.name,
-            courseCode: course.code,
-            courseDesc: faker.lorem.sentence(),
-            courseUnit: course.unit,
+            name: course.name,
+            code: course.code,
+            desc: faker.lorem.sentence(),
+            unit: course.unit,
             semester: course.semester,
             status: 'Active',
         }).returning();
@@ -64,7 +64,7 @@ const main = async () => {
         for (const course of coursesToEnroll) {
             await db.insert(studentEnrollments).values({
                 studentId: student.id,
-                courseId: course.id,
+                courseCode: course.code,
                 enrollmentStatus: 'Ongoing',
             });
         }
@@ -74,21 +74,21 @@ const main = async () => {
     for (const course of courseList) {
         for (let i = 0; i < 5; i++) {
             const newSession = await db.insert(lectureSessions).values({
-                courseId: course.id,
-                sessionDatetime: faker.date.recent({ days: 30 }),
+                courseCode: course.code,
+                startedAt: faker.date.recent({ days: 30 }),
                 duration: faker.number.int({ min: 60, max: 120 }),
             }).returning();
 
             const enrolledStudents = await db.select()
                 .from(studentEnrollments)
-                .where(eq(studentEnrollments.courseId, course.id!))
+                .where(eq(studentEnrollments.courseCode, course.code!))
                 .innerJoin(students, eq(students.id, studentEnrollments.studentId));
 
             for (const enrollment of enrolledStudents) {
                 await db.insert(attendanceRecords).values({
                     sessionId: newSession[0].id,
                     studentId: enrollment.students.id,
-                    attendanceRecord: faker.helpers.arrayElement([0, 1]),
+                    record: faker.helpers.arrayElement([0, 1]),
                 });
             }
         }
@@ -98,8 +98,8 @@ const main = async () => {
     for (const student of studentList) {
         await db.insert(authorizedDevices).values({
             userId: student.userId,
-            deviceUUID: faker.string.uuid(),
-            deviceType: faker.helpers.arrayElement(['Laptop', 'Phone']),
+            uuid: faker.string.uuid(),
+            type: faker.helpers.arrayElement(['Laptop', 'Phone']),
             status: 'Authorized',
         });
     }
