@@ -24,21 +24,21 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: "No Lecturer Assigned" }, { status: 401 });
   }
 
-  const { courseName, courseCode, courseDesc, courseUnit, semester, status } = await req.json();
-  if (!courseName || !courseCode || !courseDesc) {
+  const { name, code, desc, unit, semester, status } = await req.json();
+  if (!name || !code || !desc) {
     return NextResponse.json({ success: false, error: "Missing required fields" }, { status: 400 });
   }
   
-  const existing = await Courses.getByCode(courseCode);
+  const existing = await Courses.getByCode(code);
   if (existing) {
     return NextResponse.json({ success: false, error: "Course already exists" }, { status: 409 });
   }
   
   const course = await Courses.create({
-    courseName,
-    courseCode,
-    courseDesc,
-    courseUnit,
+    name,
+    code,
+    desc,
+    unit,
     status,
     semester
   });
@@ -47,13 +47,13 @@ export async function POST(req: Request) {
   await Activities.create({
     category: "Course Management",
     action: "Created new course",
-    affectedItem: courseCode,
-    details: `Course '${courseName}' created by lecturer ${user.lecturerId}`
+    affectedItem: code,
+    details: `Course '${name}' created by lecturer ${user.lecturerId}`
   });
 
-  await Lecturers.assignCourse(user.lecturerId, course.id);
+  await Lecturers.assignCourse(user.lecturerId, course.code);
 
   return NextResponse.json({ success: true, data: {
-    course: { name: courseName, id: courseCode, description: courseDesc, credits: courseUnit, status, semester }
+    course: { name: name, code: code, description: desc, credits: unit, status, semester }
   }});
 }

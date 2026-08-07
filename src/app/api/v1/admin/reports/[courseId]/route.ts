@@ -8,13 +8,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{courseId
 
   
   const sessions = await db
-    .select({ sessionId: lectureSessions.id, sessionDatetime: lectureSessions.sessionDatetime })
+    .select({ sessionId: lectureSessions.id, sessionDatetime: lectureSessions.startedAt })
     .from(lectureSessions)
-    .innerJoin(courses, eq(lectureSessions.courseId, courses.id))
-    .where(eq(courses.courseCode, courseId))
-    .orderBy(desc(lectureSessions.sessionDatetime));
+    .innerJoin(courses, eq(lectureSessions.courseCode, courses.code))
+    .where(eq(courses.code, courseId))
+    .orderBy(desc(lectureSessions.startedAt));
 
-  if (!sessions.length) {
+  if (sessions.length === 0) {
     return NextResponse.json({ records: [], summary: {} });
   }
 
@@ -24,9 +24,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{courseId
       recordId: attendanceRecords.id,
       sessionId: attendanceRecords.sessionId,
       studentId: attendanceRecords.studentId,
-      attendanceRecord: attendanceRecords.attendanceRecord,
-      markedAt: attendanceRecords.markedAt,
-      sessionDatetime: lectureSessions.sessionDatetime,
+      record: attendanceRecords.record,
+      recordedAt: attendanceRecords.recordedAt,
+      sessionCreatedAt: lectureSessions.createdAt,
       username: users.username,
       matricNo: students.matricNo,
     })
@@ -34,8 +34,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{courseId
     .innerJoin(lectureSessions, eq(attendanceRecords.sessionId, lectureSessions.id))
     .innerJoin(students, eq(attendanceRecords.studentId, students.id))
     .innerJoin(users, eq(students.userId, users.id))
-    .innerJoin(courses, eq(lectureSessions.courseId, courses.id))
-    .where(eq(courses.courseCode, courseId));
+    .innerJoin(courses, eq(lectureSessions.courseCode, courses.code))
+    .where(eq(courses.code, courseId));
 
   
   const uniqueAttendance = Object.values(
@@ -47,16 +47,16 @@ export async function GET(_req: Request, { params }: { params: Promise<{courseId
 
   
   const records = uniqueAttendance.map(record => ({
-    date: record.sessionDatetime,
+    date: record.sessionCreatedAt,
     studentName: record.username || record.matricNo,
     studentId: record.studentId,
     matricNo: record.matricNo,
-    scheduledTime: record.sessionDatetime,
-    checkInTime: record.markedAt,
+    scheduledTime: record.sessionCreatedAt,
+    checkInTime: record.recordedAt,
     status:
-      record.attendanceRecord === 1 ? 'Present' :
-      record.attendanceRecord === 0 ? 'Absent' :
-      record.attendanceRecord === null ? 'Excused' :
+      record.record === 1 ? 'Present' :
+      record.record === 0 ? 'Absent' :
+      record.record === null ? 'Excused' :
       '',
     notes: '', 
   }));

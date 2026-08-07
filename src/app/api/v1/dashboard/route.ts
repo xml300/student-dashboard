@@ -2,31 +2,29 @@ import { NextResponse } from 'next/server';
 import { db } from '@/data/db';
 import { and, eq, count } from 'drizzle-orm';
 import { attendanceRecords, lectureSessions, courses, students, authorizedDevices, users } from '@/data/db/schema';
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUser, getCurrentUserRequired } from '@/lib/auth';
 import { withErrorHandling } from '@/utils/api';
 import { Students } from '@/data/models/students';
+import { AuthorizedDevices } from '@/data/models/authorized-devices';
 
 export const GET = withErrorHandling(async () => {
-    const user = await getCurrentUser();
-    if (!user || !user.matricNo) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const user = await getCurrentUserRequired();
     const studentId = user.studentId;
-    if(!studentId){
-        return NextResponse.json({error: 'Student not found'}, {status: 404});
+    if (!studentId) {
+        return NextResponse.json({ error: { code: 403, message: 'Forbidden' } }, { status: 403 });
     }
-     
-    const student= await Students.getByRegNo(user.matricNo);
+
+    const student = await Students.getByUserId(user.id);
     if (!student) {
-        return NextResponse.json({ error: 'Student not found' }, { status: 404 });
+        return NextResponse.json({ error: { code: 404, message: 'Student not found' } }, { status: 404 });
     }
 
 
-    const totalClassesResult = await db.select({ value: count() }).from(lectureSessions);
-    const attendedClassesResult = await db.select({ value: count() }).from(attendanceRecords).where(and(eq(attendanceRecords.studentId, studentId), eq(attendanceRecords.attendanceRecord, 1)));
+    const [totalClassesResult] = await db.select({ value: count() }).from(lectureSessions);
+    const [attendedClassesResult] = await db.select({ value: count() }).from(attendanceRecords).where(and(eq(attendanceRecords.studentId, studentId), eq(attendanceRecords.record, 1)));
 
-    const total = totalClassesResult[0].value;
-    const attended = attendedClassesResult[0].value;
+    const total = totalClassesResult.value;
+    const attended = attendedClassesResult.value;
     const missed = total - attended;
     const attendanceRate = total > 0 ? (attended / total) * 100 : 0;
 
@@ -38,38 +36,41 @@ export const GET = withErrorHandling(async () => {
     ];
 
     const upcomingSessions = await db.select().from(lectureSessions)
-        .leftJoin(courses, eq(lectureSessions.courseId, courses.id))
-        .orderBy(lectureSessions.sessionDatetime)
+        .leftJoin(courses, eq(lectureSessions.courseCode, courses.code))
+        .orderBy(lectureSessions.startedAt)
         .limit(2);
 
     const attendanceNotifications = upcomingSessions.map(s => ({
-        message: `You have an attendance session in ${s.courses?.courseName}`,
-        time: new Date(s.lecture_sessions.sessionDatetime || "").toLocaleTimeString()
+        message: `You have an attendance session in ${s.courses?.name}`,
+        time: new Date(s.lecture_sessions.startedAt || "").toLocaleTimeString()
     }));
 
     const attendanceHistory = await db.select().from(attendanceRecords)
         .leftJoin(lectureSessions, eq(attendanceRecords.sessionId, lectureSessions.id))
-        .leftJoin(courses, eq(lectureSessions.courseId, courses.id))
+        .leftJoin(courses, eq(lectureSessions.courseCode, courses.code))
         .where(eq(attendanceRecords.studentId, studentId))
-        .orderBy(lectureSessions.sessionDatetime)
+        .orderBy(lectureSessions.startedAt)
         .limit(4);
 
     const attendanceActivity = attendanceHistory.map(h => ({
-        detail: `${h.attendance_records.attendanceRecord === 1 ? 'Marked present in' : 'Missed class in'} ${h.courses?.courseName}`,
-        time: `${new Date(h.lecture_sessions?.sessionDatetime || "").toDateString()}, ${new Date(h.lecture_sessions?.sessionDatetime || "").toLocaleTimeString()}`
+        detail: `${h.attendance_records.record === 1 ? 'Marked present in' : 'Missed class in'} ${h.courses?.name}`,
+        time: `${new Date(h.lecture_sessions?.startedAt || "").toDateString()}, ${new Date(h.lecture_sessions?.startedAt || "").toLocaleTimeString()}`
     }));
 
-    const authorizedDevice = await db.select().from(authorizedDevices).where(eq(authorizedDevices.userId, user.id)).limit(1);
+    const authorizedDevices = await AuthorizedDevices.getByUserId(user.id);
 
     return NextResponse.json({
-        regNo: user.matricNo,
-        attendanceStats,
-        attendanceNotifications,
-        attendanceActivity,
-        deviceInfo: authorizedDevice.length > 0 ? {
-            name: authorizedDevice[0].deviceType,
-            id: authorizedDevice[0].deviceUUID,
-            lastActive: new Date(authorizedDevice[0].updatedAt || "").toLocaleString()
-        } : null
+        success: true,
+        data: {
+            regNo: user.matricNo,
+            attendanceStats,
+            attendanceNotifications,
+            attendanceActivity,
+            deviceInfo: authorizedDevices.length > 0 ? {
+                name: authorizedDevices[0].type,
+                id: authorizedDevices[0].uuid,
+                lastActive: new Date(authorizedDevices[0].updatedAt || "").toLocaleString()
+            } : null
+        }
     });
 });

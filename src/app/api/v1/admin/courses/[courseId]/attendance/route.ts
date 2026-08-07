@@ -19,9 +19,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ courseI
   const latestSession = await db
     .select({ sessionId: lectureSessions.id })
     .from(lectureSessions)
-    .innerJoin(courses, eq(lectureSessions.courseId, courses.id))
-    .where(eq(courses.courseCode, courseId))
-    .orderBy(desc(lectureSessions.sessionDatetime))
+    .innerJoin(courses, eq(lectureSessions.courseCode, courses.code))
+    .where(eq(courses.code, courseId))
+    .orderBy(desc(lectureSessions.createdAt))
     .limit(1);
 
   if (!latestSession.length) {
@@ -34,9 +34,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ courseI
       recordId: attendanceRecords.id,
       sessionId: attendanceRecords.sessionId,
       studentId: attendanceRecords.studentId,
-      attendanceRecord: attendanceRecords.attendanceRecord,
-      markedAt: attendanceRecords.markedAt,
-      sessionDatetime: lectureSessions.sessionDatetime,
+      record: attendanceRecords.record,
+      recordedAt: attendanceRecords.recordedAt,
+      sessionCreatedAt: lectureSessions.createdAt,
       username: users.username,
       matricNo: students.matricNo,
     })
@@ -47,8 +47,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ courseI
     )
     .innerJoin(students, eq(attendanceRecords.studentId, students.id))
     .innerJoin(users, eq(students.userId, users.id))
-    .innerJoin(courses, eq(lectureSessions.courseId, courses.id))
-    .where(and(eq(courses.courseCode, courseId), eq(attendanceRecords.sessionId, latestSessionId)));
+    .innerJoin(courses, eq(lectureSessions.courseCode, courses.code))
+    .where(and(eq(courses.code, courseId), eq(attendanceRecords.sessionId, latestSessionId)));
 
 
   const uniqueAttendance = Object.values(
@@ -59,13 +59,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ courseI
   );
 
   const groupedBySession = uniqueAttendance.reduce((acc, record) => {
-    const { sessionId, sessionDatetime, recordId, ...rest } = record;
+    const { sessionId, sessionCreatedAt, recordId, ...rest } = record;
     if (sessionId !== null) {
       if (!acc[sessionId]) {
         acc[sessionId] = {
           id: sessionId,
           recordId: recordId,
-          date: sessionDatetime,
+          date: sessionCreatedAt,
           session: `Session ${sessionId}`,
           records: [],
         };
@@ -74,8 +74,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ courseI
         studentId: rest.studentId,
         studentName: rest.username || rest.matricNo,
         matricNo: rest.matricNo,
-        attendanceRecord: rest.attendanceRecord,
-        time: rest.markedAt,
+        attendanceRecord: rest.record,
+        time: rest.recordedAt,
       });
     }
     return acc;
@@ -108,7 +108,7 @@ export async function PATCH(request: NextRequest) {
   if (!record) return NextResponse.json({ success: false, error: "Record not Found" }, { status: 404 });
 
   await AttendanceRecords.update(recordId, {
-    attendanceRecord: attendanceRecord
+    record: attendanceRecord
   });
 
   return NextResponse.json({ success: true, message: "Edit Successful" }, { status: 200 });

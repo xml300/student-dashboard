@@ -18,5 +18,5 @@ async function getStudents() {
 
 export async function GET(){
     const students = await getStudents();
-    return NextResponse.json(students);
+    return NextResponse.json({success: true, data: students});
 }

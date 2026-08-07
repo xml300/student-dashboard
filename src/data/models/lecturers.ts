@@ -42,19 +42,19 @@ export const Lecturers = {
         return lecturer;
     },
     getCourses: async (id: number) => {
-        const lecturerCourses = await db.select().from(courses).innerJoin(courseAssignments, eq(courses.id, courseAssignments.courseId)).where(eq(courseAssignments.lecturerId, id));
+        const lecturerCourses = await db.select().from(courses).innerJoin(courseAssignments, eq(courses.code, courseAssignments.courseCode)).where(eq(courseAssignments.lecturerId, id));
         return lecturerCourses;
     },
-    isAssignedCourse: async (id: number, courseId: number) => {
-        const [course] = await db.select().from(courseAssignments).where(and(eq(courseAssignments.lecturerId, id), eq(courseAssignments.courseId, courseId))).limit(1);
+    isAssignedCourse: async (id: number, courseCode: string) => {
+        const [course] = await db.select().from(courseAssignments).where(and(eq(courseAssignments.lecturerId, id), eq(courseAssignments.courseCode, courseCode))).limit(1);
         return !!course;
     },
-    assignCourse: async (id: number, courseId: number) => {
-        const [course] = await db.insert(courseAssignments).values({ lecturerId: id, courseId }).returning();
+    assignCourse: async (id: number, courseCode: string) => {
+        const [course] = await db.insert(courseAssignments).values({ lecturerId: id, courseCode: courseCode }).returning();
         return course;
     },
-    unassignCourse: async (id: number, courseId: number) => {
-        const [course] = await db.delete(courseAssignments).where(and(eq(courseAssignments.lecturerId, id), eq(courseAssignments.courseId, courseId))).returning();
+    unassignCourse: async (id: number, courseCode: string) => {
+        const [course] = await db.delete(courseAssignments).where(and(eq(courseAssignments.lecturerId, id), eq(courseAssignments.courseCode, courseCode))).returning();
         return course;
     },
     update: async (id: number, data: Partial<Lecturer>) => {

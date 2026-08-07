@@ -8,55 +8,55 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     try {
         const courseDetails = await db.select({
-            courseId: courses.id,
-            courseName: courses.courseName,
-            courseCode: courses.courseCode,
-            courseDesc: courses.courseDesc,
-            courseUnit: courses.courseUnit,
+            courseId: courses.code,
+            courseName: courses.name,
+            courseCode: courses.code,
+            courseDesc: courses.desc,
+            courseUnit: courses.unit,
             semester: courses.semester,
             students: countDistinct(studentEnrollments.studentId),
         })
             .from(courses)
-            .leftJoin(studentEnrollments, eq(studentEnrollments.courseId, courses.id))
-            .where(eq(courses.courseCode, courseId))
-            .groupBy(courses.id);
+            .leftJoin(studentEnrollments, eq(studentEnrollments.courseCode, courses.code))
+            .where(eq(courses.code, courseId))
+            .groupBy(courses.code);
 
         if (courseDetails.length === 0) {
             return NextResponse.json({ error: 'Course not found' }, { status: 404 });
         }
 
         const attendanceRateResult = await db.select({
-            attendanceRate: sql<number>`avg(${attendanceRecords.attendanceRecord}) * 100`,
+            attendanceRate: sql<number>`avg(${attendanceRecords.record}) * 100`,
         })
             .from(attendanceRecords)
             .leftJoin(lectureSessions, eq(attendanceRecords.sessionId, lectureSessions.id))
-            .where(eq(lectureSessions.courseId, courseDetails[0].courseId));
+            .where(eq(lectureSessions.courseCode, courseDetails[0].courseId));
 
         const lastAttendanceResult = await db.select({
-            lastAttendance: max(lectureSessions.sessionDatetime),
+            lastAttendance: max(lectureSessions.startedAt),
         })
             .from(lectureSessions)
-            .where(eq(lectureSessions.courseId, courseDetails[0].courseId));
+            .where(eq(lectureSessions.courseCode, courseDetails[0].courseId));
 
         const nextSessionResult = await db.select({
-            nextSession: lectureSessions.sessionDatetime,
+            nextSession: lectureSessions.startedAt,
         })
             .from(lectureSessions)
-            .where(and(eq(lectureSessions.courseId, courseDetails[0].courseId), sql`${lectureSessions.sessionDatetime} > NOW()`))
-            .orderBy(lectureSessions.sessionDatetime)
+            .where(and(eq(lectureSessions.courseCode, courseDetails[0].courseId), sql`${lectureSessions.startedAt} > NOW()`))
+            .orderBy(lectureSessions.startedAt)
             .limit(1);
 
         const recentSessionsResult = await db.select({
-            date: lectureSessions.sessionDatetime,
+            date: lectureSessions.startedAt,
             attendees: countDistinct(attendanceRecords.studentId),
-            totalStudents: sql<number>`(SELECT count(*) FROM ${studentEnrollments} WHERE ${studentEnrollments.courseId} = ${courseDetails[0].courseId})`,
-            rate: sql<string>`(CAST(count(DISTINCT ${attendanceRecords.studentId}) AS REAL) / (SELECT count(*) FROM ${studentEnrollments} WHERE ${studentEnrollments.courseId} = ${courseDetails[0].courseId}) * 100) || '%'`,
+            totalStudents: sql<number>`(SELECT count(*) FROM ${studentEnrollments} WHERE ${studentEnrollments.courseCode} = ${courseDetails[0].courseId})`,
+            rate: sql<string>`(CAST(count(DISTINCT ${attendanceRecords.studentId}) AS REAL) / (SELECT count(*) FROM ${studentEnrollments} WHERE ${studentEnrollments.courseCode} = ${courseDetails[0].courseId}) * 100) || '%'`,
         })
             .from(lectureSessions)
             .leftJoin(attendanceRecords, eq(lectureSessions.id, attendanceRecords.sessionId))
-            .where(eq(lectureSessions.courseId, courseDetails[0].courseId))
+            .where(eq(lectureSessions.courseCode, courseDetails[0].courseId))
             .groupBy(lectureSessions.id)
-            .orderBy(desc(lectureSessions.sessionDatetime))
+            .orderBy(desc(lectureSessions.startedAt))
             .limit(3);
 
         const course = {

@@ -23,16 +23,16 @@ export async function GET(req: Request, context: { params: Promise<{ deviceId: s
     
     let assignedCourses: string[] = [];
     if (device.userId) {
-      const assignments = await db.select({ courseId: courseAssignments.courseId })
+      const assignments = await db.select({ courseCode: courseAssignments.courseCode })
         .from(courseAssignments)
         .where(eq(courseAssignments.lecturerId, device.userId));
-      if (assignments.length) {
-        const courseIds = assignments.map(a => a.courseId).filter((id): id is number => typeof id === 'number');
+      if (assignments.length > 0) {
+        const courseIds = assignments.map(a => a.courseCode).filter((id): id is string => typeof id === 'string');
         
         const courseRows = courseIds.length > 0
-          ? await db.select({ name: courses.courseName, code: courses.courseCode })
+          ? await db.select({ name: courses.name, code: courses.code })
             .from(courses)
-            .where(inArray(courses.id, courseIds))
+            .where(inArray(courses.code, courseIds))
           : [];
         assignedCourses = courseRows.map(c => `${c.code} - ${c.name}`);
       }
@@ -43,7 +43,7 @@ export async function GET(req: Request, context: { params: Promise<{ deviceId: s
     let recentActivity: NewActivity[] = [];
     const deviceActivities = await db.select()
       .from(activities)
-      .where(eq(activities.affectedItem, device.deviceUUID))
+      .where(eq(activities.affectedItem, device.uuid))
       .orderBy(desc(activities.timestamp))
       .limit(5);
     if (deviceActivities.length) {
@@ -57,18 +57,18 @@ export async function GET(req: Request, context: { params: Promise<{ deviceId: s
     } else if (device.userId) {
       
       const sessions = await db.select({
-        event: lectureSessions.sessionDatetime,
-        courseId: lectureSessions.courseId,
+        event: lectureSessions.startedAt,
+        courseCode: lectureSessions.courseCode,
         sessionId: lectureSessions.id
       })
         .from(lectureSessions)
-        .leftJoin(courseAssignments, eq(courseAssignments.courseId, lectureSessions.courseId))
+        .leftJoin(courseAssignments, eq(courseAssignments.courseCode, lectureSessions.courseCode))
         .leftJoin(lecturers, eq(lecturers.id, courseAssignments.lecturerId))
         .where(eq(lecturers.userId, device.userId))
-        .orderBy(desc(lectureSessions.sessionDatetime))
+        .orderBy(desc(lectureSessions.startedAt))
         .limit(5);
       recentActivity = sessions.map(s => ({
-        event: `Session ${s.sessionId} for course ${s.courseId}`,
+        event: `Session ${s.sessionId} for course ${s.courseCode}`,
         timestamp: s.event,
         status: "success"
       }));
@@ -78,9 +78,9 @@ export async function GET(req: Request, context: { params: Promise<{ deviceId: s
     
     const response = {
       id: device.id,
-      name: device.deviceUUID,
-      type: device.deviceType || "Tablet",
-      model: device.deviceUUID,
+      name: device.uuid,
+      type: device.type || "Tablet",
+      model: device.uuid,
       status: device.status || "active",
       lastSync: recentActivity.length ? recentActivity[0].timestamp : "",
       lastUsed: recentActivity.length ? recentActivity[0].timestamp : "",

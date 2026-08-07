@@ -1,18 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Courses } from "@/data/models/courses";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getCurrentUserRequired } from "@/lib/auth";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ courseId: string }> }) {
     const { courseId } = await params;
-    const user = await getCurrentUser();
-    if(!user || !user.studentId) {
+    const user = await getCurrentUserRequired();
+    if(!user.studentId) {
         return NextResponse.json({
             success: false,
             error: {
-                code: 401,
-                message: "Unauthorized"
+                code: 403,
+                message: "Forbidden"
             }
-        });
+        }, { status: 403 });
     }
 
     const course = await Courses.getByCode(courseId);
@@ -23,10 +23,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                 code: 404,
                 message: "Course not found"
             }
-        });
+        }, { status: 404 });
     }
 
-    await Courses.enrollStudent(course.id, user.studentId);
+    await Courses.enrollStudent(course.code, user.studentId);
     return NextResponse.json({
         success: true,
     });

@@ -12,8 +12,8 @@ export async function GET() {
     .select({
       id: authorizedDevices.id,
       name: users.username,
-      type: authorizedDevices.deviceType,
-      model: authorizedDevices.deviceUUID, 
+      type: authorizedDevices.type,
+      model: authorizedDevices.uuid, 
       status: authorizedDevices.status,
       owner: users.username,
     })
@@ -27,12 +27,12 @@ export async function GET() {
 
 export async function POST(req: Request) {
   const user = await getCurrentUserRequired();
-  const { deviceUUID, deviceType, status } = await req.json();
+  const { uuid, type, status } = await req.json();
   
   const newDevice = await db.insert(authorizedDevices).values({
     userId: user.id,
-    deviceUUID,
-    deviceType,
+    uuid,
+    type,
     status
   }).returning({ deviceId: authorizedDevices.id });
 
@@ -40,8 +40,8 @@ export async function POST(req: Request) {
   await Activities.create({
     category: "Device Management",
     action: "Registered new device",
-    affectedItem: deviceUUID,
-    details: `Device ${deviceUUID} registered for lecturer ${user.name}`
+    affectedItem: uuid,
+    details: `Device ${uuid} registered for lecturer ${user.name}`
   });
 
   return NextResponse.json({success: true, data: newDevice});

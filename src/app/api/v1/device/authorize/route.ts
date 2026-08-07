@@ -3,35 +3,35 @@ import { v4 as uuidv4 } from 'uuid';
 import { createCanvas } from 'canvas';
 import { db } from '@/data/db';
 import { authorizedDevices } from '@/data/db/schema';
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUserRequired } from '@/lib/auth';
 
-import { eq } from 'drizzle-orm';
+import { AuthorizedDevices } from '@/data/models/authorized-devices';
 
 export async function GET(request: NextRequest) {
-    const user = await getCurrentUser();
-    const studentId = user?.studentId;
+    const user = await getCurrentUserRequired();
+    const studentId = user.studentId;
 
     if (!studentId) {
         return NextResponse.json({
             success: false,
             error: {
-                code: 401,
-                message: 'Unauthorized'
+                code: 403,
+                message: 'Forbidden'
             }
-        }, { status: 401 });
+        }, { status: 403 });
     }
 
-    const [existingDevice] = await db.select().from(authorizedDevices).where(eq(authorizedDevices.userId, user?.id)).limit(1);
-
+    const [existingDevice] = await AuthorizedDevices.getByUserId(user.id);
+    
     if (existingDevice) {
         let etag = '';
         if (existingDevice.authorizedAt) {
             etag = existingDevice.authorizedAt.toISOString();
             if (request.headers.get("If-None-Match") === etag) {
-                return NextResponse.json({ uuid: existingDevice.deviceUUID }, { status: 304 });
+                return NextResponse.json({ uuid: existingDevice.uuid }, { status: 304 });
             }
         }
-        return NextResponse.json({ uuid: existingDevice.deviceUUID }, {
+        return NextResponse.json({ uuid: existingDevice.uuid }, {
             status: 200,
             headers: { 'ETag': etag },
         });
@@ -58,8 +58,8 @@ export async function GET(request: NextRequest) {
 
     const newDeviceResult = await db.insert(authorizedDevices).values({
         userId: user.id,
-        deviceUUID: uuid,
-        deviceType: 'Laptop',
+        uuid: uuid,
+        type: 'Laptop',
         status: 'active',
     }).returning();
 

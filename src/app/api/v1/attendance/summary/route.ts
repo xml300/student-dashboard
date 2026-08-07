@@ -53,7 +53,7 @@ export async function GET(request: Request) {
       }, { status: 404 });
     }
 
-    if (!session.courseId) {
+    if (!session.courseCode) {
       return NextResponse.json({
         success: false,
         error: {
@@ -63,7 +63,7 @@ export async function GET(request: Request) {
       }, { status: 404 });
     }
 
-    const course = await Courses.getById(session.courseId);
+    const course = await Courses.getById(session.courseCode);
     if (!course) {
       return NextResponse.json({
         success: false,
@@ -78,8 +78,8 @@ export async function GET(request: Request) {
     return NextResponse.json({
       success: true,
       data: {
-        room: { id: room.id, name: course.courseName, status: roomStatus },
-        session: { id: session.id, name: course.courseName, time: session.sessionDatetime, status: 'ongoing' }
+        room: { id: room.id, name: course.name, status: roomStatus },
+        session: { id: session.id, name: course.name, time: session.startedAt, status: 'ongoing' }
       }
     });
   } catch (error) {

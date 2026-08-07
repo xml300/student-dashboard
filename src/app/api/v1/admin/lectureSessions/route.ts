@@ -18,7 +18,7 @@ export async function POST(req: Request) {
 
         const course = await Courses.getByCode(courseId);
         const newSession = await LectureSessions.create({
-            courseId: course.id,
+            courseCode: course.code,
             duration: 2
         });
         await Activities.create({
@@ -28,8 +28,8 @@ export async function POST(req: Request) {
             details: `Session ${newSession.id} created for course ${courseId}`
         });
 
-        const students = await db.select().from(studentEnrollments).innerJoin(courses, eq(courses.id, studentEnrollments.courseId))
-        .where(eq(courses.courseCode, courseId));
+        const students = await db.select().from(studentEnrollments).innerJoin(courses, eq(courses.code, studentEnrollments.courseCode))
+        .where(eq(courses.code, courseId));
         
 
         const attendRecords = [];
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
             attendRecords.push({
                     sessionId: newSession.id,
                     studentId: student.student_enrollments.studentId,
-                    attendanceRecord: 0,
+                    record: 0,
                 });
         }
         await db.insert(attendanceRecords).values(attendRecords);
@@ -47,7 +47,7 @@ export async function POST(req: Request) {
         for(const device of devices){
             attendRooms.push({
                 sessionId: newSession.id,
-                deviceUUID: device.deviceUUID,
+                deviceUUID: device.uuid,
             });
         }
         await db.insert(attendanceRooms).values(attendRooms);
@@ -56,8 +56,8 @@ export async function POST(req: Request) {
             success: true,
             data: {
                 sessionId: newSession.id,
-                sessionDatetime: newSession.sessionDatetime,
-                courseId: newSession.courseId
+                sessionStartedAt: newSession.startedAt,
+                courseCode: newSession.courseCode
             }
         });
     } catch (e) {

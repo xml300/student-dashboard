@@ -19,11 +19,11 @@ export async function GET(request: Request) {
   const sessions = await db
     .select({
       sessionId: lectureSessions.id,
-      date: lectureSessions.sessionDatetime,
+      date: lectureSessions.startedAt,
     })
     .from(lectureSessions)
-    .where(between(lectureSessions.sessionDatetime, startDate, now))
-    .orderBy(desc(lectureSessions.sessionDatetime));
+    .where(between(lectureSessions.startedAt, startDate, now))
+    .orderBy(desc(lectureSessions.startedAt));
 
   
   const dayMap: Record<string, number[]> = {};
@@ -32,7 +32,7 @@ export async function GET(request: Request) {
     if (!dayMap[dateStr]) dayMap[dateStr] = [];
     
     const rateRow = await db
-      .select({ rate: avg(attendanceRecords.attendanceRecord) })
+      .select({ rate: avg(attendanceRecords.record) })
       .from(attendanceRecords)
       .where(eq(attendanceRecords.sessionId, session.sessionId));
     const rateNum = typeof rateRow[0]?.rate === "number" ? rateRow[0].rate : Number(rateRow[0]?.rate) || 0;

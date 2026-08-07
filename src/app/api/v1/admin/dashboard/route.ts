@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 export async function GET() {
   const [dashboardData] = await db.select({
     numStudents: countDistinct(students.id),
-    attendanceRate: avg(attendanceRecords.attendanceRecord),
+    attendanceRate: avg(attendanceRecords.record),
   }).from(users)
     .innerJoin(students, eq(students.userId, users.id))
     .leftJoin(attendanceRecords, eq(attendanceRecords.studentId, students.id));

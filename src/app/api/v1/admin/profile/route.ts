@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/data/db';
 import { lecturers, users, courses, courseAssignments, lectureSessions, authorizedDevices, studentEnrollments } from '@/data/db/schema';
-import { eq, inArray, desc } from 'drizzle-orm';
+import { eq, inArray, desc, sql } from 'drizzle-orm';
 import { getCurrentUser, getCurrentUserRequired } from '@/lib/auth';
 import { Activities } from '@/data/models/activities';
 import { Lecturers } from '@/data/models/lecturers';
 import { Users } from '@/data/models/users';
+import { AuthorizedDevices } from '@/data/models/authorized-devices';
 
 
 export async function GET() {
@@ -16,14 +17,7 @@ export async function GET() {
   if (!lecturerId) {
     return NextResponse.json({ message: "No Lecturer Assigned" }, { status: 404 });
   }
-
-  const lecturerRow = await db.select().from(lecturers).where(eq(lecturers.id, lecturerId)).limit(1);
-  const lecturer = lecturerRow[0];
-  let user = null;
-  if (lecturer) {
-    const userRow = await db.select().from(users).where(eq(users.id, lecturer.userId)).limit(1);
-    user = userRow[0];
-  }
+  const user = await Users.getById(userId);
 
 
   const courseRows = await db.select({
@@ -31,21 +25,21 @@ export async function GET() {
     assignment: courseAssignments,
   })
     .from(courses)
-    .innerJoin(courseAssignments, eq(courses.id, courseAssignments.courseId))
+    .innerJoin(courseAssignments, eq(courses.code, courseAssignments.courseCode))
     .where(eq(courseAssignments.lecturerId, lecturerId));
 
 
   const coursesData = await Promise.all(courseRows.map(async ({ course }) => {
 
-    const enrollments = await db.select().from(studentEnrollments).where(eq(studentEnrollments.courseId, course.id));
+    const enrollments = await db.select().from(studentEnrollments).where(eq(studentEnrollments.courseCode, course.code));
     const students = enrollments.length;
 
-    const sessions = await db.select().from(lectureSessions).where(eq(lectureSessions.courseId, course.id));
+    const sessions = await db.select().from(lectureSessions).where(eq(lectureSessions.courseCode, course.code));
 
     const attendanceRate = 0;
     return {
-      id: course.id,
-      name: course.courseName,
+      code: course.code,
+      name: course.name,
       students,
       sessions: sessions.length,
       attendanceRate,
@@ -53,39 +47,38 @@ export async function GET() {
   }));
 
 
-  const deviceRows = await db.select().from(authorizedDevices).where(eq(authorizedDevices.userId, userId));
-  const devicesData = deviceRows.map(device => ({
+  const devices = await AuthorizedDevices.getByUserId(userId); 
+  const devicesData = devices.map(device => ({
     id: device.id,
-    name: device.deviceUUID,
-    type: device.deviceType,
+    name: device.uuid,
+    type: device.type,
     lastUsed: device.updatedAt,
     status: device.status,
     location: '',
   }));
 
 
-  const courseIds = courseRows.map(({ course }) => course.id);
-  const recentSessionsRows = await db.select().from(lectureSessions)
-    .where(inArray(lectureSessions.courseId, courseIds))
-    .orderBy(desc(lectureSessions.sessionDatetime))
+  const courseIds = courseRows.map(({ course }) => course.code);
+  const recentSessions = await db.select({
+    id: lectureSessions.id,
+    course: lectureSessions.courseCode,
+    date: lectureSessions.startedAt,
+    time: lectureSessions.startedAt,
+    attendance: sql`0`,
+    rate: sql`0`
+  }).from(lectureSessions)
+    .where(inArray(lectureSessions.courseCode, courseIds))
+    .orderBy(desc(lectureSessions.startedAt))
     .limit(5);
-  const recentSessions = recentSessionsRows.map(session => ({
-    id: session.id,
-    course: session.courseId,
-    date: session.sessionDatetime,
-    time: session.sessionDatetime,
-    attendance: 0,
-    rate: 0,
-  }));
 
 
   const response = {
-    id: lecturer.id,
-    name: user?.username ?? '',
+    id: lecturerId,
+    name: user.username,
     department: '',
     email: '',
     phone: '',
-    joinDate: lecturer.createdAt,
+    joinDate: user.createdAt,
     profileImage: '/default-profile.png',
     courses: coursesData,
     devices: devicesData,

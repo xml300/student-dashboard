@@ -12,6 +12,10 @@ export const AuthorizedDevices = {
         const [device] = await db.select().from(authorizedDevices).where(eq(authorizedDevices.id, id)).limit(1);
         return device;
     },
+    getByUserId: async (userId: number) => {
+        const devices = await db.select().from(authorizedDevices).where(eq(authorizedDevices.userId, userId)).limit(1);
+        return devices;
+    },
     create: async (data: typeof authorizedDevices.$inferInsert) => {
         const [newDevice] = await db.insert(authorizedDevices).values(data).returning();
         return newDevice;
