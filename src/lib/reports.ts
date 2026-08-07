@@ -4,7 +4,6 @@ import {
   students,
   courses,
   lectureSessions,
-  attendanceRecords,
   studentEnrollments,
 } from "@/data/db/schema";
 import { eq, countDistinct, max } from "drizzle-orm";

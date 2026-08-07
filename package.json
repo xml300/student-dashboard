@@ -7,8 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "db:seed": "npx ts-node src/db/seeders.ts",
-    "db:migrate": "npx ts-node --esm src/db/migrate.ts"
+    "db:seed": "npx tsx src/data/db/scripts/seeders.ts",
+    "db:migrate": "npx tsx src/data/db/scripts/migrate.ts"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.10.0",

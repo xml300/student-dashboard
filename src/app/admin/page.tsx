@@ -26,19 +26,19 @@ type ExtenActivity = Omit<Activity, 'timestamp'> & {
 }
 
 async function getDashboardData(): Promise<DashboardData> {
-  const dashboardData = (await db.select({
+  const [dashboardData] = await db.select({
     numStudents: countDistinct(students.id),
     attendanceRate: avg(attendanceRecords.record),
   }).from(users)
     .innerJoin(students, eq(students.userId, users.id))
-    .innerJoin(attendanceRecords, eq(attendanceRecords.studentId, students.id)))[0];
+    .innerJoin(attendanceRecords, eq(attendanceRecords.studentId, students.id));
 
-  const deviceData = (await db.select({
+  const [deviceData] = await db.select({
     numDevices: count(authorizedDevices.id)
   }).from(users)
     .innerJoin(lecturers, eq(lecturers.userId, users.id))
     .leftJoin(authorizedDevices, eq(authorizedDevices.userId, lecturers.userId))
-    .where(eq(lecturers.id, 1)))[0];
+    .where(eq(lecturers.id, 1));
 
 
   const recentActivities = await db.select()
