@@ -47,5 +47,5 @@ export async function GET(request: Request) {
       rate: Math.round((rates.reduce((a, b) => a + b, 0) / rates.length) * 100),
     }));
 
-  return NextResponse.json(trend);
+  return NextResponse.json({success: true, data: trend});
 }

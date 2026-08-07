@@ -5,7 +5,7 @@ import { UserRole } from './types/auth';
 
 export async function middleware(request: NextRequest) {
     const { pathname } = request.nextUrl;
-
+    
     if (pathname.startsWith('/api/auth')) {
         return NextResponse.next();
     }
@@ -40,7 +40,7 @@ export async function middleware(request: NextRequest) {
                     code: 403,
                     message: "Forbidden"
                 }
-            }, {status: 403});1f4e
+            }, {status: 403});
         }
     } else if (roleId === UserRole.LECTURER || roleId === UserRole.ADMIN) {
         const studentRoutes = [

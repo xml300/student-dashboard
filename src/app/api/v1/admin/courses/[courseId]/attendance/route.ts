@@ -1,9 +1,10 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/data/db';
 import { and, desc, eq } from 'drizzle-orm';
 import { attendanceRecords, courses, lectureSessions, students, users } from '@/data/db/schema';
 import { Activities } from '@/data/models/activities';
 import { LectureSessions } from '@/data/models/lecture-sessions';
+import { AttendanceRecords } from '@/data/models/attendace-records';
 
 interface AttendanceRecord {
   studentId: number | null;
@@ -13,7 +14,7 @@ interface AttendanceRecord {
   time: Date | null;
 }
 
-export async function GET(_req: Request, { params }: { params: Promise<{courseId: string}> }) {
+export async function GET(_req: Request, { params }: { params: Promise<{ courseId: string }> }) {
   const courseId = (await params).courseId;
   const latestSession = await db
     .select({ sessionId: lectureSessions.id })
@@ -49,7 +50,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{courseId
     .innerJoin(courses, eq(lectureSessions.courseId, courses.id))
     .where(and(eq(courses.courseCode, courseId), eq(attendanceRecords.sessionId, latestSessionId)));
 
-  
+
   const uniqueAttendance = Object.values(
     attendance.reduce((acc, record) => {
       acc[record.recordId] = record;
@@ -84,10 +85,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{courseId
 }
 
 
-export async function POST(req: Request, { params }: { params: Promise<{courseId: string}> }) {
+export async function POST(req: Request, { params }: { params: Promise<{ courseId: string }> }) {
   const courseId = (await params).courseId;
   const { studentId, sessionId, attendanceRecord } = await req.json();
-  
+
   const newRecord = await LectureSessions.markRecord(sessionId, studentId, attendanceRecord);
   await Activities.create({
     category: "User Management",
@@ -97,4 +98,18 @@ export async function POST(req: Request, { params }: { params: Promise<{courseId
   });
 
   return NextResponse.json(newRecord);
+}
+
+export async function PATCH(request: NextRequest) {
+  const body = await request.json();
+  const { recordId, attendanceRecord } = body;
+
+  const record = await AttendanceRecords.getById(recordId);
+  if (!record) return NextResponse.json({ success: false, error: "Record not Found" }, { status: 404 });
+
+  await AttendanceRecords.update(recordId, {
+    attendanceRecord: attendanceRecord
+  });
+
+  return NextResponse.json({ success: true, message: "Edit Successful" }, { status: 200 });
 }

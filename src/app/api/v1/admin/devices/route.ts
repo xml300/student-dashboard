@@ -2,12 +2,11 @@ import { NextResponse } from "next/server";
 import { db } from "@/data/db";
 import { authorizedDevices, users } from "@/data/db/schema";
 import { eq } from "drizzle-orm"; 
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUserRequired } from "@/lib/auth";
 import { Activities } from "@/data/models/activities";
 
 export async function GET() {
-  const user = await getCurrentUser();
-  if(!user) return NextResponse.json({message: 'Unauthorized'}, {status: 401});
+  const user = await getCurrentUserRequired();
 
   const staffDevices = await db
     .select({
@@ -27,11 +26,8 @@ export async function GET() {
 
 
 export async function POST(req: Request) {
-  const user = await getCurrentUser();
-  if(!user) return NextResponse.json({message: 'Unauthorized'}, {status: 401});
-
+  const user = await getCurrentUserRequired();
   const { deviceUUID, deviceType, status } = await req.json();
-
   
   const newDevice = await db.insert(authorizedDevices).values({
     userId: user.id,
@@ -48,5 +44,5 @@ export async function POST(req: Request) {
     details: `Device ${deviceUUID} registered for lecturer ${user.name}`
   });
 
-  return NextResponse.json(newDevice);
+  return NextResponse.json({success: true, data: newDevice});
 }

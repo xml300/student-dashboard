@@ -4,6 +4,8 @@ import { activities, courseAssignments, courses } from '@/data/db/schema';
 import { and, eq } from 'drizzle-orm';
 import { getCurrentUser } from '@/lib/auth';
 import { Courses } from '@/data/models/courses';
+import { Activities } from '@/data/models/activities';
+import { Lecturers } from '@/data/models/lecturers';
 
 
 export async function POST(req: NextRequest) {
@@ -16,25 +18,13 @@ export async function POST(req: NextRequest) {
     if (!courseId || !lecturerId) {
       return NextResponse.json({ error: 'Missing courseId or lecturerId' }, { status: 400 });
     }
-
-    const course = await Courses.getByCode(courseId);
-    const existingAssignment = await db.select().from(courseAssignments)
-      .where(and(
-        eq(courseAssignments.courseId, course.id),
-        eq(courseAssignments.lecturerId, lecturerId)
-      ));
-
-
-    if (existingAssignment.length > 0) {
+    const isAssigned = await Lecturers.isAssignedCourse(lecturerId, courseId);
+    if (isAssigned) {
       return NextResponse.json({ error: 'Course already assigned to this lecturer' }, { status: 409 });
     }
 
-    await db.insert(courseAssignments).values({
-      courseId: course.id,
-      lecturerId,
-    });
-
-    await db.insert(activities).values({
+    await Lecturers.assignCourse(lecturerId, courseId);
+    await Activities.create({
       category: 'Course Management',
       action: 'Assigned Course',
       affectedItem: `Course ID: ${courseId}`,

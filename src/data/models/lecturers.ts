@@ -45,6 +45,10 @@ export const Lecturers = {
         const lecturerCourses = await db.select().from(courses).innerJoin(courseAssignments, eq(courses.id, courseAssignments.courseId)).where(eq(courseAssignments.lecturerId, id));
         return lecturerCourses;
     },
+    isAssignedCourse: async (id: number, courseId: number) => {
+        const [course] = await db.select().from(courseAssignments).where(and(eq(courseAssignments.lecturerId, id), eq(courseAssignments.courseId, courseId))).limit(1);
+        return !!course;
+    },
     assignCourse: async (id: number, courseId: number) => {
         const [course] = await db.insert(courseAssignments).values({ lecturerId: id, courseId }).returning();
         return course;

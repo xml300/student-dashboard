@@ -1,40 +1,37 @@
 import { NextResponse } from "next/server";
-import { db } from "@/data/db";
-import { courses, courseAssignments } from "@/data/db/schema";
-import { eq } from "drizzle-orm"; 
 import { Courses } from "@/data/models/courses";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUserRequired } from "@/lib/auth";
 import { Activities } from "@/data/models/activities";
+import { Lecturers } from "@/data/models/lecturers";
 
 
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-
+  const user = await getCurrentUserRequired();
   if(!user.lecturerId){
     return NextResponse.json({ message: "No Lecturer Assigned" }, { status: 401 });
   }
 
   const coursesList = await Courses.getByLecturerId(user.lecturerId);
-  return NextResponse.json(coursesList);
+  return NextResponse.json({
+    success: true,
+    data: coursesList
+  });
 }
 
 export async function POST(req: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-
+  const user = await getCurrentUserRequired();
   if(!user.lecturerId){
     return NextResponse.json({ message: "No Lecturer Assigned" }, { status: 401 });
   }
 
   const { courseName, courseCode, courseDesc, courseUnit, semester, status } = await req.json();
   if (!courseName || !courseCode || !courseDesc) {
-    return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    return NextResponse.json({ success: false, error: "Missing required fields" }, { status: 400 });
   }
   
-  const existing = await db.select().from(courses).where(eq(courses.courseCode, courseCode));
-  if (existing.length > 0) {
-    return NextResponse.json({ error: "Course already exists" }, { status: 409 });
+  const existing = await Courses.getByCode(courseCode);
+  if (existing) {
+    return NextResponse.json({ success: false, error: "Course already exists" }, { status: 409 });
   }
   
   const course = await Courses.create({
@@ -54,10 +51,9 @@ export async function POST(req: Request) {
     details: `Course '${courseName}' created by lecturer ${user.lecturerId}`
   });
 
-  await db.insert(courseAssignments).values({
-    lecturerId: user.lecturerId,
-    courseId: course.id,
-  });
+  await Lecturers.assignCourse(user.lecturerId, course.id);
 
-  return NextResponse.json({ success: true, course: { name: courseName, id: courseCode, description: courseDesc, credits: courseUnit, status, semester } });
+  return NextResponse.json({ success: true, data: {
+    course: { name: courseName, id: courseCode, description: courseDesc, credits: courseUnit, status, semester }
+  }});
 }

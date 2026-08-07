@@ -8,3 +8,12 @@ export async function getCurrentUser() {
   }
   return session.user;
 }
+
+
+export async function getCurrentUserRequired() {
+  const session = await getServerSession(authOptions);
+  if (!session || !session.user) {
+    throw new Error("Unauthorized: No user is logged in.");
+  }
+  return session.user;
+}

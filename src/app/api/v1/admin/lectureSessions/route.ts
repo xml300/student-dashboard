@@ -2,14 +2,13 @@ import { NextResponse } from 'next/server';
 import { db } from '@/data/db';
 import { attendanceRecords, attendanceRooms, courses, authorizedDevices, lectureSessions, studentEnrollments } from '@/data/db/schema';
 import { eq } from 'drizzle-orm';
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUserRequired } from '@/lib/auth';
 import { Courses } from '@/data/models/courses';
 import { Activities } from '@/data/models/activities';
+import { LectureSessions } from '@/data/models/lecture-sessions';
 
 export async function POST(req: Request) {
-    const user = await getCurrentUser();
-    if(!user) return NextResponse.json({error: 'Unauthorized'}, {status: 401});
-    
+    const user = await getCurrentUserRequired();
     const userId = user.id;
     try {
         const { courseId } = await req.json();
@@ -18,18 +17,10 @@ export async function POST(req: Request) {
         }
 
         const course = await Courses.getByCode(courseId);
-        const [newSession] = await db
-            .insert(lectureSessions)
-            .values({
-                courseId: course.id,
-                duration: 2
-            })
-            .returning();
-
-        if (!newSession) {
-            return NextResponse.json({ error: 'Failed to create session' }, { status: 500 });
-        }
- 
+        const newSession = await LectureSessions.create({
+            courseId: course.id,
+            duration: 2
+        });
         await Activities.create({
             category: "Course Management",
             action: "Created new lecture session",
@@ -41,32 +32,38 @@ export async function POST(req: Request) {
         .where(eq(courses.courseCode, courseId));
         
 
+        const attendRecords = [];
         for (const student of students) {
-            await db.insert(attendanceRecords)
-                .values({
+            attendRecords.push({
                     sessionId: newSession.id,
                     studentId: student.student_enrollments.studentId,
                     attendanceRecord: 0,
                 });
         }
+        await db.insert(attendanceRecords).values(attendRecords);
 
         const devices = await db.select().from(authorizedDevices).where(eq(authorizedDevices.userId, userId))
+        const attendRooms = []
         for(const device of devices){
-        await db.insert(attendanceRooms).values({
-            sessionId: newSession.id,
-            deviceUUID: device.deviceUUID,
-        })
+            attendRooms.push({
+                sessionId: newSession.id,
+                deviceUUID: device.deviceUUID,
+            });
         }
+        await db.insert(attendanceRooms).values(attendRooms);
 
         return NextResponse.json({
-            sessionId: newSession.id,
-            sessionDatetime: newSession.sessionDatetime,
-            courseId: newSession.courseId,
+            success: true,
+            data: {
+                sessionId: newSession.id,
+                sessionDatetime: newSession.sessionDatetime,
+                courseId: newSession.courseId
+            }
         });
     } catch (e) {
         if (e instanceof Error) {
-            return NextResponse.json({ error: 'Server error: ' + e.message }, { status: 500 });
+            return NextResponse.json({ success: false, error: 'Server error: ' + e.message }, { status: 500 });
         }
-        return NextResponse.json({ error: 'An unknown error occurred' }, { status: 500 });
+        return NextResponse.json({ success: false, error: 'An unknown error occurred' }, { status: 500 });
     }
 }

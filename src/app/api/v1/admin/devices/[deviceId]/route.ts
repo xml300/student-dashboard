@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/data/db";
-import { authorizedDevices, courseAssignments, courses, lectureSessions, activities, lecturers } from "@/data/db/schema";
+import { courseAssignments, courses, lectureSessions, activities, lecturers } from "@/data/db/schema";
 import { eq, inArray, desc } from "drizzle-orm";
 import { AuthorizedDevices } from "@/data/models/authorized-devices";
 
@@ -16,7 +16,6 @@ export async function GET(req: Request, context: { params: Promise<{ deviceId: s
     return NextResponse.json({ error: "Device ID required" }, { status: 400 });
   }
   try {
-xZX
     const device = await AuthorizedDevices.getById(Number(deviceId))
     if (!device) {
       return NextResponse.json({ error: "Device not found" }, { status: 404 });

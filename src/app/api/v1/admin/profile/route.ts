@@ -1,24 +1,22 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/data/db';
 import { lecturers, users, courses, courseAssignments, lectureSessions, authorizedDevices, studentEnrollments } from '@/data/db/schema';
-import { eq, inArray, desc } from 'drizzle-orm'; 
-import { getCurrentUser } from '@/lib/auth';
-import { NSession } from '@/types/data';
+import { eq, inArray, desc } from 'drizzle-orm';
+import { getCurrentUser, getCurrentUserRequired } from '@/lib/auth';
 import { Activities } from '@/data/models/activities';
+import { Lecturers } from '@/data/models/lecturers';
+import { Users } from '@/data/models/users';
 
 
 export async function GET() {
-  
-  const userSession = await getCurrentUser();
-  if(!userSession) return NextResponse.json({message: "Unauthorized"}, {status: 401});
-
+  const userSession = await getCurrentUserRequired();
   const lecturerId = userSession.lecturerId;
   const userId = userSession.id;
 
-  if(!lecturerId){
-    return NextResponse.json({message: "No Lecturer Assigned"}, {status: 404});
+  if (!lecturerId) {
+    return NextResponse.json({ message: "No Lecturer Assigned" }, { status: 404 });
   }
-  
+
   const lecturerRow = await db.select().from(lecturers).where(eq(lecturers.id, lecturerId)).limit(1);
   const lecturer = lecturerRow[0];
   let user = null;
@@ -27,7 +25,7 @@ export async function GET() {
     user = userRow[0];
   }
 
-  
+
   const courseRows = await db.select({
     course: courses,
     assignment: courseAssignments,
@@ -36,14 +34,14 @@ export async function GET() {
     .innerJoin(courseAssignments, eq(courses.id, courseAssignments.courseId))
     .where(eq(courseAssignments.lecturerId, lecturerId));
 
-  
+
   const coursesData = await Promise.all(courseRows.map(async ({ course }) => {
-    
+
     const enrollments = await db.select().from(studentEnrollments).where(eq(studentEnrollments.courseId, course.id));
     const students = enrollments.length;
-    
+
     const sessions = await db.select().from(lectureSessions).where(eq(lectureSessions.courseId, course.id));
-    
+
     const attendanceRate = 0;
     return {
       id: course.id,
@@ -54,7 +52,7 @@ export async function GET() {
     };
   }));
 
-  
+
   const deviceRows = await db.select().from(authorizedDevices).where(eq(authorizedDevices.userId, userId));
   const devicesData = deviceRows.map(device => ({
     id: device.id,
@@ -62,10 +60,10 @@ export async function GET() {
     type: device.deviceType,
     lastUsed: device.updatedAt,
     status: device.status,
-    location: '', 
+    location: '',
   }));
 
-  
+
   const courseIds = courseRows.map(({ course }) => course.id);
   const recentSessionsRows = await db.select().from(lectureSessions)
     .where(inArray(lectureSessions.courseId, courseIds))
@@ -76,17 +74,17 @@ export async function GET() {
     course: session.courseId,
     date: session.sessionDatetime,
     time: session.sessionDatetime,
-    attendance: 0, 
-    rate: 0, 
+    attendance: 0,
+    rate: 0,
   }));
 
-  
+
   const response = {
     id: lecturer.id,
     name: user?.username ?? '',
-    department: '', 
-    email: '', 
-    phone: '', 
+    department: '',
+    email: '',
+    phone: '',
     joinDate: lecturer.createdAt,
     profileImage: '/default-profile.png',
     courses: coursesData,
@@ -97,32 +95,25 @@ export async function GET() {
   return NextResponse.json(response);
 }
 
-export async function POST(request: Request) {
+export async function PATCH(request: Request) {
   try {
-    const userSession = await getCurrentUser();
-    if (!userSession) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
+    const userSession = await getCurrentUserRequired();
     const lecturerId = userSession.lecturerId;
-    const { name } = await request.json(); 
+    const { name } = await request.json();
 
-    if(!lecturerId){
-      return NextResponse.json({error: 'No Lecturer Assigned'}, {status: 404});
+    if (!lecturerId) {
+      return NextResponse.json({ error: 'No Lecturer Assigned' }, { status: 404 });
     }
 
-    const lecturerRow = await db.select().from(lecturers).where(eq(lecturers.id, lecturerId)).limit(1);
-    const lecturer = lecturerRow[0];
-
+    const lecturer = await Lecturers.getById(lecturerId);
     if (!lecturer) {
       return NextResponse.json({ error: 'Lecturer not found' }, { status: 404 });
     }
 
-    await db.update(users).set({
-      username: name,
-    }).where(eq(users.id, lecturer.userId));
+    await Users.update(userSession.id, {
+      username: name
+    });
 
-    
     await Activities.create({
       category: "User Management",
       action: "Profile updated",

@@ -6,7 +6,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const course = await Courses.getById(Number(courseId));
 
     if (!course) {
-        return NextResponse.json({ error: "Course not found" }, { status: 404 });
+        return NextResponse.json({ success: false, error: "Course not found" }, { status: 404 });
     }
 
     return NextResponse.json(course);
