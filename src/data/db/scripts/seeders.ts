@@ -1,15 +1,14 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import { Student, User, users, Course, students, courses, lectureSessions, attendanceRecords, studentEnrollments, authorizedDevices } from '../schema';
+import { User, users, students, courses, lectureSessions, attendanceRecords, studentEnrollments, authorizedDevices } from '../schema';
 import { faker } from '@faker-js/faker';
 import * as bcrypt from 'bcryptjs';
-import { eq } from 'drizzle-orm';
 
 
 
 const main = async () => {
     const client = new Pool({
-        connectionString: ""
+        connectionString: "postgresql://neondb_owner:npg_c6GKVulNH9gv@ep-fragrant-field-at68chbz-pooler.c-9.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
     });
     const db = drizzle(client);
 
@@ -33,6 +32,7 @@ const main = async () => {
             userId: newUser.id,
             matricNo: `RUN/CMP/${Math.floor(Math.random() * 5) + 19}/${Math.floor(Math.random() * 200) + 10766}`,
         });
+        console.log(`User #${i + 1} created`);
     }
     const studentList = await db.insert(students).values(studentsData).returning();
     console.log('✔ Users, Lecturers, and Students created.');
