@@ -19,7 +19,7 @@ export interface SessionUser {
 }
 
 export enum UserRole {
-    STUDENT = 0,
-    LECTURER = 1,
-    ADMIN = 2
+    STUDENT = 1,
+    LECTURER = 2,
+    ADMIN = 3
 }

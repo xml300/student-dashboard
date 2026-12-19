@@ -1,13 +1,22 @@
-"use client"
-import { api } from '@/lib/api';
+"use client";
+
+import React, { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
+import { api } from "@/lib/api";
 import {
   AcademicCapIcon,
   CalendarDaysIcon,
   ClipboardDocumentCheckIcon,
   ClockIcon,
-} from '@heroicons/react/24/outline';
-import Link from 'next/link';
-import React, { useState, useEffect } from 'react';
+  DevicePhoneMobileIcon,
+  BellAlertIcon,
+  CheckCircleIcon,
+  XCircleIcon,
+  ArrowRightIcon,
+  ExclamationTriangleIcon,
+  ArrowPathIcon,
+  BookOpenIcon,
+} from "@heroicons/react/24/outline";
 
 type DeviceInfo = {
   name: string | null;
@@ -15,10 +24,15 @@ type DeviceInfo = {
   lastActive: string;
 };
 
-type AttendanceStat = {
+type RawAttendanceStat = {
   label: string;
   value: number | string;
-  icon: React.ElementType;
+};
+
+type AttendanceStat = RawAttendanceStat & {
+  icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
+  accent: string;
+  iconBg: string;
 };
 
 type Notification = {
@@ -31,121 +45,391 @@ type Activity = {
   time: string;
 };
 
+type DashboardPayload = {
+  regNo?: string;
+  userName?: string;
+  attendanceStats: RawAttendanceStat[];
+  attendanceNotifications: Notification[];
+  attendanceActivity: Activity[];
+  deviceInfo: DeviceInfo | null;
+};
+
+const STAT_STYLES = [
+  {
+    icon: AcademicCapIcon,
+    accent: "text-blue-600 dark:text-blue-400",
+    iconBg: "bg-blue-500/10 border-blue-500/20",
+  },
+  {
+    icon: ClipboardDocumentCheckIcon,
+    accent: "text-emerald-600 dark:text-emerald-400",
+    iconBg: "bg-emerald-500/10 border-emerald-500/20",
+  },
+  {
+    icon: CalendarDaysIcon,
+    accent: "text-amber-600 dark:text-amber-400",
+    iconBg: "bg-amber-500/10 border-amber-500/20",
+  },
+  {
+    icon: ClockIcon,
+    accent: "text-teal-600 dark:text-teal-400",
+    iconBg: "bg-teal-500/10 border-teal-500/20",
+  },
+];
+
 const DashboardPage = () => {
-  const [userName, setUserName] = useState('');
+  const [studentLabel, setStudentLabel] = useState("");
   const [attendanceStats, setAttendanceStats] = useState<AttendanceStat[]>([]);
-  const [attendanceNotifications, setAttendanceNotifications] = useState<Notification[]>([]);
+  const [attendanceNotifications, setAttendanceNotifications] = useState<
+    Notification[]
+  >([]);
   const [attendanceActivity, setAttendanceActivity] = useState<Activity[]>([]);
   const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const data = await api.get<{ userName: string; attendanceStats: AttendanceStat[]; attendanceNotifications: Notification[]; attendanceActivity: Activity[]; deviceInfo: DeviceInfo | null }>('/dashboard');
-        setUserName(data.userName);
-        setAttendanceStats(data.attendanceStats.map((stat: any, index: number) => ({ ...stat, icon: [AcademicCapIcon, ClipboardDocumentCheckIcon, CalendarDaysIcon, ClockIcon][index] })));
-        setAttendanceNotifications(data.attendanceNotifications);
-        setAttendanceActivity(data.attendanceActivity);
-        setDeviceInfo(data.deviceInfo);
-      } catch (err: any) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await api.get<DashboardPayload>("/dashboard");
+      setStudentLabel(data.regNo || data.userName || "Student");
+      setAttendanceStats(
+        (data.attendanceStats || []).map((stat, index) => ({
+          ...stat,
+          ...STAT_STYLES[index % STAT_STYLES.length],
+        }))
+      );
+      setAttendanceNotifications(data.attendanceNotifications || []);
+      setAttendanceActivity(data.attendanceActivity || []);
+      setDeviceInfo(data.deviceInfo ?? null);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load dashboard data."
+      );
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
   if (loading) {
-    return <div>Loading...</div>;
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="h-7 w-56 rounded-lg bg-surface-subtle" />
+            <div className="h-4 w-72 rounded-md bg-surface-subtle" />
+          </div>
+          <div className="h-10 w-36 rounded-lg bg-surface-subtle" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="admin-card p-5 h-28 bg-surface-subtle/40" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 admin-card p-6 h-64 bg-surface-subtle/40" />
+          <div className="admin-card p-6 h-64 bg-surface-subtle/40" />
+        </div>
+      </div>
+    );
   }
 
   if (error) {
-    return <div>Error: {error}</div>;
+    return (
+      <div className="admin-card p-8 max-w-lg mx-auto my-12 text-center space-y-4">
+        <div className="mx-auto h-12 w-12 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 flex items-center justify-center">
+          <ExclamationTriangleIcon className="h-6 w-6" />
+        </div>
+        <div className="space-y-1">
+          <h2 className="font-display text-lg font-semibold text-foreground">
+            Unable to load dashboard
+          </h2>
+          <p className="text-sm text-muted-foreground">{error}</p>
+        </div>
+        <button
+          type="button"
+          onClick={fetchData}
+          className="btn-primary inline-flex items-center gap-2"
+        >
+          <ArrowPathIcon className="h-4 w-4" />
+          <span>Try again</span>
+        </button>
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-8">
-      {/* Hero Section */}
-      <section className="bg-card text-foreground p-8 rounded-2xl shadow-lg border border-border text-left">
-        <h1 className="text-3xl font-bold mb-1">Welcome, {userName}</h1>
-        <p className="text-base font-light mb-6 text-foreground/70">
-          Track your attendance and stay up to date with your classes.
-        </p>
-        {/* Attendance Notifications */}
-        <div className="mb-6">
-          <h2 className="text-lg font-semibold text-foreground mb-2">Attendance Alerts</h2>
-          <ul className="space-y-2">
-            {attendanceNotifications.map((n, i) => (
-              <li key={i} className="flex justify-between items-center bg-background border border-border rounded-lg px-4 py-2 text-sm">
-                <span className="text-foreground/90">{n.message}</span>
-                <span className="text-xs text-foreground/60">{n.time}</span>
-              </li>
-            ))}
-          </ul>
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              Welcome back
+            </h1>
+            {studentLabel && (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-primary-accent/10 text-primary-accent border border-primary-accent/20">
+                {studentLabel}
+              </span>
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground mt-1">
+            Track your attendance performance, upcoming sessions, and device
+            verification.
+          </p>
         </div>
-        {/* Attendance Stats */}
-        <div className="flex flex-col md:flex-row gap-4 mb-6">
-          {attendanceStats.map((stat) => (
-            <div key={stat.label} className="flex-1 bg-background border border-border rounded-xl p-4 flex items-center gap-3 shadow">
-              <stat.icon className="h-8 w-8 text-foreground/70" />
-              <div>
-                <div className="text-2xl font-bold text-foreground">{stat.value}</div>
-                <div className="text-sm text-foreground/70">{stat.label}</div>
-              </div>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Link
+            href="/device"
+            className="btn-secondary inline-flex items-center gap-2"
+          >
+            <DevicePhoneMobileIcon className="h-4 w-4" />
+            <span>Device</span>
+          </Link>
+          <Link
+            href="/courses"
+            className="btn-primary inline-flex items-center gap-2"
+          >
+            <BookOpenIcon className="h-4 w-4" />
+            <span>My Courses</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* KPI Stat Cards */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {attendanceStats.map((stat) => (
+          <div
+            key={stat.label}
+            className="admin-card p-5 flex items-start justify-between gap-4 hover:border-primary-accent/40 transition-colors"
+          >
+            <div className="space-y-1.5 min-w-0">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                {stat.label}
+              </p>
+              <p className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                {stat.value}
+              </p>
             </div>
-          ))}
-        </div>
-        {/* Registered Device Section */}
-        <div className="bg-background border border-border rounded-xl p-4 mb-6">
-          <h2 className="text-lg font-semibold text-foreground mb-3">Registered Device</h2>
-          {deviceInfo ? (
-            <div className="flex items-center gap-4">
-              <div className="flex-shrink-0 w-12 h-12 bg-border rounded-full flex items-center justify-center">
-                {/* Device Icon */}
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-7 w-7 text-foreground/70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><rect x="4" y="4" width="16" height="16" rx="3" strokeWidth="1.5"/><rect x="9" y="17" width="6" height="1.5" rx="0.75" fill="currentColor"/></svg>
-              </div>
-              <div>
-                <div className="text-base font-semibold text-foreground">{deviceInfo.name}</div>
-                <div className="text-sm text-foreground/70">Last active: {deviceInfo.lastActive}</div>
-                <div className="text-xs text-foreground/60 mt-1">Device ID: {deviceInfo.id}</div>
-              </div>
-              <Link href="/device" className="ml-auto px-3 py-1.5 rounded-md bg-border text-foreground/90 border border-border hover:bg-border/70 transition-colors text-xs font-medium">Manage</Link>
+            <div
+              className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${stat.iconBg} ${stat.accent}`}
+            >
+              <stat.icon className="h-5 w-5" />
             </div>
-          ) : (
-            <div className="flex items-center gap-4">
-              <div className="flex-shrink-0 w-12 h-12 bg-border rounded-full flex items-center justify-center">
-                {/* Device Icon */}
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-7 w-7 text-foreground/70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><rect x="4" y="4" width="16" height="16" rx="3" strokeWidth="1.5"/><rect x="9" y="17" width="6" height="1.5" rx="0.75" fill="currentColor"/></svg>
-              </div>
-              <div>
-                <div className="text-base font-semibold text-foreground/60">No device authorized</div>
-                <div className="text-sm text-foreground/50">Authorize your device to mark attendance.</div>
-              </div>
-              <Link href="/device" className="ml-auto px-3 py-1.5 rounded-md bg-blue-600 text-white border border-blue-700 hover:bg-blue-700 transition-colors text-xs font-medium">Authorize Device</Link>
-            </div>
-          )}
-        </div>
-        {/* Attendance Activity */}
-        <div className="bg-background border border-border rounded-xl p-4 mb-6">
-          <h2 className="text-lg font-semibold text-foreground mb-3">Attendance History</h2>
-          <ul className="space-y-3">
-            {attendanceActivity.map((act, i) => (
-              <li key={i} className="flex flex-col md:flex-row md:items-center md:justify-between gap-1">
-                <span className="font-medium text-foreground/90">{act.detail}</span>
-                <span className="text-xs text-foreground/70">{act.time}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        {/* Attendance Shortcuts */}
-        <div className="flex flex-wrap gap-3 mt-8">
-          <Link href="/courses" className="px-4 py-2 rounded-lg bg-border text-foreground border border-border hover:bg-border/70 transition-colors font-medium">View All Courses</Link>
-        </div>
+          </div>
+        ))}
       </section>
+
+      {/* Main Content Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left Column: Alerts + Recent History */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* Upcoming Attendance Alerts */}
+          <section className="admin-card p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                  <BellAlertIcon className="h-4.5 w-4.5" />
+                </div>
+                <div>
+                  <h2 className="font-display text-base font-semibold text-foreground">
+                    Upcoming Sessions
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Scheduled lecture attendance windows
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/courses"
+                className="text-xs font-semibold text-primary-accent hover:underline underline-offset-4 inline-flex items-center gap-1"
+              >
+                <span>All courses</span>
+                <ArrowRightIcon className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            {attendanceNotifications.length > 0 ? (
+              <ul className="space-y-2.5">
+                {attendanceNotifications.map((n, i) => (
+                  <li
+                    key={i}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl bg-surface-subtle/60 border border-border-color px-4 py-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="h-2 w-2 rounded-full bg-primary-accent shrink-0" />
+                      <span className="text-sm font-medium text-foreground truncate">
+                        {n.message}
+                      </span>
+                    </div>
+                    <span className="text-xs font-mono text-muted-foreground shrink-0">
+                      {n.time}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="rounded-xl border border-dashed border-border-color py-8 text-center">
+                <p className="text-sm font-medium text-foreground">
+                  No upcoming sessions
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  New class attendance alerts will appear here.
+                </p>
+              </div>
+            )}
+          </section>
+
+          {/* Attendance History */}
+          <section className="admin-card p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 className="font-display text-base font-semibold text-foreground">
+                  Recent Attendance History
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Your latest check-ins and missed classes
+                </p>
+              </div>
+            </div>
+
+            {attendanceActivity.length > 0 ? (
+              <ul className="divide-y divide-border-color">
+                {attendanceActivity.map((act, i) => {
+                  const isPresent = act.detail
+                    .toLowerCase()
+                    .includes("present");
+                  return (
+                    <li
+                      key={i}
+                      className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {isPresent ? (
+                          <CheckCircleIcon className="h-5 w-5 text-emerald-500 shrink-0" />
+                        ) : (
+                          <XCircleIcon className="h-5 w-5 text-red-500 shrink-0" />
+                        )}
+                        <span className="text-sm font-medium text-foreground truncate">
+                          {act.detail}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                            isPresent
+                              ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                              : "bg-red-500/10 text-red-700 dark:text-red-400"
+                          }`}
+                        >
+                          {isPresent ? "Present" : "Missed"}
+                        </span>
+                        <span className="text-xs text-muted-foreground font-mono">
+                          {act.time}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="rounded-xl border border-dashed border-border-color py-8 text-center">
+                <p className="text-sm font-medium text-foreground">
+                  No attendance records yet
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Once you check in to lectures, your history will show here.
+                </p>
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Right Column: Registered Device */}
+        <div className="space-y-6">
+          <section className="admin-card p-5 sm:p-6 flex flex-col justify-between gap-5">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-base font-semibold text-foreground">
+                  Registered Device
+                </h2>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                    deviceInfo
+                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
+                      : "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      deviceInfo ? "bg-emerald-500" : "bg-amber-500"
+                    }`}
+                  />
+                  {deviceInfo ? "Authorized" : "Action Needed"}
+                </span>
+              </div>
+
+              {deviceInfo ? (
+                <div className="space-y-4">
+                  <div className="flex items-center gap-3.5">
+                    <div className="h-12 w-12 rounded-xl bg-primary-accent/10 border border-primary-accent/20 text-primary-accent flex items-center justify-center shrink-0">
+                      <DevicePhoneMobileIcon className="h-6 w-6" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground truncate">
+                        {deviceInfo.name || "Authorized Device"}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Last active: {deviceInfo.lastActive}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg bg-surface-subtle border border-border-color p-3">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground mb-1">
+                      Device UUID
+                    </p>
+                    <p className="text-xs font-mono text-foreground break-all">
+                      {deviceInfo.id}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl bg-surface-subtle/60 border border-dashed border-border-color p-5 text-center space-y-2">
+                  <div className="mx-auto h-11 w-11 rounded-xl bg-card-background border border-border-color text-muted-foreground flex items-center justify-center">
+                    <DevicePhoneMobileIcon className="h-6 w-6" />
+                  </div>
+                  <p className="text-sm font-semibold text-foreground">
+                    No device authorized
+                  </p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Authorize your phone or laptop so you can verify attendance
+                    in lecture rooms.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <Link
+              href="/device"
+              className={`w-full inline-flex items-center justify-center gap-2 ${
+                deviceInfo ? "btn-secondary" : "btn-primary"
+              }`}
+            >
+              <span>
+                {deviceInfo ? "Manage Device" : "Authorize Device"}
+              </span>
+              <ArrowRightIcon className="h-4 w-4" />
+            </Link>
+          </section>
+        </div>
+      </div>
     </div>
   );
 };

@@ -28,7 +28,7 @@ export const Students = {
             const [newUser] = await tx.insert(users).values({
                 username: data.matricNo,
                 password: hashedPassword,
-                userType: 0
+                roleId: 1
             }).returning();
             const [newStudent] = await tx.insert(students).values({
                 userId: newUser.id,

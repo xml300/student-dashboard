@@ -1,9 +1,17 @@
 "use client";
-import React, { useState, useEffect } from 'react';
-import { ArrowLeftIcon, DevicePhoneMobileIcon, CheckBadgeIcon } from '@heroicons/react/24/outline';
-import Link from 'next/link';
-import { api } from '@/lib/api';
-import { logger } from '@/lib/logger';
+
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import {
+  ArrowLeftIcon,
+  DevicePhoneMobileIcon,
+  CheckBadgeIcon,
+  ClipboardDocumentIcon,
+  CheckIcon,
+  ShieldCheckIcon,
+} from "@heroicons/react/24/outline";
+import { api } from "@/lib/api";
+import { logger } from "@/lib/logger";
 
 type DeviceInfo = {
   name: string;
@@ -13,115 +21,207 @@ type DeviceInfo = {
 
 export default function DeviceManagePage() {
   const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null);
+  const [loading, setLoading] = useState(true);
   const [authorizing, setAuthorizing] = useState(false);
-  const [authImage, setAuthImage] = useState<string | null>(null);
-  const [etag, setEtag] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     const fetchDeviceStatus = async () => {
       try {
-        const data = await api.get<{uuid: string}>('/device/authorize');
-        if (data) {
+        const data = await api.get<{ uuid: string }>("/device/authorize");
+        if (data?.uuid) {
           setDeviceInfo({
-            name: 'Authorized Device',
+            name: "Authorized Device",
             id: data.uuid,
             lastActive: new Date().toLocaleString(),
           });
         }
       } catch (error) {
-        logger.error('Failed to fetch device status', { err: error });
+        logger.error("Failed to fetch device status", { err: error });
+      } finally {
+        setLoading(false);
       }
     };
 
     fetchDeviceStatus();
   }, []);
 
-  // Step 1: Request backend to generate UUID and image
   const handleAuthorizeDevice = async () => {
     setAuthorizing(true);
+    setStatusMessage(null);
     try {
-      const data = await api.get<{uuid: string, image: string}>('/device/authorize');
-      if (data.uuid) {
-        alert('Device already authorized.');
+      const data = await api.get<{ uuid: string; image?: string }>(
+        "/device/authorize"
+      );
+      if (data?.uuid) {
         setDeviceInfo({
-          name: 'Authorized Device',
+          name: "Authorized Device",
           id: data.uuid,
           lastActive: new Date().toLocaleString(),
         });
-      // } else {
-      //   setAuthImage(data.image); // image should be a base64 string or URL
-      //   setEtag(res.headers.get('ETag'));
-      //   setDeviceInfo({
-      //     name: 'Authorized Device',
-      //     id: data.uuid,
-      //     lastActive: new Date().toLocaleString(),
-      //   });
-      //   alert('Device authorized successfully!');
+        setStatusMessage({
+          type: "success",
+          text: "Device authorized and ready for attendance verification.",
+        });
       } else {
-        throw new Error('Failed to authorize device');
+        throw new Error("Failed to authorize device");
       }
     } catch (error) {
-      alert('Device authorization failed.');
+      logger.error("Device authorization failed", { err: error });
+      setStatusMessage({
+        type: "error",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Device authorization failed.",
+      });
+    } finally {
+      setAuthorizing(false);
     }
-    setAuthorizing(false);
   };
 
-  // Step 2: Upload image to backend for validation
-  const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    setUploading(true);
+  const handleCopyId = async () => {
+    if (!deviceInfo?.id) return;
     try {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const formData = new FormData();
-      formData.append('image', file);
-      // Replace with your backend endpoint
-      const data = await api.post<{valid: boolean}>('/device/validate', formData);
-      if (data.valid) {
-        alert('Device authorization validated!');
-      } else {
-        alert('Device authorization invalid.');
-      }
-    } catch (error) {
-      alert('Failed to validate device.');
+      await navigator.clipboard.writeText(deviceInfo.id);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore clipboard failures
     }
-    setUploading(false);
   };
 
   return (
-    <div className="max-w-xl mx-auto py-10 px-4">
-      <Link href="/dashboard" className="flex items-center text-neutral-400 hover:text-neutral-100 mb-6 transition-colors">
-        <ArrowLeftIcon className="h-5 w-5 mr-2" /> Back to Dashboard
-      </Link>
-      <div className="bg-neutral-950 border border-neutral-800 rounded-2xl shadow-lg p-8">
-        {deviceInfo ? (
-          <div className="flex flex-col gap-4 mb-6">
+    <div className="max-w-xl mx-auto space-y-6">
+      <div>
+        <Link
+          href="/dashboard"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors mb-3"
+        >
+          <ArrowLeftIcon className="h-3.5 w-3.5" />
+          <span>Back to Dashboard</span>
+        </Link>
+        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          Authorized Device
+        </h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Manage the device paired with your student account for classroom
+          attendance check-in.
+        </p>
+      </div>
+
+      {statusMessage && (
+        <div
+          role="status"
+          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
+            statusMessage.type === "success"
+              ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+              : "border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400"
+          }`}
+        >
+          {statusMessage.text}
+        </div>
+      )}
+
+      <div className="admin-card p-6 sm:p-8">
+        {loading ? (
+          <div className="space-y-4 animate-pulse">
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 bg-neutral-800 rounded-full flex items-center justify-center">
-                <DevicePhoneMobileIcon className="h-8 w-8 text-neutral-400" />
+              <div className="h-12 w-12 rounded-xl bg-surface-subtle" />
+              <div className="space-y-2 flex-1">
+                <div className="h-5 w-40 rounded bg-surface-subtle" />
+                <div className="h-3.5 w-52 rounded bg-surface-subtle" />
               </div>
-              <div>
-                <div className="text-lg font-bold text-neutral-100">{deviceInfo.name}</div>
-                <div className="text-sm text-neutral-400">Last active: {deviceInfo.lastActive}</div>
-                <div className="text-xs text-neutral-500 mt-1">Device ID: {deviceInfo.id}</div>
+            </div>
+            <div className="h-16 w-full rounded-xl bg-surface-subtle" />
+          </div>
+        ) : deviceInfo ? (
+          <div className="space-y-6">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="h-12 w-12 rounded-xl bg-primary-accent/10 border border-primary-accent/20 text-primary-accent flex items-center justify-center shrink-0">
+                  <DevicePhoneMobileIcon className="h-6 w-6" />
+                </div>
+                <div>
+                  <h2 className="font-display text-lg font-bold text-foreground">
+                    {deviceInfo.name}
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Last active: {deviceInfo.lastActive}
+                  </p>
+                </div>
               </div>
+
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Verified
+              </span>
+            </div>
+
+            <div className="rounded-xl bg-surface-subtle border border-border-color p-4 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                  Device UUID
+                </p>
+                <p className="text-xs font-mono text-foreground break-all">
+                  {deviceInfo.id}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyId}
+                className="btn-secondary px-2.5 py-2 inline-flex items-center gap-1.5 text-xs shrink-0"
+                title="Copy device UUID"
+              >
+                {copied ? (
+                  <>
+                    <CheckIcon className="h-4 w-4 text-emerald-500" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <ClipboardDocumentIcon className="h-4 w-4" />
+                    <span>Copy</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="flex items-start gap-2.5 text-xs text-muted-foreground bg-surface-subtle/50 rounded-xl p-3.5 border border-border-color/60">
+              <ShieldCheckIcon className="h-4.5 w-4.5 text-primary-accent shrink-0 mt-0.5" />
+              <p className="leading-relaxed">
+                This device is cryptographically bound to your student session
+                for classroom attendance verification.
+              </p>
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-4 mb-6">
-            <div className="w-14 h-14 bg-neutral-800 rounded-full flex items-center justify-center">
-              <DevicePhoneMobileIcon className="h-8 w-8 text-neutral-400" />
+          <div className="text-center space-y-5 py-4">
+            <div className="mx-auto h-14 w-14 rounded-2xl bg-surface-subtle border border-border-color text-muted-foreground flex items-center justify-center">
+              <DevicePhoneMobileIcon className="h-7 w-7" />
             </div>
-            <div className="text-lg font-bold text-neutral-100">No device authorized</div>
+            <div className="space-y-1.5 max-w-sm mx-auto">
+              <h2 className="font-display text-lg font-bold text-foreground">
+                No device authorized
+              </h2>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Authorize this device so AttendIQ can verify your presence
+                during live lecture sessions.
+              </p>
+            </div>
             <button
+              type="button"
               onClick={handleAuthorizeDevice}
               disabled={authorizing}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-semibold text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-600 focus:ring-offset-2 transition-colors duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
+              className="btn-primary w-full py-2.5 inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <CheckBadgeIcon className="h-5 w-5" />
-              {authorizing ? 'Authorizing...' : 'Authorize Device'}
+              <span>{authorizing ? "Authorizing..." : "Authorize Device"}</span>
             </button>
-            <p className="text-xs text-neutral-500 text-center">Authorizing this device will allow it to be used for attendance verification.</p>
           </div>
         )}
       </div>

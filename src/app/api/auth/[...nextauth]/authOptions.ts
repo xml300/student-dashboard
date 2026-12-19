@@ -10,7 +10,7 @@ import { logger } from "@/lib/logger";
 type Credentials = Record<"username" | "password" | "accountType" | "action", string>;
 
 async function register(credentials: Credentials) {
-  if (credentials?.accountType === "student") {
+  if (credentials.accountType === "student") {
     const { newUser, newStudent } = await Students.create({
       matricNo: credentials.username,
       password: credentials.password
