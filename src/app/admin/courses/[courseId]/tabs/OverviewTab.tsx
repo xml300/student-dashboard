@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRightIcon } from '@heroicons/react/24/outline';
+import { ArrowRight } from "lucide-react";
 import Link from 'next/link';
 import { Session, CourseDisplay } from '@/types/data';
 
@@ -59,7 +59,7 @@ const OverviewTab = ({ course }: { course: CourseDisplay }) => {
                   </td>
                   <td className="py-3 px-4 text-right">
                     <Link href={`/admin/courses/${course.courseCode}/sessions/${session.id}`} className="text-primary-accent hover:underline text-sm flex items-center">
-                      View details <ArrowRightIcon className="h-4 w-4 ml-1" />
+                      View details <ArrowRight className="h-4 w-4 ml-1" />
                     </Link>
                   </td>
                 </tr>

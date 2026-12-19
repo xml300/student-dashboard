@@ -4,12 +4,12 @@ import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
-  CheckCircleIcon,
-  ExclamationCircleIcon,
-  ArrowLeftIcon,
-  SignalIcon,
-  ClockIcon,
-} from "@heroicons/react/24/outline";
+  CheckCircle2,
+  AlertCircle,
+  ArrowLeft,
+  Radio,
+  Clock,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { logger } from "@/lib/logger";
 
@@ -200,12 +200,12 @@ export default function AttendancePage() {
           href="/courses"
           className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors mb-3"
         >
-          <ArrowLeftIcon className="h-3.5 w-3.5" />
+          <ArrowLeft className="h-3.5 w-3.5" />
           <span>Back to Courses</span>
         </Link>
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-xl bg-primary-accent/10 border border-primary-accent/20 text-primary-accent flex items-center justify-center shrink-0">
-            <SignalIcon className="h-5 w-5" />
+            <Radio className="h-5 w-5" />
           </div>
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
@@ -228,9 +228,9 @@ export default function AttendancePage() {
           }`}
         >
           {feedback.type === "success" ? (
-            <CheckCircleIcon className="h-5 w-5 shrink-0 mt-0.5" />
+            <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" />
           ) : (
-            <ExclamationCircleIcon className="h-5 w-5 shrink-0 mt-0.5" />
+            <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
           )}
           <span>{feedback.message}</span>
         </div>
@@ -281,7 +281,7 @@ export default function AttendancePage() {
                   Session Time
                 </p>
                 <p className="text-sm font-medium text-foreground mt-1 inline-flex items-center gap-1.5">
-                  <ClockIcon className="h-4 w-4 text-muted-foreground" />
+                  <Clock className="h-4 w-4 text-muted-foreground" />
                   <span>
                     {new Date(currentSession.time).toLocaleString("en-US", {
                       month: "short",
@@ -336,7 +336,7 @@ export default function AttendancePage() {
             </>
           ) : (
             <>
-              <CheckCircleIcon className="h-5 w-5" />
+              <CheckCircle2 className="h-5 w-5" />
               <span>Mark Attendance</span>
             </>
           )}

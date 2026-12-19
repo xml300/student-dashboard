@@ -1,6 +1,6 @@
 "use client";
 import React, { useEffect, useState, Fragment } from "react";
-import { EllipsisVerticalIcon, PencilSquareIcon } from '@heroicons/react/24/outline';
+import { MoreVertical, SquarePen } from "lucide-react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { CourseOverview, AttendanceRecord, Record } from "@/types/data";
@@ -214,7 +214,7 @@ const AttendancePage = () => {
                                   onClick={() => setMenuOpen(menuOpen === idx ? null : idx)}
                                   aria-label="Options"
                                 >
-                                  <EllipsisVerticalIcon className="h-5 w-5 text-foreground dark:text-zinc-300" />
+                                  <MoreVertical className="h-5 w-5 text-foreground dark:text-zinc-300" />
                                 </button>
                                 {menuOpen === idx && (
                                   <div
@@ -230,7 +230,7 @@ const AttendancePage = () => {
                                         setMenuOpen(null);
                                       }}
                                     >
-                                      <PencilSquareIcon className="h-5 w-5 text-primary-accent dark:text-blue-400" />
+                                      <SquarePen className="h-5 w-5 text-primary-accent dark:text-blue-400" />
                                       Edit
                                     </button>
                                   </div>
@@ -249,7 +249,7 @@ const AttendancePage = () => {
                                       &times;
                                     </button>
                                     <div className="mb-6 flex items-center gap-2">
-                                      <PencilSquareIcon className="h-7 w-7 text-primary-accent dark:text-blue-400" />
+                                      <SquarePen className="h-7 w-7 text-primary-accent dark:text-blue-400" />
                                       <span className="text-xl font-bold text-foreground dark:text-white">Edit Status & Remarks</span>
                                     </div>
                                     <div className="mb-5">

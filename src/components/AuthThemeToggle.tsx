@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
-import { SunIcon, MoonIcon } from "@heroicons/react/24/outline";
+import { Sun, Moon } from "lucide-react";
 
 export default function AuthThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
@@ -32,9 +32,9 @@ export default function AuthThemeToggle() {
       title={isDark ? "Switch to light mode" : "Switch to dark mode"}
     >
       {isDark ? (
-        <SunIcon className="h-4 w-4 text-amber-400" />
+        <Sun className="h-4 w-4 text-amber-400" />
       ) : (
-        <MoonIcon className="h-4 w-4 text-slate-600" />
+        <Moon className="h-4 w-4 text-slate-600" />
       )}
     </button>
   );

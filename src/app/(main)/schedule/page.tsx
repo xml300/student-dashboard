@@ -1,7 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { PlusCircleIcon, CalendarDaysIcon, ClockIcon, BookOpenIcon } from '@heroicons/react/24/outline';
+import {
+  PlusCircle,
+  CalendarDays,
+  Clock,
+  BookOpen,
+} from "lucide-react";
 import { api } from '@/lib/api';
 
 interface Schedule {
@@ -56,7 +61,7 @@ export default function SchedulePage() {
           onClick={() => setIsModalOpen(true)}
           className="flex items-center gap-2 px-4 py-2 rounded-lg bg-neutral-800 text-neutral-100 border border-neutral-700 hover:bg-neutral-700 transition-colors"
         >
-          <PlusCircleIcon className="h-5 w-5" />
+          <PlusCircle className="h-5 w-5" />
           <span>Add Schedule</span>
         </button>
       </div>
@@ -78,11 +83,11 @@ export default function SchedulePage() {
                 {items.map((item) => (
                   <div key={item.id} className="bg-neutral-800 text-neutral-100 p-2 rounded-md text-xs border border-neutral-700">
                     <p className="font-semibold flex items-center gap-1">
-                      <BookOpenIcon className="h-4 w-4 text-neutral-400" />
+                      <BookOpen className="h-4 w-4 text-neutral-400" />
                       <span>Course ID: {item.courseId}</span>
                     </p>
                     <p className="flex items-center gap-1">
-                      <ClockIcon className="h-4 w-4 text-neutral-400" />
+                      <Clock className="h-4 w-4 text-neutral-400" />
                       <span>
                         {new Date(item.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} -{' '}
                         {new Date(item.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -142,7 +147,7 @@ export default function SchedulePage() {
                     className="w-full px-3 py-2 rounded-lg bg-neutral-800 text-neutral-100 border border-neutral-700 focus:ring-2 focus:ring-neutral-700 focus:outline-none text-sm pr-10"
                     required
                   />
-                  <ClockIcon className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-neutral-500" />
+                  <Clock className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-neutral-500" />
                 </div>
               </div>
               <div>
@@ -158,7 +163,7 @@ export default function SchedulePage() {
                     className="w-full px-3 py-2 rounded-lg bg-neutral-800 text-neutral-100 border border-neutral-700 focus:ring-2 focus:ring-neutral-700 focus:outline-none text-sm pr-10"
                     required
                   />
-                  <ClockIcon className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-neutral-500" />
+                  <Clock className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-neutral-500" />
                 </div>
               </div>
               <div className="flex justify-end gap-3 mt-6">

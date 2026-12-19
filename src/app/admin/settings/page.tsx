@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { CheckCircleIcon, CloudArrowUpIcon } from "@heroicons/react/24/outline";
+import { CheckCircle2, CloudUpload } from "lucide-react";
 
 const COLOR_PRESETS = ["#2563EB", "#0D9488", "#4F46E5", "#D97706", "#DC2626", "#059669"];
 
@@ -103,7 +103,7 @@ export default function SettingsPage() {
             </label>
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
               <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-dashed border-border-color bg-surface-subtle/50 hover:border-primary-accent hover:text-primary-accent text-xs font-medium text-foreground cursor-pointer transition-colors">
-                <CloudArrowUpIcon className="h-4 w-4" />
+                <CloudUpload className="h-4 w-4" />
                 <span>Upload Image</span>
                 <input
                   type="file"
@@ -143,7 +143,7 @@ export default function SettingsPage() {
           <div>
             {saved && (
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                <CheckCircleIcon className="h-4 w-4" />
+                <CheckCircle2 className="h-4 w-4" />
                 Settings saved successfully
               </span>
             )}

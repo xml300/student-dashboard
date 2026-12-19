@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { v4 as uuidv4 } from "uuid";
 import { createCanvas } from "canvas";
 import { getCurrentUser } from "@/lib/auth";
 import { AuthorizedDevices } from "@/data/models/authorized-devices";
@@ -33,7 +32,7 @@ export const GET = createApiHandler(async (request) => {
     );
   }
 
-  const uuid = uuidv4();
+  const uuid = crypto.randomUUID();
   const hex = uuid.replace(/-/g, "");
   const bytes = [];
   for (let i = 0; i < hex.length; i += 2) {

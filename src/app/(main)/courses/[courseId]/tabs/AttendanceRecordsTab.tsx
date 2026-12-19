@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarIcon, CheckCircleIcon, XCircleIcon } from '@heroicons/react/24/outline';
+import { Calendar, CheckCircle2, XCircle } from "lucide-react";
 
 interface AttendanceRecord {
   date: string;
@@ -19,7 +19,7 @@ const AttendanceRecordsTab: React.FC<AttendanceRecordsTabProps> = ({ attendanceR
           {attendanceRecords.map((record, index) => (
             <li key={index} className="py-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <CalendarIcon className="h-6 w-6 text-foreground/70" />
+                <Calendar className="h-6 w-6 text-foreground/70" />
                 <div>
                   <p className="text-lg font-medium text-foreground">{record.date}</p>
                 </div>

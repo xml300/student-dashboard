@@ -1,12 +1,12 @@
 "use client";
 import React, { useState } from "react";
 import {
-  UserIcon,
-  ClockIcon,
-  CalendarDaysIcon,
-  MagnifyingGlassIcon,
-  FunnelIcon,
-} from "@heroicons/react/24/outline";
+  User,
+  Clock,
+  CalendarDays,
+  Search,
+  Filter,
+} from "lucide-react";
 import { Activity } from "@/types/data";
 
 export type ExtenActivity = Omit<Activity, "timestamp"> & {
@@ -92,7 +92,7 @@ const LecturerAdminActivitiesClient = ({
       {/* Controls */}
       <div className="admin-card p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
           <input
             type="text"
             placeholder="Search actions, details, or items..."
@@ -104,7 +104,7 @@ const LecturerAdminActivitiesClient = ({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <FunnelIcon className="h-4 w-4" />
+            <Filter className="h-4 w-4" />
             <span className="hidden sm:inline">Filter:</span>
           </div>
           <select
@@ -231,17 +231,17 @@ const LecturerAdminActivitiesClient = ({
                 <div className="pt-3 border-t border-border-color flex items-center justify-between text-xs text-muted-foreground">
                   {activity.userName ? (
                     <span className="inline-flex items-center gap-1.5">
-                      <UserIcon className="h-3.5 w-3.5" />
+                      <User className="h-3.5 w-3.5" />
                       {activity.userName}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5">
-                      <CalendarDaysIcon className="h-3.5 w-3.5" />
+                      <CalendarDays className="h-3.5 w-3.5" />
                       {dt ? dt.toLocaleDateString() : "—"}
                     </span>
                   )}
                   <span className="inline-flex items-center gap-1 font-mono">
-                    <ClockIcon className="h-3.5 w-3.5" />
+                    <Clock className="h-3.5 w-3.5" />
                     {dt ? dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—"}
                   </span>
                 </div>

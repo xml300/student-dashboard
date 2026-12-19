@@ -3,15 +3,15 @@
 import React from "react";
 import Link from "next/link";
 import {
-  EnvelopeIcon,
-  PhoneIcon,
-  BuildingLibraryIcon,
-  CalendarIcon,
-  BookOpenIcon,
-  DevicePhoneMobileIcon,
-  ClockIcon,
-  ArrowRightIcon,
-} from "@heroicons/react/24/outline";
+  Mail,
+  Phone,
+  Landmark,
+  Calendar,
+  BookOpen,
+  Smartphone,
+  Clock,
+  ArrowRight,
+} from "lucide-react";
 import { Session, Course } from "@/types/data";
 
 interface Lecture {
@@ -66,18 +66,18 @@ export default function LecturerProfileClient({
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
-                <EnvelopeIcon className="h-4 w-4" />
+                <Mail className="h-4 w-4" />
                 {initialLecturer.email}
               </span>
               {initialLecturer.phone && (
                 <span className="inline-flex items-center gap-1.5">
-                  <PhoneIcon className="h-4 w-4" />
+                  <Phone className="h-4 w-4" />
                   {initialLecturer.phone}
                 </span>
               )}
               {initialLecturer.joinDate && (
                 <span className="inline-flex items-center gap-1.5">
-                  <CalendarIcon className="h-4 w-4" />
+                  <Calendar className="h-4 w-4" />
                   Joined {initialLecturer.joinDate}
                 </span>
               )}
@@ -97,7 +97,7 @@ export default function LecturerProfileClient({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <div className="admin-card p-5 flex items-center gap-4">
           <div className="h-10 w-10 rounded-lg bg-primary-accent/10 text-primary-accent flex items-center justify-center shrink-0">
-            <BookOpenIcon className="h-5 w-5" />
+            <BookOpen className="h-5 w-5" />
           </div>
           <div>
             <div className="font-mono text-2xl font-bold text-foreground tabular-nums">
@@ -109,7 +109,7 @@ export default function LecturerProfileClient({
 
         <div className="admin-card p-5 flex items-center gap-4">
           <div className="h-10 w-10 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-            <DevicePhoneMobileIcon className="h-5 w-5" />
+            <Smartphone className="h-5 w-5" />
           </div>
           <div>
             <div className="font-mono text-2xl font-bold text-foreground tabular-nums">
@@ -121,7 +121,7 @@ export default function LecturerProfileClient({
 
         <div className="admin-card p-5 flex items-center gap-4">
           <div className="h-10 w-10 rounded-lg bg-secondary-accent/10 text-secondary-accent flex items-center justify-center shrink-0">
-            <BuildingLibraryIcon className="h-5 w-5" />
+            <Landmark className="h-5 w-5" />
           </div>
           <div>
             <div className="font-mono text-2xl font-bold text-foreground tabular-nums">
@@ -162,7 +162,7 @@ export default function LecturerProfileClient({
                     className="inline-flex items-center gap-1 text-xs font-medium text-primary-accent hover:underline shrink-0"
                   >
                     Open
-                    <ArrowRightIcon className="h-3.5 w-3.5" />
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </li>
               ))
@@ -196,7 +196,7 @@ export default function LecturerProfileClient({
                       Session #{session.id}
                     </p>
                     <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                      <ClockIcon className="h-3.5 w-3.5" />
+                      <Clock className="h-3.5 w-3.5" />
                       <span>{session.date}</span>
                       <span>·</span>
                       <span className="font-mono">

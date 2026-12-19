@@ -4,18 +4,18 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  HomeIcon,
-  BookOpenIcon,
-  ChartBarIcon,
-  DevicePhoneMobileIcon,
-  CalendarDaysIcon,
-  ClockIcon,
-  UserCircleIcon,
-  Cog6ToothIcon,
-  ArrowRightOnRectangleIcon,
-  XMarkIcon,
-  AcademicCapIcon,
-} from "@heroicons/react/24/outline";
+  Home,
+  BookOpen,
+  BarChart3,
+  Smartphone,
+  CalendarDays,
+  Clock,
+  CircleUser,
+  Settings,
+  LogOut,
+  X,
+  GraduationCap,
+} from "lucide-react";
 import { signOut } from "next-auth/react";
 
 interface SidebarProps {
@@ -34,29 +34,29 @@ const navGroups: { title: string; items: NavItem[] }[] = [
   {
     title: "Overview",
     items: [
-      { label: "Dashboard", href: "/admin", icon: HomeIcon, exact: true },
+      { label: "Dashboard", href: "/admin", icon: Home, exact: true },
     ],
   },
   {
     title: "Academics",
     items: [
-      { label: "Courses", href: "/admin/courses", icon: BookOpenIcon },
-      { label: "Schedule", href: "/admin/schedule", icon: CalendarDaysIcon },
-      { label: "Attendance Reports", href: "/admin/attendance-reports", icon: ChartBarIcon },
+      { label: "Courses", href: "/admin/courses", icon: BookOpen },
+      { label: "Schedule", href: "/admin/schedule", icon: CalendarDays },
+      { label: "Attendance Reports", href: "/admin/attendance-reports", icon: BarChart3 },
     ],
   },
   {
     title: "Operations",
     items: [
-      { label: "Devices", href: "/admin/devices", icon: DevicePhoneMobileIcon },
-      { label: "Activity Log", href: "/admin/activities", icon: ClockIcon },
+      { label: "Devices", href: "/admin/devices", icon: Smartphone },
+      { label: "Activity Log", href: "/admin/activities", icon: Clock },
     ],
   },
   {
     title: "Account",
     items: [
-      { label: "Profile", href: "/admin/profile", icon: UserCircleIcon },
-      { label: "Settings", href: "/admin/settings", icon: Cog6ToothIcon },
+      { label: "Profile", href: "/admin/profile", icon: CircleUser },
+      { label: "Settings", href: "/admin/settings", icon: Settings },
     ],
   },
 ];
@@ -96,7 +96,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             className="flex items-center gap-3 group"
           >
             <div className="h-9 w-9 rounded-xl bg-primary-accent text-white flex items-center justify-center shadow-sm shadow-primary-accent/25">
-              <AcademicCapIcon className="h-5 w-5" />
+              <GraduationCap className="h-5 w-5" />
             </div>
             <div className="flex flex-col">
               <span className="font-display text-sm font-bold tracking-tight text-foreground leading-none">
@@ -114,7 +114,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             className="lg:hidden p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-subtle transition-colors"
             aria-label="Close navigation"
           >
-            <XMarkIcon className="h-5 w-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
@@ -173,7 +173,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             onClick={() => signOut({ callbackUrl: "/login" })}
             className="flex items-center justify-center gap-2 w-full px-3 py-2.5 rounded-lg text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
           >
-            <ArrowRightOnRectangleIcon className="h-[18px] w-[18px]" />
+            <LogOut className="h-[18px] w-[18px]" />
             <span>Sign out</span>
           </button>
         </div>

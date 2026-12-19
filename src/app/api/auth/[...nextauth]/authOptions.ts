@@ -1,10 +1,10 @@
 import { AuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import { Students } from "@/data/models/students";
 import { Users } from "@/data/models/users";
 import { Lecturers } from "@/data/models/lecturers";
-import { AuthUser } from "@/types/auth";
+import { AuthUser, UserRole } from "@/types/auth";
 import { logger } from "@/lib/logger";
 
 type Credentials = Record<"username" | "password" | "accountType" | "action", string>;
@@ -23,7 +23,7 @@ async function register(credentials: Credentials) {
       studentId: newStudent.id,
       matricNo: newStudent.matricNo,
     };
-  } else if (credentials?.accountType === "staff") {
+  } else if (credentials.accountType === "staff") {
     const  newLecturer  = await Lecturers.create({
       username: credentials.username,
       password: credentials.password
@@ -42,6 +42,11 @@ async function register(credentials: Credentials) {
 
 async function login(credentials: Credentials) {
   const user = await Users.getByUsername(credentials.username);
+  logger.debug("User login lookup", {
+    found: Boolean(user),
+    userId: user?.id,
+    roleId: user?.roleId,
+  });
   if (!user) return null;
 
   const valid = await bcrypt.compare(credentials.password, user.password);
@@ -51,14 +56,22 @@ async function login(credentials: Credentials) {
     id: user.id.toString(),
     name: user.username,
     email: user.username,
-    roleId: user.roleId
+    roleId: user.roleId,
   };
-  if (user.roleId === 0) {
-    const student = await Students.getByRegNo(user.username);
-    logger.debug("Resolved student profile for login", { userId: user.id });
-    authResponse.studentId = student.students.id;
-    authResponse.matricNo = student.students.matricNo;
-  } else if (user.roleId === 1) {
+  if (user.roleId === UserRole.STUDENT) {
+    const student = await Students.getByUserId(user.id);
+    if (student) {
+      logger.debug("Resolved student profile for login", {
+        userId: user.id,
+        studentId: student.students.id,
+      });
+      authResponse.studentId = student.students.id;
+      authResponse.matricNo = student.students.matricNo;
+    }
+  } else if (
+    user.roleId === UserRole.LECTURER ||
+    user.roleId === UserRole.ADMIN
+  ) {
     const lecturer = await Lecturers.getByUsername(user.username);
     if (lecturer) authResponse.lecturerId = lecturer.id;
   }

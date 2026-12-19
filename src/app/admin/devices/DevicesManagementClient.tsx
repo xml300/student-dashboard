@@ -1,16 +1,16 @@
 "use client";
 import React, { useState } from "react";
 import {
-  MagnifyingGlassIcon,
-  ArrowRightIcon,
-  PlusIcon,
-  CheckCircleIcon,
-  XCircleIcon,
-  ExclamationTriangleIcon,
-  DevicePhoneMobileIcon,
-  ComputerDesktopIcon,
-  DeviceTabletIcon,
-} from "@heroicons/react/24/outline";
+  Search,
+  ArrowRight,
+  Plus,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  Smartphone,
+  Monitor,
+  Tablet,
+} from "lucide-react";
 import Link from "next/link";
 import AddDeviceModal from "@/components/admin/modals/AddDeviceModal";
 import { Device } from "@/types/data";
@@ -51,12 +51,12 @@ const DevicesManagementClient: React.FC<DevicesManagementClientProps> = ({
   const getDeviceIcon = (type?: string) => {
     const lower = (type || "").toLowerCase();
     if (lower.includes("laptop") || lower.includes("desktop")) {
-      return <ComputerDesktopIcon className="h-5 w-5" />;
+      return <Monitor className="h-5 w-5" />;
     }
     if (lower.includes("tablet")) {
-      return <DeviceTabletIcon className="h-5 w-5" />;
+      return <Tablet className="h-5 w-5" />;
     }
-    return <DevicePhoneMobileIcon className="h-5 w-5" />;
+    return <Smartphone className="h-5 w-5" />;
   };
 
   const renderStatusBadge = (status: string) => {
@@ -64,21 +64,21 @@ const DevicesManagementClient: React.FC<DevicesManagementClientProps> = ({
       case "active":
         return (
           <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-medium">
-            <CheckCircleIcon className="h-3.5 w-3.5" />
+            <CheckCircle2 className="h-3.5 w-3.5" />
             Active
           </span>
         );
       case "inactive":
         return (
           <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-surface-subtle text-muted-foreground font-medium">
-            <XCircleIcon className="h-3.5 w-3.5" />
+            <XCircle className="h-3.5 w-3.5" />
             Inactive
           </span>
         );
       case "maintenance":
         return (
           <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 font-medium">
-            <ExclamationTriangleIcon className="h-3.5 w-3.5" />
+            <AlertTriangle className="h-3.5 w-3.5" />
             Maintenance
           </span>
         );
@@ -121,7 +121,7 @@ const DevicesManagementClient: React.FC<DevicesManagementClientProps> = ({
           onClick={() => setModalOpen(true)}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold bg-primary-accent text-white rounded-lg hover:brightness-105 shadow-sm shadow-primary-accent/20 transition-all cursor-pointer"
         >
-          <PlusIcon className="h-4 w-4" />
+          <Plus className="h-4 w-4" />
           Add Device
         </button>
       </div>
@@ -147,7 +147,7 @@ const DevicesManagementClient: React.FC<DevicesManagementClientProps> = ({
         </div>
 
         <div className="relative w-full sm:w-72">
-          <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
@@ -206,7 +206,7 @@ const DevicesManagementClient: React.FC<DevicesManagementClientProps> = ({
                 className="inline-flex items-center gap-1 text-xs font-semibold text-primary-accent hover:underline"
               >
                 Manage device
-                <ArrowRightIcon className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
               </Link>
             </div>
           </div>
@@ -219,7 +219,7 @@ const DevicesManagementClient: React.FC<DevicesManagementClientProps> = ({
           className="min-h-[200px] rounded-[0.875rem] border-2 border-dashed border-border-color flex flex-col items-center justify-center p-8 text-muted-foreground hover:border-primary-accent hover:text-primary-accent hover:bg-primary-accent/[0.03] transition-all cursor-pointer"
         >
           <div className="h-11 w-11 rounded-full bg-surface-subtle flex items-center justify-center mb-3">
-            <PlusIcon className="h-5 w-5" />
+            <Plus className="h-5 w-5" />
           </div>
           <span className="text-sm font-semibold">Register New Device</span>
           <span className="text-xs text-muted-foreground mt-1">

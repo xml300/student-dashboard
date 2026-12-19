@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 
 
-import { Cog6ToothIcon } from "@heroicons/react/24/outline";
+import { Settings } from "lucide-react";
 import Image from "next/image";
 import { logger } from "@/lib/logger";
 
@@ -170,7 +170,7 @@ export default function SettingsPage() {
               <ActionButton
                 onClick={handleSaveSettings}
                 label="Save Settings"
-                icon={<Cog6ToothIcon className="w-4 h-4" />}
+                icon={<Settings className="w-4 h-4" />}
                 variant="primary"
                 className="w-full sm:w-auto"
               />

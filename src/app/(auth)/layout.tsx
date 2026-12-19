@@ -1,26 +1,26 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import {
-  AcademicCapIcon,
-  ShieldCheckIcon,
-  SignalIcon,
-  ChartBarIcon,
-} from "@heroicons/react/24/outline";
+  GraduationCap,
+  ShieldCheck,
+  Radio,
+  BarChart3,
+} from "lucide-react";
 import AuthThemeToggle from "@/components/AuthThemeToggle";
 
 const HIGHLIGHTS = [
   {
-    icon: SignalIcon,
+    icon: Radio,
     title: "Verified Presence",
     description: "Authorized device & room-level attendance check-ins.",
   },
   {
-    icon: ChartBarIcon,
+    icon: BarChart3,
     title: "Live Academic Telemetry",
     description: "Instant course attendance trends and exportable reports.",
   },
   {
-    icon: ShieldCheckIcon,
+    icon: ShieldCheck,
     title: "Role-Based Access",
     description: "Dedicated portals for students, lecturers, and administrators.",
   },
@@ -51,7 +51,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         {/* Brand Mark */}
         <div className="relative z-10 flex items-center gap-3">
           <div className="h-10 w-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/30 ring-1 ring-white/15">
-            <AcademicCapIcon className="h-5 w-5" />
+            <GraduationCap className="h-5 w-5" />
           </div>
           <div className="flex flex-col">
             <span className="font-display text-base font-bold tracking-tight text-white leading-none">
@@ -116,7 +116,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <header className="flex items-center justify-between px-6 py-5 sm:px-10">
           <Link href="/" className="flex lg:hidden items-center gap-2.5">
             <div className="h-9 w-9 rounded-xl bg-primary-accent text-white flex items-center justify-center shadow-sm shadow-primary-accent/25">
-              <AcademicCapIcon className="h-5 w-5" />
+              <GraduationCap className="h-5 w-5" />
             </div>
             <div className="flex flex-col">
               <span className="font-display text-sm font-bold tracking-tight text-foreground leading-none">

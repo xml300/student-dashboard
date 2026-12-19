@@ -4,15 +4,15 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import {
-  AcademicCapIcon,
-  BriefcaseIcon,
-  IdentificationIcon,
-  LockClosedIcon,
-  EyeIcon,
-  EyeSlashIcon,
-  ExclamationCircleIcon,
-  ArrowRightIcon,
-} from "@heroicons/react/24/outline";
+  GraduationCap,
+  Briefcase,
+  IdCard,
+  Lock,
+  Eye,
+  EyeOff,
+  AlertCircle,
+  ArrowRight,
+} from "lucide-react";
 
 type AccountType = "student" | "staff";
 
@@ -77,7 +77,7 @@ export default function SignupForm() {
           role="alert"
           className="flex items-start gap-2.5 rounded-xl border border-red-500/25 bg-red-500/10 px-3.5 py-3 text-sm text-red-600 dark:text-red-400"
         >
-          <ExclamationCircleIcon className="h-5 w-5 shrink-0 mt-0.5" />
+          <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
           <span>{error}</span>
         </div>
       )}
@@ -111,7 +111,7 @@ export default function SignupForm() {
                   : "bg-card-background border border-border-color text-muted-foreground"
               }`}
             >
-              <AcademicCapIcon className="h-4.5 w-4.5" />
+              <GraduationCap className="h-4.5 w-4.5" />
             </span>
             <div className="min-w-0">
               <div className="text-sm font-semibold leading-tight">Student</div>
@@ -140,7 +140,7 @@ export default function SignupForm() {
                   : "bg-card-background border border-border-color text-muted-foreground"
               }`}
             >
-              <BriefcaseIcon className="h-4.5 w-4.5" />
+              <Briefcase className="h-4.5 w-4.5" />
             </span>
             <div className="min-w-0">
               <div className="text-sm font-semibold leading-tight">Staff</div>
@@ -162,7 +162,7 @@ export default function SignupForm() {
         </label>
         <div className="relative">
           <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-            <IdentificationIcon className="h-4.5 w-4.5" />
+            <IdCard className="h-4.5 w-4.5" />
           </span>
           <input
             id="matricNo"
@@ -191,7 +191,7 @@ export default function SignupForm() {
         </label>
         <div className="relative">
           <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-            <LockClosedIcon className="h-4.5 w-4.5" />
+            <Lock className="h-4.5 w-4.5" />
           </span>
           <input
             id="password"
@@ -214,9 +214,9 @@ export default function SignupForm() {
             tabIndex={-1}
           >
             {showPassword ? (
-              <EyeSlashIcon className="h-4.5 w-4.5" />
+              <EyeOff className="h-4.5 w-4.5" />
             ) : (
-              <EyeIcon className="h-4.5 w-4.5" />
+              <Eye className="h-4.5 w-4.5" />
             )}
           </button>
         </div>
@@ -232,7 +232,7 @@ export default function SignupForm() {
         </label>
         <div className="relative">
           <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-            <LockClosedIcon className="h-4.5 w-4.5" />
+            <Lock className="h-4.5 w-4.5" />
           </span>
           <input
             id="confirmPassword"
@@ -282,7 +282,7 @@ export default function SignupForm() {
         ) : (
           <>
             <span>Create account</span>
-            <ArrowRightIcon className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4" />
           </>
         )}
       </button>

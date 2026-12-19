@@ -1,6 +1,6 @@
 "use client";
 import React, { useState } from "react";
-import { XMarkIcon } from "@heroicons/react/24/outline";
+import { X } from "lucide-react";
 
 interface AddDeviceModalProps {
   open: boolean;
@@ -65,7 +65,7 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({ open, onClose, onAdd })
             onClick={onClose}
             aria-label="Close"
           >
-            <XMarkIcon className="h-5 w-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 

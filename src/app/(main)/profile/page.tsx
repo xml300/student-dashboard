@@ -4,18 +4,18 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import Card from '@/components/Card';
 import {
-  AcademicCapIcon,
-  UserGroupIcon,
-  CalendarDaysIcon,
-  ChartBarIcon,
-  EnvelopeIcon,
-  PhoneIcon,
-  BuildingOfficeIcon,
-  CalendarIcon,
-  DeviceTabletIcon,
-  EllipsisVerticalIcon,
-  PlusIcon,
-} from '@heroicons/react/24/outline';
+  GraduationCap,
+  Users,
+  CalendarDays,
+  BarChart3,
+  Mail,
+  Phone,
+  Building2,
+  Calendar,
+  Tablet,
+  MoreVertical,
+  Plus,
+} from "lucide-react";
 import Link from 'next/link';
 
 const LecturerProfilePage = () => {
@@ -48,10 +48,10 @@ const LecturerProfilePage = () => {
 
   // Stats cards for overview tab
   const statsCards = [
-    { label: 'Courses', value: lecturer.courses.length, icon: <AcademicCapIcon className="h-6 w-6" />, color: 'bg-primary-accent/10 text-primary-accent' },
-    { label: 'Students', value: lecturer.courses.reduce((sum, course) => sum + course.students, 0), icon: <UserGroupIcon className="h-6 w-6" />, color: 'bg-green-500/10 text-green-500' },
-    { label: 'Sessions', value: lecturer.courses.reduce((sum, course) => sum + course.sessions, 0), icon: <CalendarDaysIcon className="h-6 w-6" />, color: 'bg-purple-500/10 text-purple-500' },
-    { label: 'Avg. Attendance', value: `${Math.round(lecturer.courses.reduce((sum, course) => sum + course.attendanceRate, 0) / lecturer.courses.length)}%`, icon: <ChartBarIcon className="h-6 w-6" />, color: 'bg-yellow-500/10 text-yellow-500' }
+    { label: 'Courses', value: lecturer.courses.length, icon: <GraduationCap className="h-6 w-6" />, color: 'bg-primary-accent/10 text-primary-accent' },
+    { label: 'Students', value: lecturer.courses.reduce((sum, course) => sum + course.students, 0), icon: <Users className="h-6 w-6" />, color: 'bg-green-500/10 text-green-500' },
+    { label: 'Sessions', value: lecturer.courses.reduce((sum, course) => sum + course.sessions, 0), icon: <CalendarDays className="h-6 w-6" />, color: 'bg-purple-500/10 text-purple-500' },
+    { label: 'Avg. Attendance', value: `${Math.round(lecturer.courses.reduce((sum, course) => sum + course.attendanceRate, 0) / lecturer.courses.length)}%`, icon: <BarChart3 className="h-6 w-6" />, color: 'bg-yellow-500/10 text-yellow-500' }
   ];
 
   return (
@@ -151,28 +151,28 @@ const LecturerProfilePage = () => {
                 <h2 className="text-xl font-semibold text-foreground mb-4">Contact Information</h2>
                 <div className="space-y-4">
                   <div className="flex items-center">
-                    <EnvelopeIcon className="h-5 w-5 text-foreground/60 mr-3" />
+                    <Mail className="h-5 w-5 text-foreground/60 mr-3" />
                     <div>
                       <p className="text-sm font-medium text-foreground/80">Email</p>
                       <p className="mt-1 text-base text-foreground">{lecturer.email}</p>
                     </div>
                   </div>
                   <div className="flex items-center">
-                    <PhoneIcon className="h-5 w-5 text-foreground/60 mr-3" />
+                    <Phone className="h-5 w-5 text-foreground/60 mr-3" />
                     <div>
                       <p className="text-sm font-medium text-foreground/80">Phone</p>
                       <p className="mt-1 text-base text-foreground">{lecturer.phone}</p>
                     </div>
                   </div>
                   <div className="flex items-center">
-                    <BuildingOfficeIcon className="h-5 w-5 text-foreground/60 mr-3" />
+                    <Building2 className="h-5 w-5 text-foreground/60 mr-3" />
                     <div>
                       <p className="text-sm font-medium text-foreground/80">Department</p>
                       <p className="mt-1 text-base text-foreground">{lecturer.department}</p>
                     </div>
                   </div>
                   <div className="flex items-center">
-                    <CalendarIcon className="h-5 w-5 text-foreground/60 mr-3" />
+                    <Calendar className="h-5 w-5 text-foreground/60 mr-3" />
                     <div>
                       <p className="text-sm font-medium text-foreground/80">Joined</p>
                       <p className="mt-1 text-base text-foreground">{lecturer.joinDate}</p>
@@ -216,7 +216,7 @@ const LecturerProfilePage = () => {
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-xl font-semibold text-foreground">Your Courses</h2>
               <button className="inline-flex items-center px-4 py-2 border border-transparent text-base font-medium rounded-lg shadow-sm text-white bg-primary-accent hover:bg-primary-accent/90">
-                <PlusIcon className="h-5 w-5 mr-2" />
+                <Plus className="h-5 w-5 mr-2" />
                 Add New Course
               </button>
             </div>
@@ -340,7 +340,7 @@ const LecturerProfilePage = () => {
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-xl font-semibold text-foreground">Your Devices</h2>
                 <button className="inline-flex items-center px-4 py-2 border border-transparent text-base font-medium rounded-lg shadow-sm text-white bg-primary-accent hover:bg-primary-accent/90">
-                  <PlusIcon className="h-5 w-5 mr-2" />
+                  <Plus className="h-5 w-5 mr-2" />
                   Add Device
                 </button>
               </div>
@@ -351,7 +351,7 @@ const LecturerProfilePage = () => {
                       <div className="flex items-start justify-between">
                         <div className="flex items-center">
                           <div className="p-3 bg-primary-accent/10 rounded-full">
-                            <DeviceTabletIcon className="h-6 w-6 text-primary-accent" />
+                            <Tablet className="h-6 w-6 text-primary-accent" />
                           </div>
                           <div className="ml-4">
                             <h3 className="text-base font-medium text-foreground">{device.name}</h3>
@@ -370,7 +370,7 @@ const LecturerProfilePage = () => {
                             {device.status === 'active' ? 'Active' : 'Inactive'}
                           </span>
                           <button className="ml-4 text-foreground/60 hover:text-foreground">
-                            <EllipsisVerticalIcon className="h-6 w-6" />
+                            <MoreVertical className="h-6 w-6" />
                           </button>
                         </div>
                       </div>

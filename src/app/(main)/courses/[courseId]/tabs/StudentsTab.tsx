@@ -1,5 +1,5 @@
 import React from 'react';
-import { UserCircleIcon } from '@heroicons/react/24/outline';
+import { CircleUser } from "lucide-react";
 
 interface Student {
   id: number;
@@ -19,7 +19,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({ students }) => {
           {students.map((student) => (
             <li key={student.id} className="py-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <UserCircleIcon className="h-8 w-8 text-foreground/70" />
+                <CircleUser className="h-8 w-8 text-foreground/70" />
                 <div>
                   <p className="text-lg font-medium text-foreground">{student.name}</p>
                 </div>

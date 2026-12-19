@@ -3,11 +3,11 @@
 import React from "react";
 import Link from "next/link";
 import {
-  HomeIcon,
-  BookOpenIcon,
-  ChartBarIcon,
-  DevicePhoneMobileIcon,
-} from "@heroicons/react/24/outline";
+  Home,
+  BookOpen,
+  BarChart3,
+  Smartphone,
+} from "lucide-react";
 
 interface SidebarProps {
   isOpen: boolean;
@@ -44,7 +44,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
               className="group flex items-center p-2 rounded-md text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
               onClick={onClose}
             >
-              <HomeIcon className="mr-2 h-5 w-5 text-gray-500 dark:text-gray-300 transition-colors group-hover:text-primary-accent" />
+              <Home className="mr-2 h-5 w-5 text-gray-500 dark:text-gray-300 transition-colors group-hover:text-primary-accent" />
               <span className="block text-sm font-medium">Home</span>
             </Link>
 
@@ -53,7 +53,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
               className="group flex items-center p-2 rounded-md text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
               onClick={onClose}
             >
-              <BookOpenIcon className="mr-2 h-5 w-5 text-gray-500 dark:text-gray-300 transition-colors group-hover:text-primary-accent" />
+              <BookOpen className="mr-2 h-5 w-5 text-gray-500 dark:text-gray-300 transition-colors group-hover:text-primary-accent" />
               <span className="block text-sm font-medium">Courses</span>
             </Link>
 
@@ -62,7 +62,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
               className="group flex items-center p-2 rounded-md text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
               onClick={onClose}
             >
-              <ChartBarIcon className="mr-2 h-5 w-5 text-gray-500 dark:text-gray-300 transition-colors group-hover:text-primary-accent" />
+              <BarChart3 className="mr-2 h-5 w-5 text-gray-500 dark:text-gray-300 transition-colors group-hover:text-primary-accent" />
               <span className="block text-sm font-medium">Attendance</span>
             </Link>
 
@@ -71,7 +71,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
               className="group flex items-center p-2 rounded-md text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
               onClick={onClose}
             >
-              <DevicePhoneMobileIcon className="mr-2 h-5 w-5 text-gray-500 dark:text-gray-300 transition-colors group-hover:text-primary-accent" />
+              <Smartphone className="mr-2 h-5 w-5 text-gray-500 dark:text-gray-300 transition-colors group-hover:text-primary-accent" />
               <span className="block text-sm font-medium">Devices</span>
             </Link>
           </div>

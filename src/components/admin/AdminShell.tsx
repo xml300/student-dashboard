@@ -4,7 +4,7 @@ import React, { ReactNode, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SessionProvider, useSession } from "next-auth/react";
-import { Bars3Icon } from "@heroicons/react/24/outline";
+import { Menu } from "lucide-react";
 import { ThemeProvider } from "@/app/ThemeProvider";
 import ThemeToggleButton from "@/app/ThemeToggleButton";
 import { AuthenticationCheck } from "@/components/AuthenticationCheck";
@@ -49,7 +49,7 @@ function AdminTopBar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
           className="lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border-color text-foreground/80 hover:bg-surface-subtle transition-colors"
           aria-label="Open navigation"
         >
-          <Bars3Icon className="h-5 w-5" />
+          <Menu className="h-5 w-5" />
         </button>
 
         <div className="min-w-0">

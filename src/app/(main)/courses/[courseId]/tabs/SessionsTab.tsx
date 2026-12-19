@@ -1,5 +1,5 @@
 import React from 'react';
-import { PlusIcon, ArrowDownTrayIcon } from '@heroicons/react/24/outline';
+import { Plus, Download } from "lucide-react";
 import Link from 'next/link';
 
 import { Course } from '@/types/data';
@@ -20,11 +20,11 @@ const SessionsTab = ({ course }: { course: Course }) => {
         <h2 className="text-lg font-medium">Course Sessions</h2>
         <div className="flex gap-2">
           <button className="bg-primary-accent hover:bg-primary-accent/90 text-white px-4 py-2 rounded-md flex items-center text-sm">
-            <PlusIcon className="h-5 w-5 mr-2" />
+            <Plus className="h-5 w-5 mr-2" />
             Schedule New Session
           </button>
           <button className="bg-card-background border border-border-color text-foreground px-4 py-2 rounded-md flex items-center text-sm hover:bg-foreground/5">
-            <ArrowDownTrayIcon className="h-5 w-5 mr-2" />
+            <Download className="h-5 w-5 mr-2" />
             Export Report
           </button>
         </div>

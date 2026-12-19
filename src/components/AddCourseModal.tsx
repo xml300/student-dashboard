@@ -1,6 +1,6 @@
 "use client";
 import React, { useState } from "react";
-import { XMarkIcon, MagnifyingGlassIcon, BookOpenIcon } from "@heroicons/react/24/outline";
+import { X, Search, BookOpen } from "lucide-react";
 import { CourseSubmit } from "@/types/data";
 
 interface AddCourseModalProps {
@@ -90,7 +90,7 @@ const AddCourseModal: React.FC<AddCourseModalProps> = ({
             className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
             aria-label="Close modal"
           >
-            <XMarkIcon className="h-5 w-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
@@ -230,7 +230,7 @@ const AddCourseModal: React.FC<AddCourseModalProps> = ({
           ) : (
             <div className="space-y-4">
               <div className="relative">
-                <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Search catalog by course name or code..."
@@ -252,7 +252,7 @@ const AddCourseModal: React.FC<AddCourseModalProps> = ({
                       className="w-full text-left px-4 py-3 hover:bg-surface-subtle transition-colors flex items-center gap-3 cursor-pointer"
                     >
                       <div className="h-8 w-8 rounded-lg bg-primary-accent/10 text-primary-accent flex items-center justify-center shrink-0">
-                        <BookOpenIcon className="h-4 w-4" />
+                        <BookOpen className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
                         <div className="text-sm font-medium text-foreground truncate">

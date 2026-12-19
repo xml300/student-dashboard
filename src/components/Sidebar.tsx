@@ -4,13 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import {
-  HomeIcon,
-  BookOpenIcon,
-  DevicePhoneMobileIcon,
-  ArrowRightOnRectangleIcon,
-  XMarkIcon,
-  AcademicCapIcon,
-} from "@heroicons/react/24/outline";
+  Home,
+  BookOpen,
+  Smartphone,
+  LogOut,
+  X,
+  GraduationCap,
+} from "lucide-react";
 
 type Props = {
   sidebarOpen: boolean;
@@ -28,12 +28,12 @@ const navGroups: { title: string; items: NavItem[] }[] = [
   {
     title: "Overview",
     items: [
-      { name: "Dashboard", href: "/dashboard", icon: HomeIcon, exact: true },
+      { name: "Dashboard", href: "/dashboard", icon: Home, exact: true },
     ],
   },
   {
     title: "Academics",
-    items: [{ name: "My Courses", href: "/courses", icon: BookOpenIcon }],
+    items: [{ name: "My Courses", href: "/courses", icon: BookOpen }],
   },
   {
     title: "Verification",
@@ -41,7 +41,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
       {
         name: "Authorized Device",
         href: "/device",
-        icon: DevicePhoneMobileIcon,
+        icon: Smartphone,
       },
     ],
   },
@@ -90,7 +90,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: Props) => {
             className="flex items-center gap-3 group"
           >
             <div className="h-9 w-9 rounded-xl bg-primary-accent text-white flex items-center justify-center shadow-sm shadow-primary-accent/25">
-              <AcademicCapIcon className="h-5 w-5" />
+              <GraduationCap className="h-5 w-5" />
             </div>
             <div className="flex flex-col">
               <span className="font-display text-sm font-bold tracking-tight text-foreground leading-none">
@@ -110,7 +110,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: Props) => {
             className="lg:hidden p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-subtle transition-colors"
             aria-label="Close navigation"
           >
-            <XMarkIcon className="h-5 w-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
@@ -176,7 +176,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: Props) => {
             onClick={() => signOut({ callbackUrl: "/login" })}
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
           >
-            <ArrowRightOnRectangleIcon className="h-4.5 w-4.5 shrink-0" />
+            <LogOut className="h-4.5 w-4.5 shrink-0" />
             <span>Sign out</span>
           </button>
         </div>

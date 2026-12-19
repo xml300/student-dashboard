@@ -1,6 +1,14 @@
 "use client";
 import React, { useState } from 'react';
-import { MagnifyingGlassIcon, UserIcon, ClockIcon, CalendarDaysIcon, ChevronDownIcon, EllipsisVerticalIcon, ArrowPathIcon } from '@heroicons/react/24/outline';
+import {
+  Search,
+  User,
+  Clock,
+  CalendarDays,
+  ChevronDown,
+  MoreVertical,
+  RefreshCw,
+} from "lucide-react";
 
 const LecturerAdminActivitiesPage = () => {
     const [activities] = useState([ // Sample Activity Data
@@ -88,7 +96,7 @@ const LecturerAdminActivitiesPage = () => {
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
-                        <MagnifyingGlassIcon className="absolute left-3 top-2.5 h-5 w-5 text-foreground/60" />
+                        <Search className="absolute left-3 top-2.5 h-5 w-5 text-foreground/60" />
                     </div>
                 </div>
             </header>
@@ -110,7 +118,7 @@ const LecturerAdminActivitiesPage = () => {
                                 ))}
                             </select>
                             <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-foreground/80">
-                                <ChevronDownIcon className="h-4 w-4" />
+                                <ChevronDown className="h-4 w-4" />
                             </div>
                         </div>
 
@@ -127,7 +135,7 @@ const LecturerAdminActivitiesPage = () => {
                                 <option value="user-desc">User (Z-A)</option>
                             </select>
                             <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-foreground/80">
-                                <ChevronDownIcon className="h-4 w-4" />
+                                <ChevronDown className="h-4 w-4" />
                             </div>
                         </div>
                     </div>
@@ -135,7 +143,7 @@ const LecturerAdminActivitiesPage = () => {
                     {/* Refresh Button (Optional) */}
                     <div className="w-full sm:w-auto">
                         <button className="flex items-center justify-center w-full px-4 py-2 bg-card-background border border-border-color rounded-md text-foreground/80 hover:bg-foreground/5">
-                            <ArrowPathIcon className="h-5 w-5 mr-2" />
+                            <RefreshCw className="h-5 w-5 mr-2" />
                             Refresh Activities
                         </button>
                     </div>
@@ -159,7 +167,7 @@ const LecturerAdminActivitiesPage = () => {
                                 sortedActivities.map(activity => (
                                     <tr key={activity.id} className="hover:bg-foreground/5 transition-colors">
                                         <td className="py-2 px-3 border-b text-foreground font-medium flex items-center">
-                                            <UserIcon className="h-4 w-4 mr-2 text-foreground/60" />
+                                            <User className="h-4 w-4 mr-2 text-foreground/60" />
                                             {activity.userName} <span className="text-foreground/60 ml-1 text-sm">({activity.user})</span>
                                         </td>
                                         <td className="py-2 px-3 border-b text-foreground/80">{activity.action}</td>
@@ -167,17 +175,17 @@ const LecturerAdminActivitiesPage = () => {
                                         <td className="py-2 px-3 border-b text-foreground/80">{activity.category}</td>
                                         <td className="py-2 px-3 border-b text-foreground/80">
                                             <div className="flex items-center">
-                                                <CalendarDaysIcon className="h-4 w-4 mr-1 text-foreground/60" />
+                                                <CalendarDays className="h-4 w-4 mr-1 text-foreground/60" />
                                                 {activity.timestamp.toLocaleDateString()}
                                             </div>
                                             <div className="flex items-center">
-                                                <ClockIcon className="h-4 w-4 mr-1 text-foreground/60" />
+                                                <Clock className="h-4 w-4 mr-1 text-foreground/60" />
                                                 {activity.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                             </div>
                                         </td>
                                         <td className="py-2 px-3 border-b text-right">
                                             <button className="text-foreground/50 hover:text-foreground/80">
-                                                <EllipsisVerticalIcon className="h-5 w-5" />
+                                                <MoreVertical className="h-5 w-5" />
                                             </button>
                                         </td>
                                     </tr>
@@ -204,16 +212,16 @@ const LecturerAdminActivitiesPage = () => {
                                         <p className="text-sm text-foreground/80">{activity.details}</p>
                                     </div>
                                     <button className="text-foreground/50 hover:text-foreground/80">
-                                        <EllipsisVerticalIcon className="h-5 w-5" />
+                                        <MoreVertical className="h-5 w-5" />
                                     </button>
                                 </div>
                                 <div className="mt-4 pt-4 border-t border-border-color">
                                     <div className="flex items-center text-sm text-foreground/80 mb-2">
-                                        <UserIcon className="h-4 w-4 mr-2" />
+                                        <User className="h-4 w-4 mr-2" />
                                         {activity.userName} ({activity.user})
                                     </div>
                                     <div className="flex items-center text-sm text-foreground/80">
-                                        <ClockIcon className="h-4 w-4 mr-2" />
+                                        <Clock className="h-4 w-4 mr-2" />
                                         {activity.timestamp.toLocaleString()}
                                     </div>
                                 </div>

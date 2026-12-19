@@ -5,19 +5,30 @@
   /* Core surfaces */
   --background: #F6F7F9;
   --foreground: #101828;
+  --muted: #F2F4F7;
   --muted-foreground: #667085;
   --card: #FFFFFF;
+  --card-foreground: #101828;
   --card-background: #FFFFFF;
+  --popover: #FFFFFF;
+  --popover-foreground: #101828;
   --surface-subtle: #F2F4F7;
   --border: #E4E7EC;
   --border-color: #E4E7EC;
+  --input: #D0D5DD;
+  --ring: #2563EB;
 
   /* Brand & semantic accents */
   --primary: #2563EB;
+  --primary-foreground: #FFFFFF;
   --primary-accent: #2563EB;
-  --secondary: #0D9488;
+  --secondary: #F2F4F7;
+  --secondary-foreground: #101828;
   --secondary-accent: #0D9488;
-  --accent: #D97706;
+  --accent: #EEF2FF;
+  --accent-foreground: #101828;
+  --destructive: #DC2626;
+  --destructive-foreground: #FFFFFF;
   --danger: #DC2626;
   --success: #059669;
 }
@@ -31,48 +42,86 @@ html.dark,
   color-scheme: dark;
   --background: #0B0E14;
   --foreground: #F3F5F8;
+  --muted: #181F2C;
   --muted-foreground: #8A96A8;
   --card: #121721;
+  --card-foreground: #F3F5F8;
   --card-background: #121721;
+  --popover: #161C28;
+  --popover-foreground: #F3F5F8;
   --surface-subtle: #181F2C;
   --border: #1F2736;
   --border-color: #1F2736;
+  --input: #283244;
+  --ring: #3B82F6;
 
   --primary: #3B82F6;
+  --primary-foreground: #FFFFFF;
   --primary-accent: #3B82F6;
-  --secondary: #14B8A6;
+  --secondary: #181F2C;
+  --secondary-foreground: #F3F5F8;
   --secondary-accent: #14B8A6;
-  --accent: #F59E0B;
+  --accent: #1E293B;
+  --accent-foreground: #F3F5F8;
+  --destructive: #EF4444;
+  --destructive-foreground: #FFFFFF;
   --danger: #EF4444;
   --success: #10B981;
 }
 
 [data-theme="high-contrast"] {
+  color-scheme: dark;
   --background: #000000;
   --foreground: #FFFFFF;
+  --muted: #1A1A1A;
   --muted-foreground: #E5E7EB;
   --card: #111111;
+  --card-foreground: #FFFFFF;
   --card-background: #111111;
+  --popover: #111111;
+  --popover-foreground: #FFFFFF;
   --surface-subtle: #1A1A1A;
   --primary: #FFD700;
+  --primary-foreground: #000000;
   --primary-accent: #FFD700;
-  --secondary: #00FFFF;
+  --secondary: #1A1A1A;
+  --secondary-foreground: #FFFFFF;
   --secondary-accent: #00FFFF;
-  --accent: #FF00FF;
+  --accent: #262626;
+  --accent-foreground: #FFFFFF;
+  --destructive: #FF4D4D;
+  --destructive-foreground: #000000;
   --border: #FFFFFF;
   --border-color: #FFFFFF;
+  --input: #FFFFFF;
+  --ring: #FFD700;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
   --color-card-background: var(--card-background);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-surface-subtle: var(--surface-subtle);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
   --color-primary-accent: var(--primary-accent);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary-accent: var(--secondary-accent);
   --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
   --color-border-color: var(--border-color);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
 
   --font-sans: var(--font-sans), system-ui, -apple-system, sans-serif;
   --font-display: var(--font-display), var(--font-sans), system-ui, sans-serif;
@@ -80,6 +129,10 @@ html.dark,
 }
 
 @layer base {
+  * {
+    border-color: var(--border);
+  }
+
   body {
     background-color: var(--background);
     color: var(--foreground);
@@ -89,6 +142,11 @@ html.dark,
   h1, h2, h3, h4 {
     font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
     letter-spacing: -0.02em;
+  }
+
+  select option {
+    background-color: var(--popover);
+    color: var(--popover-foreground);
   }
 }
 

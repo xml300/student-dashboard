@@ -6,7 +6,7 @@ import StudentSidebar from "@/app/Sidebar";
 import AdminSidebar from "@/app/admin/Sidebar";
 
 import ThemeToggleButton from "@/app/ThemeToggleButton";
-import { Bars3Icon } from "@heroicons/react/24/outline";
+import { Menu } from "lucide-react";
 import { SessionProvider } from "next-auth/react";
 import { ReactNode, useState } from "react";
 import { ThemeProvider } from "@/app/ThemeProvider";
@@ -33,7 +33,7 @@ export default function MainLayoutClientWrapper({
                 className="md:hidden mr-4"
                 onClick={() => setSidebarOpen(!isSidebarOpen)}
               >
-                <Bars3Icon className="h-6 w-6" />
+                <Menu className="h-6 w-6" />
               </button>
               <Link
                 className="flex items-center"

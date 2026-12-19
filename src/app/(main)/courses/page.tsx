@@ -3,15 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  PlusIcon,
-  BookOpenIcon,
-  MagnifyingGlassIcon,
-  StarIcon,
-  ArrowRightIcon,
-  SignalIcon,
-  UsersIcon,
-} from "@heroicons/react/24/outline";
-import { StarIcon as StarIconSolid } from "@heroicons/react/24/solid";
+  Plus,
+  BookOpen,
+  Search,
+  Star,
+  ArrowRight,
+  Radio,
+  Users,
+} from "lucide-react";
 import AddCourseModal from "@/components/AddCourseModal";
 import { CourseOverview } from "@/types/data";
 import { api } from "@/lib/api";
@@ -119,7 +118,7 @@ export default function CoursesPage() {
           onClick={() => setIsModalOpen(true)}
           className="btn-primary inline-flex items-center justify-center gap-2 self-start sm:self-auto"
         >
-          <PlusIcon className="h-4 w-4" />
+          <Plus className="h-4 w-4" />
           <span>Enroll in Course</span>
         </button>
       </div>
@@ -141,7 +140,7 @@ export default function CoursesPage() {
       {/* Search & Filter Toolbar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         <div className="relative flex-1 max-w-md">
-          <MagnifyingGlassIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-muted-foreground" />
           <input
             type="text"
             placeholder="Search by course name or code..."
@@ -161,9 +160,9 @@ export default function CoursesPage() {
           }`}
         >
           {showBookmarked ? (
-            <StarIconSolid className="h-4 w-4 text-amber-400" />
+            <Star className="h-4 w-4 text-amber-400 fill-current" />
           ) : (
-            <StarIcon className="h-4 w-4" />
+            <Star className="h-4 w-4" />
           )}
           <span>Bookmarked</span>
         </button>
@@ -233,9 +232,9 @@ export default function CoursesPage() {
                       className="p-1.5 rounded-lg text-muted-foreground hover:text-amber-400 hover:bg-surface-subtle transition-colors cursor-pointer"
                     >
                       {isFavorite ? (
-                        <StarIconSolid className="h-4.5 w-4.5 text-amber-400" />
+                        <Star className="h-4.5 w-4.5 text-amber-400 fill-current" />
                       ) : (
-                        <StarIcon className="h-4.5 w-4.5" />
+                        <Star className="h-4.5 w-4.5" />
                       )}
                     </button>
                   </div>
@@ -260,7 +259,7 @@ export default function CoursesPage() {
                     <span>{course.credits} Units</span>
                     <span>•</span>
                     <span className="inline-flex items-center gap-1">
-                      <UsersIcon className="h-3.5 w-3.5" />
+                      <Users className="h-3.5 w-3.5" />
                       {course.students}
                     </span>
                   </div>
@@ -291,7 +290,7 @@ export default function CoursesPage() {
                     className="btn-secondary flex-1 inline-flex items-center justify-center gap-1.5 text-xs py-2"
                   >
                     <span>Details</span>
-                    <ArrowRightIcon className="h-3.5 w-3.5" />
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
 
                   {hasActiveSession ? (
@@ -299,7 +298,7 @@ export default function CoursesPage() {
                       href={`/attendance/${course.activeSessionId}`}
                       className="btn-primary flex-1 inline-flex items-center justify-center gap-1.5 text-xs py-2"
                     >
-                      <SignalIcon className="h-3.5 w-3.5" />
+                      <Radio className="h-3.5 w-3.5" />
                       <span>Check In</span>
                     </Link>
                   ) : (
@@ -315,7 +314,7 @@ export default function CoursesPage() {
       ) : (
         <div className="admin-card py-16 px-6 text-center space-y-3">
           <div className="mx-auto h-12 w-12 rounded-xl bg-surface-subtle border border-border-color text-muted-foreground flex items-center justify-center">
-            <BookOpenIcon className="h-6 w-6" />
+            <BookOpen className="h-6 w-6" />
           </div>
           <div className="space-y-1">
             <h3 className="font-display text-lg font-semibold text-foreground">
@@ -333,7 +332,7 @@ export default function CoursesPage() {
               onClick={() => setIsModalOpen(true)}
               className="btn-primary inline-flex items-center gap-2 mt-2"
             >
-              <PlusIcon className="h-4 w-4" />
+              <Plus className="h-4 w-4" />
               <span>Enroll in Course</span>
             </button>
           )}

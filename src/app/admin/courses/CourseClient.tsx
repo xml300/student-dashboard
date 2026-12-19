@@ -2,12 +2,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  PlusIcon,
-  MagnifyingGlassIcon,
-  BookOpenIcon,
-  ArrowRightIcon,
-  AcademicCapIcon,
-} from "@heroicons/react/24/outline";
+  Plus,
+  Search,
+  BookOpen,
+  ArrowRight,
+  GraduationCap,
+} from "lucide-react";
 import { Coursex, CourseSubmit } from "@/types/data";
 import AddCourseModal from "@/components/AddCourseModal";
 import { api } from "@/lib/api";
@@ -102,7 +102,7 @@ export default function CourseClient({
             onClick={() => setModalOpen(true)}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold bg-primary-accent text-white rounded-lg hover:brightness-105 shadow-sm shadow-primary-accent/20 transition-all cursor-pointer"
           >
-            <PlusIcon className="h-4 w-4" />
+            <Plus className="h-4 w-4" />
             Add Course
           </button>
         </div>
@@ -128,7 +128,7 @@ export default function CourseClient({
           </div>
 
           <div className="relative w-full sm:w-72">
-            <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
@@ -149,7 +149,7 @@ export default function CourseClient({
               <div className="p-5">
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div className="h-10 w-10 rounded-lg bg-primary-accent/10 text-primary-accent flex items-center justify-center shrink-0">
-                    <BookOpenIcon className="h-5 w-5" />
+                    <BookOpen className="h-5 w-5" />
                   </div>
                   {renderStatusPill(course.status)}
                 </div>
@@ -165,7 +165,7 @@ export default function CourseClient({
 
                 <div className="flex flex-wrap items-center gap-2 mt-4">
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-subtle text-xs font-medium text-foreground/80">
-                    <AcademicCapIcon className="h-3.5 w-3.5 text-muted-foreground" />
+                    <GraduationCap className="h-3.5 w-3.5 text-muted-foreground" />
                     {course.credits} Credits
                   </span>
                   <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-surface-subtle text-xs font-medium text-foreground/80">
@@ -181,7 +181,7 @@ export default function CourseClient({
                   className="inline-flex items-center gap-1 text-xs font-semibold text-primary-accent hover:underline"
                 >
                   Open course
-                  <ArrowRightIcon className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                 </Link>
               </div>
             </div>
@@ -194,7 +194,7 @@ export default function CourseClient({
             className="min-h-[220px] rounded-[0.875rem] border-2 border-dashed border-border-color flex flex-col items-center justify-center p-8 text-muted-foreground hover:border-primary-accent hover:text-primary-accent hover:bg-primary-accent/[0.03] transition-all cursor-pointer"
           >
             <div className="h-11 w-11 rounded-full bg-surface-subtle flex items-center justify-center mb-3">
-              <PlusIcon className="h-5 w-5" />
+              <Plus className="h-5 w-5" />
             </div>
             <span className="text-sm font-semibold">Add New Course</span>
             <span className="text-xs text-muted-foreground mt-1">

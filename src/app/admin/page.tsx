@@ -1,14 +1,14 @@
 import {
-  UsersIcon,
-  ClipboardDocumentCheckIcon,
-  DevicePhoneMobileIcon,
-  CheckCircleIcon,
-  EyeIcon,
-  BookOpenIcon,
-  ArrowUpRightIcon,
-  ChartBarIcon,
-  ClockIcon,
-} from "@heroicons/react/24/outline";
+  Users,
+  ClipboardCheck,
+  Smartphone,
+  CheckCircle2,
+  Eye,
+  BookOpen,
+  ArrowUpRight,
+  BarChart3,
+  Clock,
+} from "lucide-react";
 import Link from "next/link";
 import DashboardAttendanceTrendLoader from "./DashboardAttendanceTrendLoader";
 import { Activity } from "@/types/data";
@@ -74,31 +74,31 @@ function getActivityMeta(category: string) {
   switch (category) {
     case "Device Management":
       return {
-        icon: <DevicePhoneMobileIcon className="h-4 w-4 text-blue-600 dark:text-blue-400" />,
+        icon: <Smartphone className="h-4 w-4 text-blue-600 dark:text-blue-400" />,
         bg: "bg-blue-500/10",
         pill: "bg-blue-500/10 text-blue-700 dark:text-blue-400",
       };
     case "User Management":
       return {
-        icon: <UsersIcon className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />,
+        icon: <Users className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />,
         bg: "bg-emerald-500/10",
         pill: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
       };
     case "Course Management":
       return {
-        icon: <BookOpenIcon className="h-4 w-4 text-teal-600 dark:text-teal-400" />,
+        icon: <BookOpen className="h-4 w-4 text-teal-600 dark:text-teal-400" />,
         bg: "bg-teal-500/10",
         pill: "bg-teal-500/10 text-teal-700 dark:text-teal-400",
       };
     case "Reporting":
       return {
-        icon: <EyeIcon className="h-4 w-4 text-amber-600 dark:text-amber-400" />,
+        icon: <Eye className="h-4 w-4 text-amber-600 dark:text-amber-400" />,
         bg: "bg-amber-500/10",
         pill: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
       };
     default:
       return {
-        icon: <CheckCircleIcon className="h-4 w-4 text-muted-foreground" />,
+        icon: <CheckCircle2 className="h-4 w-4 text-muted-foreground" />,
         bg: "bg-surface-subtle",
         pill: "bg-surface-subtle text-muted-foreground",
       };
@@ -164,14 +164,14 @@ export default async function HomePage() {
             href="/admin/attendance-reports"
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border-color bg-card-background text-sm font-medium text-foreground hover:bg-surface-subtle transition-colors"
           >
-            <ChartBarIcon className="h-4 w-4 text-muted-foreground" />
+            <BarChart3 className="h-4 w-4 text-muted-foreground" />
             Reports
           </Link>
           <Link
             href="/admin/courses"
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-primary-accent text-white text-sm font-medium hover:brightness-105 shadow-sm shadow-primary-accent/20 transition-all"
           >
-            <BookOpenIcon className="h-4 w-4" />
+            <BookOpen className="h-4 w-4" />
             Manage Courses
           </Link>
         </div>
@@ -186,7 +186,7 @@ export default async function HomePage() {
               Total Students
             </span>
             <div className="h-9 w-9 rounded-lg bg-primary-accent/10 text-primary-accent flex items-center justify-center">
-              <UsersIcon className="h-5 w-5" />
+              <Users className="h-5 w-5" />
             </div>
           </div>
           <div className="mt-4 flex items-baseline justify-between gap-2">
@@ -198,7 +198,7 @@ export default async function HomePage() {
               className="inline-flex items-center gap-1 text-xs font-medium text-primary-accent hover:underline"
             >
               View roster
-              <ArrowUpRightIcon className="h-3.5 w-3.5" />
+              <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
           <p className="text-xs text-muted-foreground mt-2">
@@ -213,7 +213,7 @@ export default async function HomePage() {
               Average Attendance
             </span>
             <div className="h-9 w-9 rounded-lg bg-secondary-accent/10 text-secondary-accent flex items-center justify-center">
-              <ClipboardDocumentCheckIcon className="h-5 w-5" />
+              <ClipboardCheck className="h-5 w-5" />
             </div>
           </div>
           <div className="mt-4 flex items-baseline justify-between gap-2">
@@ -250,7 +250,7 @@ export default async function HomePage() {
               Connected Devices
             </span>
             <div className="h-9 w-9 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-              <DevicePhoneMobileIcon className="h-5 w-5" />
+              <Smartphone className="h-5 w-5" />
             </div>
           </div>
           <div className="mt-4 flex items-baseline justify-between gap-2">
@@ -306,7 +306,7 @@ export default async function HomePage() {
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-foreground truncate">{item.name}</p>
                     <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                      <ClockIcon className="h-3.5 w-3.5 shrink-0" />
+                      <Clock className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">{item.time}</span>
                     </p>
                   </div>
@@ -336,7 +336,7 @@ export default async function HomePage() {
             className="inline-flex items-center gap-1 text-xs font-medium text-primary-accent hover:underline"
           >
             View all
-            <ArrowUpRightIcon className="h-3.5 w-3.5" />
+            <ArrowUpRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 

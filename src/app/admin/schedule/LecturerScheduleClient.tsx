@@ -1,16 +1,16 @@
 "use client";
 import React, { useState } from "react";
 import {
-  CalendarIcon,
-  ListBulletIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  MagnifyingGlassIcon,
-  CalendarDaysIcon,
-  ClockIcon,
-  MapPinIcon,
-  AcademicCapIcon,
-} from "@heroicons/react/24/outline";
+  Calendar,
+  List,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  CalendarDays,
+  Clock,
+  MapPin,
+  GraduationCap,
+} from "lucide-react";
 import { ScheduleEvent } from "@/types/data";
 
 interface LecturerScheduleClientProps {
@@ -108,7 +108,7 @@ const LecturerScheduleClient: React.FC<LecturerScheduleClientProps> = ({ initial
         </div>
 
         <div className="relative w-full sm:w-72">
-          <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
           <input
             type="text"
             placeholder="Search course, title, or room..."
@@ -131,7 +131,7 @@ const LecturerScheduleClient: React.FC<LecturerScheduleClientProps> = ({ initial
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <CalendarIcon className="h-4 w-4" />
+            <Calendar className="h-4 w-4" />
             Calendar
           </button>
           <button
@@ -143,7 +143,7 @@ const LecturerScheduleClient: React.FC<LecturerScheduleClientProps> = ({ initial
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <ListBulletIcon className="h-4 w-4" />
+            <List className="h-4 w-4" />
             List
           </button>
         </div>
@@ -182,7 +182,7 @@ const LecturerScheduleClient: React.FC<LecturerScheduleClientProps> = ({ initial
               className="p-2 rounded-lg hover:bg-surface-subtle text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
               aria-label="Previous month"
             >
-              <ChevronLeftIcon className="h-5 w-5" />
+              <ChevronLeft className="h-5 w-5" />
             </button>
             <h2 className="font-display font-semibold text-lg text-foreground">
               {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
@@ -193,7 +193,7 @@ const LecturerScheduleClient: React.FC<LecturerScheduleClientProps> = ({ initial
               className="p-2 rounded-lg hover:bg-surface-subtle text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
               aria-label="Next month"
             >
-              <ChevronRightIcon className="h-5 w-5" />
+              <ChevronRight className="h-5 w-5" />
             </button>
           </div>
 
@@ -280,24 +280,24 @@ const LecturerScheduleClient: React.FC<LecturerScheduleClientProps> = ({ initial
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-border-color text-xs">
                   <div className="flex items-center gap-2 text-muted-foreground">
-                    <CalendarDaysIcon className="h-4 w-4 shrink-0" />
+                    <CalendarDays className="h-4 w-4 shrink-0" />
                     <span className="font-mono text-foreground">
                       {new Date(event.date).toLocaleDateString()}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-muted-foreground">
-                    <ClockIcon className="h-4 w-4 shrink-0" />
+                    <Clock className="h-4 w-4 shrink-0" />
                     <span className="font-mono text-foreground">
                       {event.startTime} – {event.endTime}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-muted-foreground">
-                    <MapPinIcon className="h-4 w-4 shrink-0" />
+                    <MapPin className="h-4 w-4 shrink-0" />
                     <span className="text-foreground">{event.location || "TBA"}</span>
                   </div>
                   {event.courseCode && (
                     <div className="flex items-center gap-2 text-muted-foreground">
-                      <AcademicCapIcon className="h-4 w-4 shrink-0" />
+                      <GraduationCap className="h-4 w-4 shrink-0" />
                       <span className="font-mono text-foreground">{event.courseCode}</span>
                     </div>
                   )}

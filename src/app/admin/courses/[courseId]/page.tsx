@@ -1,11 +1,11 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import {
-  UsersIcon,
-  ChevronRightIcon,
-  ChartBarIcon,
-  ArrowLeftIcon,
-} from "@heroicons/react/24/outline";
+  Users,
+  ChevronRight,
+  BarChart3,
+  ArrowLeft,
+} from "lucide-react";
 import Link from "next/link";
 import OverviewTab from "./tabs/OverviewTab";
 import SessionsTab from "./tabs/SessionsTab";
@@ -68,10 +68,10 @@ const CourseManagementPage = ({ params }: { params: Promise<{ courseId: string }
             href="/admin/courses"
             className="inline-flex items-center gap-1 hover:text-primary-accent transition-colors"
           >
-            <ArrowLeftIcon className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-3.5 w-3.5" />
             Courses
           </Link>
-          <ChevronRightIcon className="h-3.5 w-3.5 mx-1.5" />
+          <ChevronRight className="h-3.5 w-3.5 mx-1.5" />
           <span className="font-mono font-medium text-foreground">{course.courseCode || course.id}</span>
         </div>
       </div>
@@ -96,7 +96,7 @@ const CourseManagementPage = ({ params }: { params: Promise<{ courseId: string }
           <div className="flex flex-wrap items-center gap-4">
             <div className="px-4 py-2.5 rounded-xl bg-surface-subtle border border-border-color flex items-center gap-3">
               <div className="h-9 w-9 rounded-lg bg-primary-accent/10 text-primary-accent flex items-center justify-center">
-                <UsersIcon className="h-5 w-5" />
+                <Users className="h-5 w-5" />
               </div>
               <div>
                 <div className="font-mono text-lg font-bold text-foreground leading-none tabular-nums">
@@ -108,7 +108,7 @@ const CourseManagementPage = ({ params }: { params: Promise<{ courseId: string }
 
             <div className="px-4 py-2.5 rounded-xl bg-surface-subtle border border-border-color flex items-center gap-3">
               <div className="h-9 w-9 rounded-lg bg-secondary-accent/10 text-secondary-accent flex items-center justify-center">
-                <ChartBarIcon className="h-5 w-5" />
+                <BarChart3 className="h-5 w-5" />
               </div>
               <div>
                 <div className="font-mono text-lg font-bold text-foreground leading-none tabular-nums">

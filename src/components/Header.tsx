@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Bars3Icon } from "@heroicons/react/24/outline";
+import { Menu } from "lucide-react";
 import AuthThemeToggle from "@/components/AuthThemeToggle";
 
 type Props = {
@@ -50,7 +50,7 @@ const Header = ({ sidebarOpen, setSidebarOpen }: Props) => {
           aria-label="Open navigation"
           className="lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border-color text-foreground/80 hover:bg-surface-subtle transition-colors cursor-pointer"
         >
-          <Bars3Icon className="h-5 w-5" />
+          <Menu className="h-5 w-5" />
         </button>
 
         <div className="min-w-0">

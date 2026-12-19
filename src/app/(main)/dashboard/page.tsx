@@ -4,19 +4,19 @@ import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import {
-  AcademicCapIcon,
-  CalendarDaysIcon,
-  ClipboardDocumentCheckIcon,
-  ClockIcon,
-  DevicePhoneMobileIcon,
-  BellAlertIcon,
-  CheckCircleIcon,
-  XCircleIcon,
-  ArrowRightIcon,
-  ExclamationTriangleIcon,
-  ArrowPathIcon,
-  BookOpenIcon,
-} from "@heroicons/react/24/outline";
+  GraduationCap,
+  CalendarDays,
+  ClipboardCheck,
+  Clock,
+  Smartphone,
+  BellRing,
+  CheckCircle2,
+  XCircle,
+  ArrowRight,
+  AlertTriangle,
+  RefreshCw,
+  BookOpen,
+} from "lucide-react";
 
 type DeviceInfo = {
   name: string | null;
@@ -56,22 +56,22 @@ type DashboardPayload = {
 
 const STAT_STYLES = [
   {
-    icon: AcademicCapIcon,
+    icon: GraduationCap,
     accent: "text-blue-600 dark:text-blue-400",
     iconBg: "bg-blue-500/10 border-blue-500/20",
   },
   {
-    icon: ClipboardDocumentCheckIcon,
+    icon: ClipboardCheck,
     accent: "text-emerald-600 dark:text-emerald-400",
     iconBg: "bg-emerald-500/10 border-emerald-500/20",
   },
   {
-    icon: CalendarDaysIcon,
+    icon: CalendarDays,
     accent: "text-amber-600 dark:text-amber-400",
     iconBg: "bg-amber-500/10 border-amber-500/20",
   },
   {
-    icon: ClockIcon,
+    icon: Clock,
     accent: "text-teal-600 dark:text-teal-400",
     iconBg: "bg-teal-500/10 border-teal-500/20",
   },
@@ -143,7 +143,7 @@ const DashboardPage = () => {
     return (
       <div className="admin-card p-8 max-w-lg mx-auto my-12 text-center space-y-4">
         <div className="mx-auto h-12 w-12 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 flex items-center justify-center">
-          <ExclamationTriangleIcon className="h-6 w-6" />
+          <AlertTriangle className="h-6 w-6" />
         </div>
         <div className="space-y-1">
           <h2 className="font-display text-lg font-semibold text-foreground">
@@ -156,7 +156,7 @@ const DashboardPage = () => {
           onClick={fetchData}
           className="btn-primary inline-flex items-center gap-2"
         >
-          <ArrowPathIcon className="h-4 w-4" />
+          <RefreshCw className="h-4 w-4" />
           <span>Try again</span>
         </button>
       </div>
@@ -189,14 +189,14 @@ const DashboardPage = () => {
             href="/device"
             className="btn-secondary inline-flex items-center gap-2"
           >
-            <DevicePhoneMobileIcon className="h-4 w-4" />
+            <Smartphone className="h-4 w-4" />
             <span>Device</span>
           </Link>
           <Link
             href="/courses"
             className="btn-primary inline-flex items-center gap-2"
           >
-            <BookOpenIcon className="h-4 w-4" />
+            <BookOpen className="h-4 w-4" />
             <span>My Courses</span>
           </Link>
         </div>
@@ -235,7 +235,7 @@ const DashboardPage = () => {
             <div className="flex items-center justify-between gap-3 mb-4">
               <div className="flex items-center gap-2.5">
                 <div className="h-8 w-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                  <BellAlertIcon className="h-4.5 w-4.5" />
+                  <BellRing className="h-4.5 w-4.5" />
                 </div>
                 <div>
                   <h2 className="font-display text-base font-semibold text-foreground">
@@ -251,7 +251,7 @@ const DashboardPage = () => {
                 className="text-xs font-semibold text-primary-accent hover:underline underline-offset-4 inline-flex items-center gap-1"
               >
                 <span>All courses</span>
-                <ArrowRightIcon className="h-3.5 w-3.5" />
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
@@ -312,9 +312,9 @@ const DashboardPage = () => {
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         {isPresent ? (
-                          <CheckCircleIcon className="h-5 w-5 text-emerald-500 shrink-0" />
+                          <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0" />
                         ) : (
-                          <XCircleIcon className="h-5 w-5 text-red-500 shrink-0" />
+                          <XCircle className="h-5 w-5 text-red-500 shrink-0" />
                         )}
                         <span className="text-sm font-medium text-foreground truncate">
                           {act.detail}
@@ -379,7 +379,7 @@ const DashboardPage = () => {
                 <div className="space-y-4">
                   <div className="flex items-center gap-3.5">
                     <div className="h-12 w-12 rounded-xl bg-primary-accent/10 border border-primary-accent/20 text-primary-accent flex items-center justify-center shrink-0">
-                      <DevicePhoneMobileIcon className="h-6 w-6" />
+                      <Smartphone className="h-6 w-6" />
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-foreground truncate">
@@ -403,7 +403,7 @@ const DashboardPage = () => {
               ) : (
                 <div className="rounded-xl bg-surface-subtle/60 border border-dashed border-border-color p-5 text-center space-y-2">
                   <div className="mx-auto h-11 w-11 rounded-xl bg-card-background border border-border-color text-muted-foreground flex items-center justify-center">
-                    <DevicePhoneMobileIcon className="h-6 w-6" />
+                    <Smartphone className="h-6 w-6" />
                   </div>
                   <p className="text-sm font-semibold text-foreground">
                     No device authorized
@@ -425,7 +425,7 @@ const DashboardPage = () => {
               <span>
                 {deviceInfo ? "Manage Device" : "Authorize Device"}
               </span>
-              <ArrowRightIcon className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4" />
             </Link>
           </section>
         </div>

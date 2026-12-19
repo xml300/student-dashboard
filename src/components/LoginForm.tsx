@@ -4,13 +4,13 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import {
-  IdentificationIcon,
-  LockClosedIcon,
-  EyeIcon,
-  EyeSlashIcon,
-  ExclamationCircleIcon,
-  ArrowRightIcon,
-} from "@heroicons/react/24/outline";
+  IdCard,
+  Lock,
+  Eye,
+  EyeOff,
+  AlertCircle,
+  ArrowRight,
+} from "lucide-react";
 
 export default function LoginForm() {
   const [identifier, setIdentifier] = useState("");
@@ -56,7 +56,7 @@ export default function LoginForm() {
           role="alert"
           className="flex items-start gap-2.5 rounded-xl border border-red-500/25 bg-red-500/10 px-3.5 py-3 text-sm text-red-600 dark:text-red-400"
         >
-          <ExclamationCircleIcon className="h-5 w-5 shrink-0 mt-0.5" />
+          <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
           <span>{error}</span>
         </div>
       )}
@@ -70,7 +70,7 @@ export default function LoginForm() {
         </label>
         <div className="relative">
           <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-            <IdentificationIcon className="h-4.5 w-4.5" />
+            <IdCard className="h-4.5 w-4.5" />
           </span>
           <input
             id="identifier"
@@ -96,7 +96,7 @@ export default function LoginForm() {
         </label>
         <div className="relative">
           <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-            <LockClosedIcon className="h-4.5 w-4.5" />
+            <Lock className="h-4.5 w-4.5" />
           </span>
           <input
             id="password"
@@ -118,9 +118,9 @@ export default function LoginForm() {
             tabIndex={-1}
           >
             {showPassword ? (
-              <EyeSlashIcon className="h-4.5 w-4.5" />
+              <EyeOff className="h-4.5 w-4.5" />
             ) : (
-              <EyeIcon className="h-4.5 w-4.5" />
+              <Eye className="h-4.5 w-4.5" />
             )}
           </button>
         </div>
@@ -158,7 +158,7 @@ export default function LoginForm() {
         ) : (
           <>
             <span>Sign in</span>
-            <ArrowRightIcon className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4" />
           </>
         )}
       </button>

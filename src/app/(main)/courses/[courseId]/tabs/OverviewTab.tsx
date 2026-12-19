@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarDaysIcon, UsersIcon, ChartBarIcon } from '@heroicons/react/24/outline';
+import { CalendarDays, Users, BarChart3 } from "lucide-react";
 
 interface CourseOverview {
   courseId: number;
@@ -34,7 +34,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ course }) => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <div className="bg-card rounded-lg border border-border p-6 flex items-center gap-4">
           <div className="p-3 bg-background rounded-full">
-            <CalendarDaysIcon className="h-6 w-6 text-foreground/70" />
+            <CalendarDays className="h-6 w-6 text-foreground/70" />
           </div>
           <div>
             <p className="text-sm text-foreground/60">Next Session</p>
@@ -44,7 +44,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ course }) => {
 
         <div className="bg-card rounded-lg border border-border p-6 flex items-center gap-4">
           <div className="p-3 bg-background rounded-full">
-            <ChartBarIcon className="h-6 w-6 text-foreground/70" />
+            <BarChart3 className="h-6 w-6 text-foreground/70" />
           </div>
           <div>
             <p className="text-sm text-foreground/60">Attendance Rate</p>
@@ -54,7 +54,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ course }) => {
 
         <div className="bg-card rounded-lg border border-border p-6 flex items-center gap-4">
           <div className="p-3 bg-background rounded-full">
-            <UsersIcon className="h-6 w-6 text-foreground/70" />
+            <Users className="h-6 w-6 text-foreground/70" />
           </div>
           <div>
             <p className="text-sm text-foreground/60">Total Students</p>

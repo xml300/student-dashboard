@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { SunIcon, MoonIcon } from "@heroicons/react/24/outline";
+import { Sun, Moon } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
 
 const ThemeToggleButton = () => {
@@ -14,9 +14,9 @@ const ThemeToggleButton = () => {
       type="button"
     >
       {theme === "dark" ? (
-        <SunIcon className="h-4 w-4 text-amber-400" />
+        <Sun className="h-4 w-4 text-amber-400" />
       ) : (
-        <MoonIcon className="h-4 w-4 text-slate-600" />
+        <Moon className="h-4 w-4 text-slate-600" />
       )}
     </button>
   );

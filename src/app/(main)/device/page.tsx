@@ -3,13 +3,13 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import {
-  ArrowLeftIcon,
-  DevicePhoneMobileIcon,
-  CheckBadgeIcon,
-  ClipboardDocumentIcon,
-  CheckIcon,
-  ShieldCheckIcon,
-} from "@heroicons/react/24/outline";
+  ArrowLeft,
+  Smartphone,
+  BadgeCheck,
+  Clipboard,
+  Check,
+  ShieldCheck,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { logger } from "@/lib/logger";
 
@@ -102,7 +102,7 @@ export default function DeviceManagePage() {
           href="/dashboard"
           className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors mb-3"
         >
-          <ArrowLeftIcon className="h-3.5 w-3.5" />
+          <ArrowLeft className="h-3.5 w-3.5" />
           <span>Back to Dashboard</span>
         </Link>
         <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
@@ -144,7 +144,7 @@ export default function DeviceManagePage() {
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-4">
                 <div className="h-12 w-12 rounded-xl bg-primary-accent/10 border border-primary-accent/20 text-primary-accent flex items-center justify-center shrink-0">
-                  <DevicePhoneMobileIcon className="h-6 w-6" />
+                  <Smartphone className="h-6 w-6" />
                 </div>
                 <div>
                   <h2 className="font-display text-lg font-bold text-foreground">
@@ -179,12 +179,12 @@ export default function DeviceManagePage() {
               >
                 {copied ? (
                   <>
-                    <CheckIcon className="h-4 w-4 text-emerald-500" />
+                    <Check className="h-4 w-4 text-emerald-500" />
                     <span>Copied</span>
                   </>
                 ) : (
                   <>
-                    <ClipboardDocumentIcon className="h-4 w-4" />
+                    <Clipboard className="h-4 w-4" />
                     <span>Copy</span>
                   </>
                 )}
@@ -192,7 +192,7 @@ export default function DeviceManagePage() {
             </div>
 
             <div className="flex items-start gap-2.5 text-xs text-muted-foreground bg-surface-subtle/50 rounded-xl p-3.5 border border-border-color/60">
-              <ShieldCheckIcon className="h-4.5 w-4.5 text-primary-accent shrink-0 mt-0.5" />
+              <ShieldCheck className="h-4.5 w-4.5 text-primary-accent shrink-0 mt-0.5" />
               <p className="leading-relaxed">
                 This device is cryptographically bound to your student session
                 for classroom attendance verification.
@@ -202,7 +202,7 @@ export default function DeviceManagePage() {
         ) : (
           <div className="text-center space-y-5 py-4">
             <div className="mx-auto h-14 w-14 rounded-2xl bg-surface-subtle border border-border-color text-muted-foreground flex items-center justify-center">
-              <DevicePhoneMobileIcon className="h-7 w-7" />
+              <Smartphone className="h-7 w-7" />
             </div>
             <div className="space-y-1.5 max-w-sm mx-auto">
               <h2 className="font-display text-lg font-bold text-foreground">
@@ -219,7 +219,7 @@ export default function DeviceManagePage() {
               disabled={authorizing}
               className="btn-primary w-full py-2.5 inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <CheckBadgeIcon className="h-5 w-5" />
+              <BadgeCheck className="h-5 w-5" />
               <span>{authorizing ? "Authorizing..." : "Authorize Device"}</span>
             </button>
           </div>

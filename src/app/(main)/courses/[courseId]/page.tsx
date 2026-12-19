@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { UsersIcon, ChevronRightIcon, ChartBarIcon, ArrowLeftIcon } from '@heroicons/react/24/outline';
+import {
+  Users,
+  ChevronRight,
+  BarChart3,
+  ArrowLeft,
+} from "lucide-react";
 import Link from 'next/link';
 import OverviewTab from './tabs/OverviewTab';
 import AttendanceRecordsTab from './tabs/AttendanceRecordsTab';
@@ -78,7 +83,7 @@ const CourseManagementPage = () => {
       <div className="text-center py-16">
         <p className="text-lg text-red-500">{error}</p>
         <Link href="/courses" className="mt-4 inline-flex items-center btn-secondary">
-          <ArrowLeftIcon className="h-5 w-5 mr-2" />
+          <ArrowLeft className="h-5 w-5 mr-2" />
           Back to Courses
         </Link>
       </div>
@@ -103,7 +108,7 @@ const CourseManagementPage = () => {
         {/* Breadcrumb */}
         <div className="flex items-center text-sm mb-6">
           <Link href="/courses" className="text-foreground/70 hover:text-primary-accent">Courses</Link>
-          <ChevronRightIcon className="h-4 w-4 mx-2 text-foreground/60" />
+          <ChevronRight className="h-4 w-4 mx-2 text-foreground/60" />
           <span className="font-medium text-foreground">{course.courseCode}</span>
         </div>
 
@@ -116,11 +121,11 @@ const CourseManagementPage = () => {
 
               <div className="mt-4 flex gap-6">
                 <div className="flex items-center">
-                  <UsersIcon className="h-5 w-5 text-primary-accent mr-2" />
+                  <Users className="h-5 w-5 text-primary-accent mr-2" />
                   <span><strong className="text-foreground">{course.students}</strong> Students</span>
                 </div>
                 <div className="flex items-center">
-                  <ChartBarIcon className="h-5 w-5 text-secondary-accent mr-2" />
+                  <BarChart3 className="h-5 w-5 text-secondary-accent mr-2" />
                   <span><strong className="text-foreground">{course.attendanceRate}</strong> Attendance</span>
                 </div>
               </div>

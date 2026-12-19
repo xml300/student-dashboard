@@ -1,17 +1,17 @@
 "use client";
 import React, { JSX, useEffect, useState } from "react";
 import {
-  DevicePhoneMobileIcon,
-  ArrowLeftIcon,
-  PencilSquareIcon,
-  CheckCircleIcon,
-  XCircleIcon,
-  ExclamationTriangleIcon,
-  TrashIcon,
-  PowerIcon,
-  BellIcon,
-  XMarkIcon,
-} from "@heroicons/react/24/outline";
+  Smartphone,
+  ArrowLeft,
+  SquarePen,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  Trash2,
+  Power,
+  Bell,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Device } from "@/types/data";
@@ -161,9 +161,9 @@ const DeviceDetailsPage = () => {
       maintenance: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
     };
     const icons: { [key: string]: JSX.Element } = {
-      active: <CheckCircleIcon className="h-3.5 w-3.5" />,
-      inactive: <XCircleIcon className="h-3.5 w-3.5" />,
-      maintenance: <ExclamationTriangleIcon className="h-3.5 w-3.5" />,
+      active: <CheckCircle2 className="h-3.5 w-3.5" />,
+      inactive: <XCircle className="h-3.5 w-3.5" />,
+      maintenance: <AlertTriangle className="h-3.5 w-3.5" />,
     };
     return (
       <span
@@ -184,7 +184,7 @@ const DeviceDetailsPage = () => {
           href="/admin/devices"
           className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-primary-accent transition-colors"
         >
-          <ArrowLeftIcon className="h-3.5 w-3.5" />
+          <ArrowLeft className="h-3.5 w-3.5" />
           Back to Devices
         </Link>
       </div>
@@ -195,7 +195,7 @@ const DeviceDetailsPage = () => {
           <div className="admin-card p-5">
             <div className="flex items-start gap-3.5 mb-5">
               <div className="h-11 w-11 rounded-xl bg-primary-accent/10 text-primary-accent flex items-center justify-center shrink-0">
-                <DevicePhoneMobileIcon className="h-6 w-6" />
+                <Smartphone className="h-6 w-6" />
               </div>
               <div className="min-w-0">
                 <h1 className="text-lg font-bold text-foreground truncate">{device.name}</h1>
@@ -232,7 +232,7 @@ const DeviceDetailsPage = () => {
                 onClick={handlePing}
                 disabled={!!actionLoading}
               >
-                <BellIcon className="h-4 w-4" />
+                <Bell className="h-4 w-4" />
                 {actionLoading === "ping" ? "Pinging..." : "Ping Device"}
               </button>
               <button
@@ -241,7 +241,7 @@ const DeviceDetailsPage = () => {
                 onClick={handleRestart}
                 disabled={!!actionLoading}
               >
-                <PowerIcon className="h-4 w-4" />
+                <Power className="h-4 w-4" />
                 {actionLoading === "restart" ? "Restarting..." : "Restart Device"}
               </button>
               {actionMessage && (
@@ -261,7 +261,7 @@ const DeviceDetailsPage = () => {
                 onClick={handleEdit}
                 disabled={!!actionLoading}
               >
-                <PencilSquareIcon className="h-4 w-4" />
+                <SquarePen className="h-4 w-4" />
                 Edit Details
               </button>
               <button
@@ -270,7 +270,7 @@ const DeviceDetailsPage = () => {
                 onClick={() => setShowDeleteConfirm(true)}
                 disabled={!!actionLoading}
               >
-                <TrashIcon className="h-4 w-4" />
+                <Trash2 className="h-4 w-4" />
                 Delete Device
               </button>
             </div>
@@ -327,9 +327,9 @@ const DeviceDetailsPage = () => {
                     <div className="flex items-start gap-3">
                       <div className="mt-0.5">
                         {activity.status === "success" ? (
-                          <CheckCircleIcon className="h-4 w-4 text-emerald-500" />
+                          <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                         ) : (
-                          <XCircleIcon className="h-4 w-4 text-red-500" />
+                          <XCircle className="h-4 w-4 text-red-500" />
                         )}
                       </div>
                       <p className="text-sm font-medium text-foreground">{activity.event}</p>
@@ -366,7 +366,7 @@ const DeviceDetailsPage = () => {
                 onClick={() => setShowEdit(false)}
                 className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-subtle cursor-pointer"
               >
-                <XMarkIcon className="h-5 w-5" />
+                <X className="h-5 w-5" />
               </button>
             </div>
             <div className="p-6 space-y-4">
