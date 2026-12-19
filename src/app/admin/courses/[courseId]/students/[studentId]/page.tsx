@@ -2,6 +2,8 @@ import React from 'react';
 import PageHeading from '@/components/PageHeading';
 
 async function fetchData(studentId: string, courseId: string) {
+  void studentId;
+  void courseId;
   return {
     student: {
       username: "John Doe",

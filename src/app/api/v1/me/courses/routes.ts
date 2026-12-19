@@ -1,8 +1,8 @@
 import { Courses } from "@/data/models/courses";
 import { getCurrentUser } from "@/lib/auth"
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
     const user = await getCurrentUser();
     if(!user || !user.studentId){
         return NextResponse.json({

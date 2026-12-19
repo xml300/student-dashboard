@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Plus, Search } from "lucide-react";
-import { Course, CourseDisplay, Student } from '@/types/data';
+import { Course, Student } from '@/types/data';
 import PageHeading from '@/components/PageHeading';
 import { api } from '@/lib/api';
 

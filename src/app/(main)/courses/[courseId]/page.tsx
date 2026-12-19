@@ -60,10 +60,10 @@ const CourseManagementPage = () => {
       case 'overview':
         return <OverviewTab course={course} />;
       case 'attendanceRecords':
-        // @ts-ignore
+        // @ts-expect-error recentSessions shape differs from AttendanceRecordsTabProps
         return <AttendanceRecordsTab attendanceRecords={course.recentSessions} />;
       case 'students':
-        // @ts-ignore
+        // @ts-expect-error students count vs array prop mismatch
         return <StudentsTab students={course.students} />;
       default:
         return null;

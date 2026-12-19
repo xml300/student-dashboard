@@ -1,5 +1,5 @@
 import { db } from '@/data/db'; 
-import { users, courses, courseAssignments, lectureSessions, authorizedDevices, studentEnrollments } from '@/data/db/schema';
+import { courses, courseAssignments, lectureSessions, studentEnrollments } from '@/data/db/schema';
 import LecturerProfileClient from './LecturerProfileClient';
 import { desc, inArray, eq } from 'drizzle-orm'; 
 import { getCurrentUser } from '@/lib/auth';

@@ -18,7 +18,7 @@ export default async function CoursesPage() {
 
   return (
       <div className="flex-1 flex flex-col overflow-hidden">
-        <CourseClient courses={courseRows as any as Coursex[]} availableCourses={availableCourses as any as Coursex[]} />
+        <CourseClient courses={courseRows as unknown as Coursex[]} availableCourses={availableCourses as unknown as Coursex[]} />
       </div>
   );
 

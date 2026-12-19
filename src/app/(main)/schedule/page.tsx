@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import {
   PlusCircle,
-  CalendarDays,
   Clock,
   BookOpen,
 } from "lucide-react";

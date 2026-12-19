@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, CheckCircle2, XCircle } from "lucide-react";
+import { Calendar } from "lucide-react";
 
 interface AttendanceRecord {
   date: string;

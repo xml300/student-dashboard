@@ -1,5 +1,5 @@
 import DevicesManagementClient from './DevicesManagementClient';
-import { Device, NSession } from '@/types/data'; 
+import { Device } from '@/types/data'; 
 import { getCurrentUser } from '@/lib/auth';
 import { AuthorizedDevices } from '@/data/models/authorized-devices';
 
