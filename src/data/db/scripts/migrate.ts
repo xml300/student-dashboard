@@ -1,6 +1,9 @@
+import "dotenv/config";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { db } from "..";
 
+
+console.log(process.env.POSTGRES_URL);
 async function main() {
   console.log("Running migrations...");
   await migrate(db, { migrationsFolder: "drizzle" });

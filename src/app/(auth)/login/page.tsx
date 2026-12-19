@@ -1,29 +1,37 @@
-import LoginForm from '@/components/LoginForm';
-import Link from 'next/link';
+import type { Metadata } from "next";
+import Link from "next/link";
+import LoginForm from "@/components/LoginForm";
+
+export const metadata: Metadata = {
+  title: "Sign In — AttendIQ",
+  description: "Sign in to your AttendIQ academic portal account.",
+};
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-neutral-950 py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <h2 className="mt-6 text-center text-3xl font-bold text-neutral-100">
-          Sign in to your account
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          Welcome back
         </h2>
-        <p className="mt-2 text-center text-sm text-neutral-400">
-          Or{' '}
-          <Link
-            href="/signup"
-            className="font-medium text-neutral-200 underline hover:text-white transition-colors"
-          >
-            create a new account
-          </Link>
+        <p className="text-sm text-muted-foreground">
+          Sign in with your matriculation number or staff username to continue.
         </p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-neutral-900 py-8 px-4 shadow-lg rounded-2xl sm:px-10 border border-neutral-800">
-          <LoginForm />
-        </div>
+      <div className="admin-card p-6 sm:p-8 shadow-sm">
+        <LoginForm />
       </div>
+
+      <p className="text-center text-sm text-muted-foreground">
+        Don&apos;t have an account?{" "}
+        <Link
+          href="/signup"
+          className="font-semibold text-primary-accent hover:underline underline-offset-4 transition-colors"
+        >
+          Create an account
+        </Link>
+      </p>
     </div>
   );
 }

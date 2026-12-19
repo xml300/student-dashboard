@@ -21,7 +21,7 @@ export const Courses = {
         return newCourse;
     },
     getByLecturerId: async (lecturerId: number) => {
-        const lCourses = await db.select().from(courses).innerJoin(courseAssignments, eq(courseAssignments.courseCode, courses.code)).where(eq(courseAssignments.lecturerId, lecturerId));
+        const lCourses = await db.select().from(courses).innerJoin(courseAssignments, eq(courseAssignments.courseCode, courses.code)).where(eq(courseAssignments.assigneeId, lecturerId));
         return lCourses
     },
     getByCode: async (code: string) => {

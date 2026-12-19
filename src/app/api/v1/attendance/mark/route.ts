@@ -10,8 +10,7 @@ export async function POST(req: Request) {
         if (!user || !user.studentId) {
             return NextResponse.json({ success: false, error: { code: 403, message: 'Forbiddden' } }, { status: 403 });
         }
-        const studentId = user.studentId;
-
+        
         const { uuid, sessionId } = await req.json();
         if (!uuid || !sessionId) {
             return NextResponse.json({ success: false, error: { code: 400, message: 'Missing uuid or sessionId' } }, { status: 400 });

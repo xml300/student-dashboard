@@ -1,101 +1,291 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { signIn } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
+import { useState } from "react";
+import { signIn } from "next-auth/react";
+import { useRouter } from "next/navigation";
+import {
+  AcademicCapIcon,
+  BriefcaseIcon,
+  IdentificationIcon,
+  LockClosedIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  ExclamationCircleIcon,
+  ArrowRightIcon,
+} from "@heroicons/react/24/outline";
+
+type AccountType = "student" | "staff";
 
 export default function SignupForm() {
-  const [password, setPassword] = useState('');
-  const [matricNo, setMatricNo] = useState('');
-  const [accountType, setAccountType] = useState('');
-  const [error, setError] = useState('');
+  const [accountType, setAccountType] = useState<AccountType>("student");
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
   const router = useRouter();
+
+  const isStudent = accountType === "student";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setError("");
 
-    const result = await signIn('credentials', {
-      redirect: false,
-      username: matricNo,
-      password,
-      accountType,
-      action: 'signup',
-    });
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters long.");
+      return;
+    }
 
-    if (result?.error) {
-      setError(result.error);
-    } else {
-      router.push('/');
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const result = await signIn("credentials", {
+        redirect: false,
+        username: identifier.trim(),
+        password,
+        accountType,
+        action: "signup",
+      });
+
+      if (result?.error) {
+        setError(
+          result.error === "CredentialsSignin"
+            ? "Could not create account. That identifier may already be registered."
+            : result.error
+        );
+      } else {
+        router.push("/");
+        router.refresh();
+      }
+    } catch {
+      setError("Unable to create account right now. Please try again.");
+    } finally {
+      setIsLoading(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div>
-        <label htmlFor="accountType" className="block text-sm font-medium text-neutral-200 mb-1">Account Type</label>
-        <div className="relative mt-1">
-          <select
-            id="accountType"
-            name="accountType"
-            value={accountType}
-            onChange={(e) => setAccountType(e.target.value)}
-            className="input-field pl-10"
+    <form onSubmit={handleSubmit} className="space-y-5">
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-red-500/25 bg-red-500/10 px-3.5 py-3 text-sm text-red-600 dark:text-red-400"
+        >
+          <ExclamationCircleIcon className="h-5 w-5 shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Role Selector */}
+      <div className="space-y-2">
+        <span className="block text-sm font-medium text-foreground">
+          Account Type
+        </span>
+        <div
+          className="grid grid-cols-2 gap-3"
+          role="radiogroup"
+          aria-label="Account Type"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={isStudent}
+            disabled={isLoading}
+            onClick={() => setAccountType("student")}
+            className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all cursor-pointer ${
+              isStudent
+                ? "border-primary-accent bg-primary-accent/10 text-foreground ring-1 ring-primary-accent/30"
+                : "border-border-color bg-surface-subtle/50 text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+            }`}
           >
-            <option value="">Select Account Type</option>
-            <option value="student">Student</option>
-            <option value="staff">Staff</option>
-          </select>
+            <span
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                isStudent
+                  ? "bg-primary-accent text-white"
+                  : "bg-card-background border border-border-color text-muted-foreground"
+              }`}
+            >
+              <AcademicCapIcon className="h-4.5 w-4.5" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold leading-tight">Student</div>
+              <div className="text-[11px] text-muted-foreground truncate">
+                Course &amp; check-in
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!isStudent}
+            disabled={isLoading}
+            onClick={() => setAccountType("staff")}
+            className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all cursor-pointer ${
+              !isStudent
+                ? "border-primary-accent bg-primary-accent/10 text-foreground ring-1 ring-primary-accent/30"
+                : "border-border-color bg-surface-subtle/50 text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+            }`}
+          >
+            <span
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                !isStudent
+                  ? "bg-primary-accent text-white"
+                  : "bg-card-background border border-border-color text-muted-foreground"
+              }`}
+            >
+              <BriefcaseIcon className="h-4.5 w-4.5" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold leading-tight">Staff</div>
+              <div className="text-[11px] text-muted-foreground truncate">
+                Lecturer console
+              </div>
+            </div>
+          </button>
         </div>
       </div>
-      <div>
-        <label htmlFor="matricNo" className="block text-sm font-medium text-neutral-200 mb-1">Matriculation Number</label>
-        <div className="relative mt-1">
+
+      {/* Identifier */}
+      <div className="space-y-1.5">
+        <label
+          htmlFor="matricNo"
+          className="block text-sm font-medium text-foreground"
+        >
+          {isStudent ? "Matriculation Number" : "Staff Username"}
+        </label>
+        <div className="relative">
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+            <IdentificationIcon className="h-4.5 w-4.5" />
+          </span>
           <input
             id="matricNo"
             name="matricNo"
             type="text"
-            autoComplete="matricNo"
+            autoComplete="username"
             required
-            value={matricNo}
-            onChange={(e) => setMatricNo(e.target.value)}
-            className="input-field pl-10"
+            disabled={isLoading}
+            placeholder={
+              isStudent ? "e.g. RUN/CMP/22/10790" : "e.g. dr.adebayo"
+            }
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            className="admin-input pl-10 py-2.5 disabled:opacity-60"
           />
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500">
-            <svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" strokeWidth="1.5" d="M12 3v18m9-9H3" /></svg>
-          </span>
         </div>
       </div>
 
-      <div>
-        <label htmlFor="password" className="block text-sm font-medium text-neutral-200 mb-1">Password</label>
-        <div className="relative mt-1">
+      {/* Password */}
+      <div className="space-y-1.5">
+        <label
+          htmlFor="password"
+          className="block text-sm font-medium text-foreground"
+        >
+          Password
+        </label>
+        <div className="relative">
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+            <LockClosedIcon className="h-4.5 w-4.5" />
+          </span>
           <input
             id="password"
             name="password"
-            type="password"
-            autoComplete="current-password"
+            type={showPassword ? "text" : "password"}
+            autoComplete="new-password"
             required
+            minLength={6}
+            disabled={isLoading}
+            placeholder="At least 6 characters"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="input-field pl-10"
+            className="admin-input pl-10 pr-10 py-2.5 disabled:opacity-60"
           />
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500">
-            <svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" strokeWidth="1.5" d="M16.5 10.5V8.25A4.5 4.5 0 0 0 12 3.75a4.5 4.5 0 0 0-4.5 4.5v2.25m9 0H7.5m9 0a2.25 2.25 0 0 1 2.25 2.25v4.5A2.25 2.25 0 0 1 16.5 19.5h-9A2.25 2.25 0 0 1 5.25 17.25v-4.5A2.25 2.25 0 0 1 7.5 10.5m0 0V8.25A4.5 4.5 0 0 1 12 3.75a4.5 4.5 0 0 1 4.5 4.5v2.25" /></svg>
-          </span>
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            tabIndex={-1}
+          >
+            {showPassword ? (
+              <EyeSlashIcon className="h-4.5 w-4.5" />
+            ) : (
+              <EyeIcon className="h-4.5 w-4.5" />
+            )}
+          </button>
         </div>
       </div>
 
-      {error && <p className="text-sm text-red-500 font-medium">{error}</p>}
-
-      <div>
-        <button
-          type="submit"
-          className="w-full text-base px-4 py-2 rounded-lg font-semibold text-white bg-[#F5A623] hover:bg-[#ffb547] focus:outline-none focus:ring-2 focus:ring-[#F5A623] focus:ring-offset-2 transition-colors duration-200"
+      {/* Confirm Password */}
+      <div className="space-y-1.5">
+        <label
+          htmlFor="confirmPassword"
+          className="block text-sm font-medium text-foreground"
         >
-          Sign up
-        </button>
+          Confirm Password
+        </label>
+        <div className="relative">
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+            <LockClosedIcon className="h-4.5 w-4.5" />
+          </span>
+          <input
+            id="confirmPassword"
+            name="confirmPassword"
+            type={showPassword ? "text" : "password"}
+            autoComplete="new-password"
+            required
+            minLength={6}
+            disabled={isLoading}
+            placeholder="Re-enter your password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            className="admin-input pl-10 py-2.5 disabled:opacity-60"
+          />
+        </div>
       </div>
+
+      <button
+        type="submit"
+        disabled={isLoading}
+        className="btn-primary w-full py-2.5 inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+      >
+        {isLoading ? (
+          <>
+            <svg
+              className="h-4 w-4 animate-spin"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle
+                className="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                strokeWidth="4"
+              />
+              <path
+                className="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+              />
+            </svg>
+            <span>Creating account...</span>
+          </>
+        ) : (
+          <>
+            <span>Create account</span>
+            <ArrowRightIcon className="h-4 w-4" />
+          </>
+        )}
+      </button>
     </form>
   );
 }

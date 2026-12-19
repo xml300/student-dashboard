@@ -19,7 +19,6 @@ import {
   students,
   attendanceRecords,
   users,
-  lecturers,
   authorizedDevices,
 } from "@/data/db/schema";
 
@@ -51,9 +50,8 @@ async function getDashboardData(): Promise<DashboardData> {
       numDevices: count(authorizedDevices.id),
     })
     .from(users)
-    .innerJoin(lecturers, eq(lecturers.userId, users.id))
-    .leftJoin(authorizedDevices, eq(authorizedDevices.userId, lecturers.userId))
-    .where(eq(lecturers.id, 1));
+    .leftJoin(authorizedDevices, eq(authorizedDevices.userId, users.id))
+    .where(eq(users.id, 1));
 
   const recentActivities = await db
     .select()

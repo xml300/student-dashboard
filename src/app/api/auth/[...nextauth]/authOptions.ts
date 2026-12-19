@@ -18,21 +18,21 @@ async function register(credentials: Credentials) {
       id: newUser.id.toString(),
       name: newUser.username,
       email: newUser.username,
-      roleId: newUser.userType,
+      roleId: newUser.roleId,
       studentId: newStudent.id,
       matricNo: newStudent.matricNo,
     };
   } else if (credentials?.accountType === "staff") {
-    const { newUser, newLecturer } = await Lecturers.create({
+    const  newLecturer  = await Lecturers.create({
       username: credentials.username,
       password: credentials.password
     });
 
     return {
-      id: newUser.id.toString(),
-      name: newUser.username,
-      email: newUser.username,
-      roleId: newUser.userType,
+      id: newLecturer.id.toString(),
+      name: newLecturer.username,
+      email: newLecturer.username,
+      roleId: newLecturer.roleId,
       lecturerId: newLecturer.id,
     };
   }
@@ -50,16 +50,16 @@ async function login(credentials: Credentials) {
     id: user.id.toString(),
     name: user.username,
     email: user.username,
-    roleId: user.userType
+    roleId: user.roleId
   };
-  if (user.userType === 0) {
+  if (user.roleId === 0) {
     const student = await Students.getByRegNo(user.username);
     console.log(student);
     authResponse.studentId = student.students.id;
     authResponse.matricNo = student.students.matricNo;
-  } else if (user.userType === 1) {
+  } else if (user.roleId === 1) {
     const lecturer = await Lecturers.getByUsername(user.username);
-    if (lecturer) authResponse.lecturerId = lecturer.lecturers.id;
+    if (lecturer) authResponse.lecturerId = lecturer.id;
   }
   return authResponse;
 }
