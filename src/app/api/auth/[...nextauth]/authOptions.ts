@@ -54,6 +54,7 @@ async function login(credentials: Credentials) {
   };
   if (user.userType === 0) {
     const student = await Students.getByRegNo(user.username);
+    console.log(student);
     authResponse.studentId = student.students.id;
     authResponse.matricNo = student.students.matricNo;
   } else if (user.userType === 1) {

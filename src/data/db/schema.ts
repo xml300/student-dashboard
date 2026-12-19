@@ -16,15 +16,36 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
-  userType: integer("user_type").notNull().default(0),
+  roleId: integer('role_id').notNull().references(() => roles.id),
   ...timestamps
 })
 
-export const lecturers = pgTable('lecturers', {
-  id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull().references(() => users.id),
+export const roles = pgTable('roles', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 50 }).notNull(),
+  description: text('description').notNull(),
   ...timestamps
 });
+
+export const permissions = pgTable('permissions', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 50 }).notNull(),
+  description: text('description').notNull(),
+  ...timestamps
+});
+
+export const rolePermissions = pgTable('role_permissions', {
+  id: serial('id').primaryKey(),
+  roleId: integer('role_id').notNull().references(() => roles.id),
+  permissionId: integer('permission_id').notNull().references(() => permissions.id),
+  ...timestamps
+});
+
+// export const lecturers = pgTable('lecturers', {
+//   id: serial("id").primaryKey(),
+//   userId: integer("user_id").notNull().references(() => users.id),
+//   ...timestamps
+// });
 
 export const students = pgTable('students', {
   id: serial('id').primaryKey(),
@@ -64,7 +85,7 @@ export const attendanceRecords = pgTable('attendance_records', {
 
 export const courseAssignments = pgTable('course_assignments', {
   id: serial('id').primaryKey(),
-  lecturerId: integer('lecturer_id').references(() => lecturers.id),
+  userId: integer('lecturer_id').references(() => users.id),
   courseCode: varchar('course_code').references(() => courses.code),
   ...timestamps
 });
@@ -107,7 +128,6 @@ export const attendanceRooms = pgTable('attendance_rooms', {
 
 
 export type User = typeof users.$inferSelect;
-export type Lecturer = typeof lecturers.$inferSelect;
 export type Student = typeof students.$inferSelect;
 export type Course = typeof courses.$inferSelect;
 export type LectureSession = typeof lectureSessions.$inferSelect;
@@ -118,7 +138,6 @@ export type StudentEnrollment = typeof studentEnrollments.$inferSelect;
 export type AttendanceRoom = typeof attendanceRooms.$inferSelect;
 
 export type NewUser = typeof users.$inferInsert;
-export type NewLecturer = typeof lecturers.$inferInsert;
 export type NewStudent = typeof students.$inferInsert;
 export type NewCourse = typeof courses.$inferInsert;
 export type NewLectureSession = typeof lectureSessions.$inferInsert;

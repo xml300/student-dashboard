@@ -8,28 +8,38 @@ const ThemeContext = createContext({
 
 export const useTheme = () => useContext(ThemeContext);
 
+function applyThemeToDocument(theme: "light" | "dark") {
+  document.documentElement.setAttribute("data-theme", theme);
+  if (theme === "dark") {
+    document.documentElement.classList.add("dark");
+  } else {
+    document.documentElement.classList.remove("dark");
+  }
+}
+
 export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
-  const [theme, setTheme] = useState("light");
+  const [theme, setTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
-    // Check localStorage or system preference
     const stored = typeof window !== "undefined" ? localStorage.getItem("theme") : null;
     if (stored === "dark" || stored === "light") {
       setTheme(stored);
-      document.documentElement.setAttribute("data-theme", stored);
+      applyThemeToDocument(stored);
     } else {
-      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-      setTheme(prefersDark ? "dark" : "light");
-      document.documentElement.setAttribute("data-theme", prefersDark ? "dark" : "light");
+      const prefersDark =
+        window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const initial = prefersDark ? "dark" : "light";
+      setTheme(initial);
+      applyThemeToDocument(initial);
     }
   }, []);
 
   const toggleTheme = () => {
-    const newTheme = theme === "light" ? "dark" : "light";
+    const newTheme: "light" | "dark" = theme === "light" ? "dark" : "light";
     setTheme(newTheme);
     if (typeof window !== "undefined") {
       localStorage.setItem("theme", newTheme);
-      document.documentElement.setAttribute("data-theme", newTheme);
+      applyThemeToDocument(newTheme);
     }
   };
 

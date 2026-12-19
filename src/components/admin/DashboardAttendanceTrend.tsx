@@ -1,5 +1,15 @@
-import React from "react";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
+"use client";
+import React, { useEffect, useState } from "react";
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  ReferenceLine,
+} from "recharts";
 
 export interface AttendanceTrendPoint {
   date: string;
@@ -10,12 +20,35 @@ interface DashboardAttendanceTrendProps {
   data: AttendanceTrendPoint[];
 }
 
-const CustomTooltip = ({ active, payload, label }: {active?: boolean, payload?: {value: number}[], label?: string}) => {
+const CustomTooltip = ({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: { value: number }[];
+  label?: string;
+}) => {
   if (active && payload && payload.length) {
+    const value = payload[0].value;
+    const onTarget = value >= 75;
     return (
-      <div className="bg-white dark:bg-zinc-900 border border-border-color dark:border-zinc-700 rounded-lg p-3 shadow text-xs">
-        <div className="font-semibold mb-1">{label}</div>
-        <div>Attendance Rate: <span className="font-bold">{payload[0].value}%</span></div>
+      <div className="bg-card-background border border-border-color rounded-lg px-3.5 py-2.5 shadow-lg text-xs">
+        <div className="text-muted-foreground font-medium mb-1">{label}</div>
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-base font-bold text-foreground tabular-nums">
+            {value}%
+          </span>
+          <span
+            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+              onTarget
+                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+            }`}
+          >
+            {onTarget ? "On Target" : "Below Target"}
+          </span>
+        </div>
       </div>
     );
   }
@@ -23,22 +56,77 @@ const CustomTooltip = ({ active, payload, label }: {active?: boolean, payload?: 
 };
 
 const DashboardAttendanceTrend: React.FC<DashboardAttendanceTrendProps> = ({ data }) => {
-  
-  const isDark = typeof window !== 'undefined' && document.documentElement.getAttribute("data-theme") == 'dark';
+  const [isDark, setIsDark] = useState(false);
 
-  
+  useEffect(() => {
+    const checkDark = () => {
+      const root = document.documentElement;
+      setIsDark(
+        root.classList.contains("dark") || root.getAttribute("data-theme") === "dark"
+      );
+    };
+    checkDark();
+    const observer = new MutationObserver(checkDark);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "data-theme"],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  const gridColor = isDark ? "#1F2736" : "#E4E7EC";
+  const tickColor = isDark ? "#8A96A8" : "#667085";
+  const strokeColor = isDark ? "#3B82F6" : "#2563EB";
 
   return (
-    <div className="w-full h-full flex flex-col justify-center items-center">
+    <div className="w-full h-full">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#fff" : "#222"} />
-          <XAxis dataKey="date" tick={{ fontSize: 14, fill: isDark ? '#fff' : '#222', fontWeight: 700 }} axisLine={{ stroke: isDark ? '#fff' : '#222' }} />
-          <YAxis domain={[0, 100]} tick={{ fontSize: 14, fill: isDark ? '#fff' : '#222', fontWeight: 700 }} axisLine={{ stroke: isDark ? '#fff' : '#222' }} />
-          <Tooltip content={<CustomTooltip />} wrapperStyle={{ color: isDark ? '#fff' : '#222', background: isDark ? '#222' : '#fff', border: `2px solid ${isDark ? '#fff' : '#222'}` }} />
-          <ReferenceLine y={75} stroke="#22c55e" strokeDasharray="3 3" label={{ value: "Target", position: "right", fill: isDark ? '#22c55e' : '#16a34a', fontSize: 14, fontWeight: 700 }} />
-          <Line type="monotone" dataKey="rate" stroke={isDark ? "#60a5fa" : "#3b82f6"} strokeWidth={3} dot={{ r: 4, stroke: isDark ? '#fff' : '#3b82f6', strokeWidth: 2 }} />
-        </LineChart>
+        <AreaChart data={data} margin={{ top: 12, right: 16, left: -16, bottom: 0 }}>
+          <defs>
+            <linearGradient id="attendanceAreaGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={strokeColor} stopOpacity={0.28} />
+              <stop offset="100%" stopColor={strokeColor} stopOpacity={0.0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
+          <XAxis
+            dataKey="date"
+            tick={{ fontSize: 11, fill: tickColor }}
+            axisLine={{ stroke: gridColor }}
+            tickLine={false}
+            dy={6}
+          />
+          <YAxis
+            domain={[0, 100]}
+            tick={{ fontSize: 11, fill: tickColor }}
+            axisLine={false}
+            tickLine={false}
+            tickFormatter={(v) => `${v}%`}
+          />
+          <Tooltip content={<CustomTooltip />} />
+          <ReferenceLine
+            y={75}
+            stroke="#10B981"
+            strokeDasharray="4 4"
+            strokeWidth={1.5}
+            label={{
+              value: "75% Target",
+              position: "insideTopRight",
+              fill: "#10B981",
+              fontSize: 11,
+              fontWeight: 600,
+            }}
+          />
+          <Area
+            type="monotone"
+            dataKey="rate"
+            stroke={strokeColor}
+            strokeWidth={2.5}
+            fill="url(#attendanceAreaGradient)"
+            dot={{ r: 3.5, fill: strokeColor, strokeWidth: 2, stroke: isDark ? "#121721" : "#FFFFFF" }}
+            activeDot={{ r: 5.5, fill: strokeColor, strokeWidth: 2, stroke: isDark ? "#121721" : "#FFFFFF" }}
+          />
+        </AreaChart>
       </ResponsiveContainer>
     </div>
   );

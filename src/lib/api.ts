@@ -22,7 +22,12 @@ class APIService {
         if (!response.ok) {
             throw new Error(`API request failed: ${response.statusText}`);
         }
-        return response.json();
+        const { success, data, error } = await response.json();
+        if (!success) {
+            throw new Error(error);
+        }
+
+        return data;
     }
 
     async get<T>(endpoint: string, params?: URLSearchParams, options?: RequestInit): Promise<T> {
