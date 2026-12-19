@@ -1,7 +1,7 @@
 import { eq, and } from "drizzle-orm";
 import { db } from "../db";
 import { courseAssignments, courses, users, User } from "../db/schema";
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 
 interface LecturerEntity {
     username: string;

@@ -17,7 +17,7 @@ import {
     activities,
 } from '../schema';
 import { faker } from '@faker-js/faker';
-import * as bcrypt from 'bcryptjs';
+import * as bcrypt from 'bcrypt';
 import { logger } from '@/lib/logger';
 
 const main = async () => {

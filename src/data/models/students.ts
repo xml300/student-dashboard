@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "../db";
 import { Student, students, users } from "../db/schema";
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import { logger } from "@/lib/logger";
 
 interface StudentEntity {
