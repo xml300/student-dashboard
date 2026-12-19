@@ -1,8 +1,10 @@
 import { db } from '@/data/db'; 
-import { lecturers, users, courses, courseAssignments, lectureSessions, authorizedDevices, studentEnrollments } from '@/data/db/schema';
+import { users, courses, courseAssignments, lectureSessions, authorizedDevices, studentEnrollments } from '@/data/db/schema';
 import LecturerProfileClient from './LecturerProfileClient';
 import { desc, inArray, eq } from 'drizzle-orm'; 
 import { getCurrentUser } from '@/lib/auth';
+import { Lecturers } from '@/data/models/lecturers';
+import { AuthorizedDevices } from '@/data/models/authorized-devices';
 
 export default async function LecturerProfilePage() {
   const userSession = await getCurrentUser();
@@ -12,24 +14,22 @@ export default async function LecturerProfilePage() {
   const lecturerId = userSession.lecturerId;
 
   
-  const lecturerRow = await db.select().from(lecturers).where(eq(lecturers.id, lecturerId)).limit(1);
-  const lecturer = lecturerRow[0];
+  const lecturer = await Lecturers.getById(lecturerId);
   
   if (!lecturer) {
     return <div>Lecturer not found</div>;
   }
 
-  const userRow = await db.select().from(users).where(eq(users.id, lecturer.userId)).limit(1);
-  const user = userRow[0];
-
-  
-  const courseRows = await db.select({ course: courses, assignment: courseAssignments })
+  const myCourses = await db.select({ course: courses, session: lectureSessions, enrollment: studentEnrollments })
     .from(courses)
     .innerJoin(courseAssignments, eq(courseAssignments.courseCode, courses.code))
-    .where(eq(courseAssignments.lecturerId, lecturerId));
+    .leftJoin(lectureSessions, eq(lectureSessions.courseCode, courses.code))
+    .leftJoin(studentEnrollments, eq(studentEnrollments.courseCode, courses.code))
+    .where(eq(courseAssignments.assigneeId, lecturerId));
 
   
-  const coursesData = await Promise.all(courseRows.map(async ({ course }) => {
+  const coursesData = await Promise.all(myCourses.map(async ({ course, session, enrollment }) => {
+    console.log(course, session, enrollment);
     const enrollments = await db.select().from(studentEnrollments).where(eq(studentEnrollments.courseCode, course.code));
     const students = enrollments.length;
     const sessions = await db.select().from(lectureSessions).orderBy(desc(lectureSessions.startedAt)).where(eq(lectureSessions.courseCode, course.code));
@@ -67,16 +67,15 @@ export default async function LecturerProfilePage() {
     };
   }));
   
-  const devices = await db.select().from(authorizedDevices).where(eq(authorizedDevices.userId, lecturerId));
-
+  const devices = await AuthorizedDevices.getByUserId(lecturerId);
   
-  const courseIds = courseRows.map(c => c.course.code);
+  const courseIds = myCourses.map(c => c.course.code);
   const recentSessionsRaw = courseIds.length > 0 
     ? await db.select().from(lectureSessions).where(inArray(lectureSessions.courseCode, courseIds)).orderBy(desc(lectureSessions.startedAt)).limit(5)
     : [];
   const recentSessions = recentSessionsRaw.map(s => ({
     id: s.id,
-    course: courseRows.find(c => c.course.code === s.courseCode)?.course.name || '',
+    course: myCourses.find(c => c.course.code === s.courseCode)?.course.name || '',
     date: s.startedAt?.toDateString() || '',
     time: s.startedAt?.toTimeString() || '',
     attendance: '0%', 
@@ -89,7 +88,7 @@ export default async function LecturerProfilePage() {
   
   const lecturerProfile = {
     id: lecturer.id,
-    name: user.username || '',
+    name: lecturer.username || '',
     title: '',
     department: '', 
     email: '', 

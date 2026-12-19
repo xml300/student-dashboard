@@ -1,17 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { v4 as uuidv4 } from 'uuid';
 import { createCanvas } from 'canvas';
-import { db } from '@/data/db';
-import { authorizedDevices } from '@/data/db/schema';
-import { getCurrentUserRequired } from '@/lib/auth';
+import { getCurrentUser } from '@/lib/auth';
 
 import { AuthorizedDevices } from '@/data/models/authorized-devices';
 
 export async function GET(request: NextRequest) {
-    const user = await getCurrentUserRequired();
-    const studentId = user.studentId;
+    const user = await getCurrentUser();
 
-    if (!studentId) {
+    if (!user || !user.studentId) {
         return NextResponse.json({
             success: false,
             error: {
@@ -56,14 +53,12 @@ export async function GET(request: NextRequest) {
     ctx.putImageData(imgData, 0, 0);
     const image = canvas.toDataURL();
 
-    const newDeviceResult = await db.insert(authorizedDevices).values({
+    const newDevice = await AuthorizedDevices.create({
         userId: user.id,
         uuid: uuid,
         type: 'Laptop',
         status: 'active',
-    }).returning();
-
-    const newDevice = newDeviceResult[0];
+    });
 
     if (!newDevice || !newDevice.authorizedAt) {
         return NextResponse.json({

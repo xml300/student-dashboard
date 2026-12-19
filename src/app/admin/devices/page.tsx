@@ -1,9 +1,7 @@
-import { db } from '@/data/db';
-import { authorizedDevices } from '@/data/db/schema';
 import DevicesManagementClient from './DevicesManagementClient';
 import { Device, NSession } from '@/types/data'; 
-import { eq } from 'drizzle-orm';
 import { getCurrentUser } from '@/lib/auth';
+import { AuthorizedDevices } from '@/data/models/authorized-devices';
 
 export default async function DevicesManagementPage() {
   const user = await getCurrentUser();
@@ -13,7 +11,7 @@ export default async function DevicesManagementPage() {
     return <div className="p-8">No lecturer session found.</div>;
   }
   
-  const dbDevices = await db.select().from(authorizedDevices).where(eq(authorizedDevices.userId, user.id));
+  const dbDevices = await AuthorizedDevices.getByUserId(user.id);
   const devices: Device[] = dbDevices.map((dbDevice) => ({
     id: dbDevice.id,
     name: `Device ${dbDevice.id}`,

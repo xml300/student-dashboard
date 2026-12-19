@@ -1,6 +1,6 @@
 import { eq, and } from "drizzle-orm";
 import { db } from "../db";
-import { courseAssignments, courses, Lecturer, lecturers, users } from "../db/schema";
+import { courseAssignments, courses, users, User } from "../db/schema";
 import bcrypt from "bcryptjs";
 
 interface LecturerEntity {
@@ -8,61 +8,52 @@ interface LecturerEntity {
     password: string;
 }
 
+const LECTURER_ROLE_ID = 2;
+
 export const Lecturers = {
     get: async () => {
-        const allLecturers = await db.select().from(lecturers).innerJoin(users, eq(lecturers.userId, users.id));
+        const allLecturers = await db.select().from(users).where(eq(users.roleId, LECTURER_ROLE_ID));
         return allLecturers;
     },
     getById: async (id: number) => {
-        const [lecturer] = await db.select().from(lecturers).innerJoin(users, eq(lecturers.userId, users.id)).where(eq(lecturers.id, id)).limit(1);
+        const [lecturer] = await db.select().from(users).where(and(eq(users.id, id), eq(users.roleId, LECTURER_ROLE_ID))).limit(1);
         return lecturer;
     },
     create: async (data: LecturerEntity) => {
-        const trxResult = await db.transaction(async (tx) => {
-            const hashedPassword = await bcrypt.hash(data.password, 10);
-            const [newUser] = await tx.insert(users).values({
-                username: data.username,
-                password: hashedPassword,
-                userType: 1
-            }).returning();
-            const [newLecturer] = await tx.insert(lecturers).values({
-                userId: newUser.id,
-                
-            }).returning();
-            return {newUser, newLecturer};
-        });
-        return trxResult;
-    },
-    getByUserId: async (userId: number) => {
-        const [lecturer] = await db.select().from(lecturers).innerJoin(users, eq(lecturers.userId, users.id)).where(eq(lecturers.userId, userId)).limit(1);
-        return lecturer;
+        const hashedPassword = await bcrypt.hash(data.password, 10);
+        const [newLecturer] = await db.insert(users).values({
+            username: data.username,
+            password: hashedPassword,
+            roleId: LECTURER_ROLE_ID,
+        }).returning();
+        return newLecturer;
     },
     getByUsername: async (username: string) => {
-        const [lecturer] = await db.select().from(lecturers).innerJoin(users, eq(lecturers.userId, users.id)).where(eq(users.username, username)).limit(1);
+        const [lecturer] = await db.select().from(users).where(and(eq(users.username, username), eq(users.roleId, LECTURER_ROLE_ID))).limit(1);
         return lecturer;
     },
     getCourses: async (id: number) => {
-        const lecturerCourses = await db.select().from(courses).innerJoin(courseAssignments, eq(courses.code, courseAssignments.courseCode)).where(eq(courseAssignments.lecturerId, id));
+        const lecturerCourses = await db.select().from(courses).innerJoin(courseAssignments, eq(courses.code, courseAssignments.courseCode)).where(eq(courseAssignments.assigneeId, id));
         return lecturerCourses;
     },
     isAssignedCourse: async (id: number, courseCode: string) => {
-        const [course] = await db.select().from(courseAssignments).where(and(eq(courseAssignments.lecturerId, id), eq(courseAssignments.courseCode, courseCode))).limit(1);
+        const [course] = await db.select().from(courseAssignments).where(and(eq(courseAssignments.assigneeId, id), eq(courseAssignments.courseCode, courseCode))).limit(1);
         return !!course;
     },
     assignCourse: async (id: number, courseCode: string) => {
-        const [course] = await db.insert(courseAssignments).values({ lecturerId: id, courseCode: courseCode }).returning();
+        const [course] = await db.insert(courseAssignments).values({ assigneeId: id, courseCode }).returning();
         return course;
     },
     unassignCourse: async (id: number, courseCode: string) => {
-        const [course] = await db.delete(courseAssignments).where(and(eq(courseAssignments.lecturerId, id), eq(courseAssignments.courseCode, courseCode))).returning();
+        const [course] = await db.delete(courseAssignments).where(and(eq(courseAssignments.assigneeId, id), eq(courseAssignments.courseCode, courseCode))).returning();
         return course;
     },
-    update: async (id: number, data: Partial<Lecturer>) => {
-        const [updatedLecturer] = await db.update(lecturers).set(data).where(eq(lecturers.id, id)).returning();
+    update: async (id: number, data: Partial<User>) => {
+        const [updatedLecturer] = await db.update(users).set(data).where(and(eq(users.id, id), eq(users.roleId, LECTURER_ROLE_ID))).returning();
         return updatedLecturer;
     },
     delete: async (id: number) => {
-        const [deletedLecturer] = await db.delete(lecturers).where(eq(lecturers.id, id)).returning();
+        const [deletedLecturer] = await db.delete(users).where(and(eq(users.id, id), eq(users.roleId, LECTURER_ROLE_ID))).returning();
         return deletedLecturer;
-    } 
+    }
 }

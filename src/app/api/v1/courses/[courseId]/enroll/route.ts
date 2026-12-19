@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Courses } from "@/data/models/courses";
-import { getCurrentUser, getCurrentUserRequired } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ courseId: string }> }) {
     const { courseId } = await params;
-    const user = await getCurrentUserRequired();
-    if(!user.studentId) {
+    const user = await getCurrentUser();
+    if(!user || !user.studentId) {
         return NextResponse.json({
             success: false,
             error: {

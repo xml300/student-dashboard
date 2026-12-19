@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/data/db';
-import { lecturers, users, courses, courseAssignments, lectureSessions, authorizedDevices, studentEnrollments } from '@/data/db/schema';
+import { courses, courseAssignments, lectureSessions, studentEnrollments } from '@/data/db/schema';
 import { eq, inArray, desc, sql } from 'drizzle-orm';
-import { getCurrentUser, getCurrentUserRequired } from '@/lib/auth';
+import { getCurrentUserRequired } from '@/lib/auth';
 import { Activities } from '@/data/models/activities';
 import { Lecturers } from '@/data/models/lecturers';
 import { Users } from '@/data/models/users';
@@ -26,7 +26,7 @@ export async function GET() {
   })
     .from(courses)
     .innerJoin(courseAssignments, eq(courses.code, courseAssignments.courseCode))
-    .where(eq(courseAssignments.lecturerId, lecturerId));
+    .where(eq(courseAssignments.assigneeId, lecturerId));
 
 
   const coursesData = await Promise.all(courseRows.map(async ({ course }) => {

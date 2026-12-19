@@ -41,11 +41,6 @@ export const rolePermissions = pgTable('role_permissions', {
   ...timestamps
 });
 
-// export const lecturers = pgTable('lecturers', {
-//   id: serial("id").primaryKey(),
-//   userId: integer("user_id").notNull().references(() => users.id),
-//   ...timestamps
-// });
 
 export const students = pgTable('students', {
   id: serial('id').primaryKey(),
@@ -85,7 +80,7 @@ export const attendanceRecords = pgTable('attendance_records', {
 
 export const courseAssignments = pgTable('course_assignments', {
   id: serial('id').primaryKey(),
-  userId: integer('lecturer_id').references(() => users.id),
+  assigneeId: integer('assignee_id').references(() => users.id),
   courseCode: varchar('course_code').references(() => courses.code),
   ...timestamps
 });

@@ -6,6 +6,7 @@ import { getCurrentUserRequired } from '@/lib/auth';
 import { Courses } from '@/data/models/courses';
 import { Activities } from '@/data/models/activities';
 import { LectureSessions } from '@/data/models/lecture-sessions';
+import { AuthorizedDevices } from '@/data/models/authorized-devices';
 
 export async function POST(req: Request) {
     const user = await getCurrentUserRequired();
@@ -28,7 +29,8 @@ export async function POST(req: Request) {
             details: `Session ${newSession.id} created for course ${courseId}`
         });
 
-        const students = await db.select().from(studentEnrollments).innerJoin(courses, eq(courses.code, studentEnrollments.courseCode))
+        const students = await db.select().from(studentEnrollments)
+        .innerJoin(courses, eq(courses.code, studentEnrollments.courseCode))
         .where(eq(courses.code, courseId));
         
 
@@ -42,7 +44,7 @@ export async function POST(req: Request) {
         }
         await db.insert(attendanceRecords).values(attendRecords);
 
-        const devices = await db.select().from(authorizedDevices).where(eq(authorizedDevices.userId, userId))
+        const devices = await AuthorizedDevices.getByUserId(userId);
         const attendRooms = []
         for(const device of devices){
             attendRooms.push({

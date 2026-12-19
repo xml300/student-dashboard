@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { db } from "@/data/db";
 import { authorizedDevices, users } from "@/data/db/schema";
 import { eq } from "drizzle-orm"; 
-import { getCurrentUserRequired } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { Activities } from "@/data/models/activities";
 
 export async function GET() {
-  const user = await getCurrentUserRequired();
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ success: false, message: "Unauthorized" });
 
   const staffDevices = await db
     .select({
@@ -26,8 +27,10 @@ export async function GET() {
 
 
 export async function POST(req: Request) {
-  const user = await getCurrentUserRequired();
+  const user = await getCurrentUser();
   const { uuid, type, status } = await req.json();
+
+  if(!user) return NextResponse.json({ success: false, message: "Unauthorized" });
   
   const newDevice = await db.insert(authorizedDevices).values({
     userId: user.id,

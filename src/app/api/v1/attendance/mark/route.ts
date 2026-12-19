@@ -1,15 +1,16 @@
 import { NextResponse } from 'next/server';
-import { getCurrentUser, getCurrentUserRequired } from '@/lib/auth';
+import { getCurrentUser } from '@/lib/auth';
 import { Students } from '@/data/models/students';
 import { LectureSessions } from '@/data/models/lecture-sessions';
 import { AttendanceStatus } from '@/types/attendance';
 
 export async function POST(req: Request) {
     try {
-        const user = await getCurrentUserRequired();
-        if (!user.studentId) {
+        const user = await getCurrentUser();
+        if (!user || !user.studentId) {
             return NextResponse.json({ success: false, error: { code: 403, message: 'Forbiddden' } }, { status: 403 });
         }
+        const studentId = user.studentId;
 
         const { uuid, sessionId } = await req.json();
         if (!uuid || !sessionId) {

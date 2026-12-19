@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/data/db";
-import { courseAssignments, courses, lectureSessions, activities, lecturers } from "@/data/db/schema";
+import { courseAssignments, courses, lectureSessions, activities } from "@/data/db/schema";
 import { eq, inArray, desc } from "drizzle-orm";
 import { AuthorizedDevices } from "@/data/models/authorized-devices";
 
@@ -25,7 +25,7 @@ export async function GET(req: Request, context: { params: Promise<{ deviceId: s
     if (device.userId) {
       const assignments = await db.select({ courseCode: courseAssignments.courseCode })
         .from(courseAssignments)
-        .where(eq(courseAssignments.lecturerId, device.userId));
+        .where(eq(courseAssignments.assigneeId, device.userId));
       if (assignments.length > 0) {
         const courseIds = assignments.map(a => a.courseCode).filter((id): id is string => typeof id === 'string');
         
@@ -63,8 +63,7 @@ export async function GET(req: Request, context: { params: Promise<{ deviceId: s
       })
         .from(lectureSessions)
         .leftJoin(courseAssignments, eq(courseAssignments.courseCode, lectureSessions.courseCode))
-        .leftJoin(lecturers, eq(lecturers.id, courseAssignments.lecturerId))
-        .where(eq(lecturers.userId, device.userId))
+        .where(eq(courseAssignments.assigneeId, device.userId))
         .orderBy(desc(lectureSessions.startedAt))
         .limit(5);
       recentActivity = sessions.map(s => ({

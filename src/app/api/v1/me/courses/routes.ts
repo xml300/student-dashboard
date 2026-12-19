@@ -1,11 +1,10 @@
 import { Courses } from "@/data/models/courses";
-import { getCurrentUser, getCurrentUserRequired } from "@/lib/auth";
-import { getCourses } from "@/lib/reports";
+import { getCurrentUser } from "@/lib/auth"
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
-    const user = await getCurrentUserRequired();
-    if(!user.studentId){
+    const user = await getCurrentUser();
+    if(!user || !user.studentId){
         return NextResponse.json({
             success: false,
             error: {

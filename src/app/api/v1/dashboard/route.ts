@@ -2,17 +2,17 @@ import { NextResponse } from 'next/server';
 import { db } from '@/data/db';
 import { and, eq, count } from 'drizzle-orm';
 import { attendanceRecords, lectureSessions, courses, students, authorizedDevices, users } from '@/data/db/schema';
-import { getCurrentUser, getCurrentUserRequired } from '@/lib/auth';
+import { getCurrentUser } from '@/lib/auth';
 import { withErrorHandling } from '@/utils/api';
 import { Students } from '@/data/models/students';
 import { AuthorizedDevices } from '@/data/models/authorized-devices';
 
 export const GET = withErrorHandling(async () => {
-    const user = await getCurrentUserRequired();
-    const studentId = user.studentId;
-    if (!studentId) {
+    const user = await getCurrentUser();
+    if (!user || !user.studentId) {
         return NextResponse.json({ error: { code: 403, message: 'Forbidden' } }, { status: 403 });
     }
+    const studentId = user.studentId;
 
     const student = await Students.getByUserId(user.id);
     if (!student) {

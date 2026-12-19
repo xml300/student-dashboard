@@ -1,5 +1,5 @@
 import { db } from "@/data/db";
-import { attendanceRecords, authorizedDevices, lecturers, students, users, activities } from "@/data/db/schema";
+import { attendanceRecords, authorizedDevices, students, users, activities } from "@/data/db/schema";
 import { avg, count, countDistinct, eq, desc } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
@@ -14,9 +14,8 @@ export async function GET() {
   const [deviceData] = await db.select({
     numDevices: count(authorizedDevices.id)
   }).from(users)
-    .innerJoin(lecturers, eq(lecturers.userId, users.id))
-    .leftJoin(authorizedDevices, eq(authorizedDevices.userId, lecturers.userId))
-    .where(eq(lecturers.id, 1));
+    .leftJoin(authorizedDevices, eq(authorizedDevices.userId, users.id))
+    .where(eq(users.id, 1));
 
 
   const recentActivities = await db.select()
