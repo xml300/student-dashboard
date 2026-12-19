@@ -1,6 +1,7 @@
 "use client";
 import DashboardAttendanceTrend, { AttendanceTrendPoint } from "@/components/admin/DashboardAttendanceTrend";
 import { api } from "@/lib/api";
+import { logger } from "@/lib/logger";
 import React, { useEffect, useState } from "react";
 
 const RANGES: { id: "weekly" | "monthly" | "semester"; label: string }[] = [
@@ -24,7 +25,7 @@ const DashboardAttendanceTrendLoader: React.FC = () => {
         );
         if (active) setTrendData(Array.isArray(data) ? data : []);
       } catch (e) {
-        console.error(e);
+        logger.error("Failed to fetch attendance trend", { err: e, range });
         if (active) setTrendData([]);
       } finally {
         if (active) setLoading(false);

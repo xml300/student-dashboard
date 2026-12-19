@@ -11,6 +11,7 @@ import {
 import { Coursex, CourseSubmit } from "@/types/data";
 import AddCourseModal from "@/components/AddCourseModal";
 import { api } from "@/lib/api";
+import { logger } from "@/lib/logger";
 
 export default function CourseClient({
   courses,
@@ -31,7 +32,7 @@ export default function CourseClient({
       setCourses((prev) => [...prev, savedCourse]);
       setModalOpen(false);
     } catch (error) {
-      console.error(error);
+      logger.error("Failed to add course", { err: error });
     }
   };
 
@@ -45,7 +46,7 @@ export default function CourseClient({
       }
       setModalOpen(false);
     } catch (error) {
-      console.error(error);
+      logger.error("Failed to assign course", { err: error, courseId });
     }
   };
 

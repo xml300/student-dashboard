@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../db";
 import { Student, students, users } from "../db/schema";
 import bcrypt from "bcryptjs";
+import { logger } from "@/lib/logger";
 
 interface StudentEntity {
     matricNo: string;
@@ -35,7 +36,10 @@ export const Students = {
             }).returning();
             return {newUser, newStudent};
         });
-        console.log(trxResult);
+        logger.debug("Created student account", {
+            userId: trxResult.newUser.id,
+            studentId: trxResult.newStudent.id,
+        });
         return trxResult;
     },
     getByRegNo: async (regNo: string) => {

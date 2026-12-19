@@ -5,6 +5,7 @@ import { Students } from "@/data/models/students";
 import { Users } from "@/data/models/users";
 import { Lecturers } from "@/data/models/lecturers";
 import { AuthUser } from "@/types/auth";
+import { logger } from "@/lib/logger";
 
 type Credentials = Record<"username" | "password" | "accountType" | "action", string>;
 
@@ -54,7 +55,7 @@ async function login(credentials: Credentials) {
   };
   if (user.roleId === 0) {
     const student = await Students.getByRegNo(user.username);
-    console.log(student);
+    logger.debug("Resolved student profile for login", { userId: user.id });
     authResponse.studentId = student.students.id;
     authResponse.matricNo = student.students.matricNo;
   } else if (user.roleId === 1) {

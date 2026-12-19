@@ -1,11 +1,14 @@
-import { NextResponse } from "next/server";
 import { db } from "@/data/db";
 import { lectureSessions, courses } from "@/data/db/schema";
 import { eq } from "drizzle-orm";
 import { LectureSessions } from "@/data/models/lecture-sessions";
+import {
+  createApiHandler,
+  apiSuccess,
+  BadRequestError,
+} from "@/lib/api/handler";
 
-
-export async function GET() {
+export const GET = createApiHandler(async () => {
   const schedule = await db
     .select({
       id: lectureSessions.id,
@@ -20,52 +23,52 @@ export async function GET() {
     .from(lectureSessions)
     .leftJoin(courses, eq(lectureSessions.courseCode, courses.code));
 
-
   const formatted = schedule.map((event) => ({
     ...event,
-    date: event.date?.toISOString().split('T')[0],
-    startTime: event.startTime?.toISOString().split('T')[1]?.slice(0, 5),
-    endTime: event.endTime?.toISOString().split('T')[1]?.slice(0, 5),
-    location: event.location || '',
+    date: event.date?.toISOString().split("T")[0],
+    startTime: event.startTime?.toISOString().split("T")[1]?.slice(0, 5),
+    endTime: event.endTime?.toISOString().split("T")[1]?.slice(0, 5),
+    location: event.location || "",
   }));
-  return NextResponse.json({ success: true, data: formatted });
-}
 
+  return apiSuccess(formatted);
+});
 
-export async function POST(req: Request) {
-  const body = await req.json();
-  const { courseId, sessionDatetime, duration } = body;
+export const POST = createApiHandler(async (req) => {
+  const { courseId, sessionDatetime, duration } = await req.json();
   if (!courseId || !sessionDatetime || !duration) {
-    return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    throw new BadRequestError("Missing required fields");
   }
+
   const newSession = await LectureSessions.create({
     courseCode: courseId,
     startedAt: new Date(sessionDatetime),
-    duration
+    duration,
   });
-  return NextResponse.json({ success: true, data: newSession });
-}
 
-export async function PUT(req: Request) {
-  const body = await req.json();
-  const { sessionId, sessionDatetime, duration } = body;
+  return apiSuccess(newSession, { status: 201 });
+});
+
+export const PUT = createApiHandler(async (req) => {
+  const { sessionId, sessionDatetime, duration } = await req.json();
   if (!sessionId) {
-    return NextResponse.json({ success: false, error: { code: 400, message: 'Missing sessionId' }}, { status: 400 });
+    throw new BadRequestError("Missing sessionId");
   }
+
   const updatedSession = await LectureSessions.update(sessionId, {
     startedAt: new Date(sessionDatetime),
-    duration: duration
-  }); 
-  return NextResponse.json({success: true, data: updatedSession});
-}
+    duration,
+  });
 
+  return apiSuccess(updatedSession);
+});
 
-export async function DELETE(req: Request) {
-  const body = await req.json();
-  const { sessionId } = body;
+export const DELETE = createApiHandler(async (req) => {
+  const { sessionId } = await req.json();
   if (!sessionId) {
-    return NextResponse.json({ success: false, error: { code: 400, message: 'Missing sessionId' }}, { status: 400 });
+    throw new BadRequestError("Missing sessionId");
   }
+
   await LectureSessions.delete(sessionId);
-  return NextResponse.json({ success: true });
-}
+  return apiSuccess({ deleted: true });
+});

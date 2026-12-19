@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation';
 import { CheckCircleIcon, ExclamationCircleIcon } from '@heroicons/react/24/outline';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
+import { logger } from '@/lib/logger';
 
 const validateDeviceAuthorization = async (imageData: string) => {
       try {
@@ -20,7 +21,7 @@ const validateDeviceAuthorization = async (imageData: string) => {
           return {success: false, uuid: null};
         }
       } catch (error) {
-        console.error(error);
+        logger.error('Device authorization validation failed', { err: error });
       }
   };
 
@@ -89,7 +90,7 @@ export default function AttendancePage() {
 
       const SERVICE_UUIDs = uuids.rooms;
       const CHARACTERISTIC_UUID = "bfc0c92f-317d-4ba9-976b-cc11ce77b4ca";
-      console.log(SERVICE_UUIDs)
+      logger.debug("Scanning Bluetooth service UUIDs", { serviceUuids: SERVICE_UUIDs });
       device = await navigator.bluetooth.requestDevice({ filters: [{ services: ['5ef2c791-2ed1-4222-80b1-575224a17970']}], optionalServices: SERVICE_UUIDs });
       const server = await device.gatt?.connect();
       if (!server) throw new Error("Couldn't connect to device");
@@ -98,10 +99,10 @@ export default function AttendancePage() {
       for (const uuid of SERVICE_UUIDs) {
           try {
               service = await server.getPrimaryService(uuid);
-              console.log(service);
+              logger.debug("Matched Bluetooth primary service", { uuid });
               if (service) break;
           } catch (e) {
-              console.error(`Service ${uuid} not found, trying next.`);
+              logger.warn("Bluetooth service not found, trying next", { uuid, err: e });
           }
       }
 
@@ -126,7 +127,7 @@ export default function AttendancePage() {
       }
 
     } catch (error) {
-      console.log(error)
+      logger.error("Attendance capture failed", { err: error, sessionId });
       alert(`An error occurred: ${error instanceof Error ? error.message : "Unknown error"}`);
     } finally {
         if (device?.gatt?.connected) {

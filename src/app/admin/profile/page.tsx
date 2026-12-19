@@ -5,6 +5,7 @@ import { desc, inArray, eq } from 'drizzle-orm';
 import { getCurrentUser } from '@/lib/auth';
 import { Lecturers } from '@/data/models/lecturers';
 import { AuthorizedDevices } from '@/data/models/authorized-devices';
+import { logger } from '@/lib/logger';
 
 export default async function LecturerProfilePage() {
   const userSession = await getCurrentUser();
@@ -29,7 +30,7 @@ export default async function LecturerProfilePage() {
 
   
   const coursesData = await Promise.all(myCourses.map(async ({ course, session, enrollment }) => {
-    console.log(course, session, enrollment);
+    logger.debug('Loaded lecturer course record', { courseCode: course.code, hasSession: !!session, hasEnrollment: !!enrollment });
     const enrollments = await db.select().from(studentEnrollments).where(eq(studentEnrollments.courseCode, course.code));
     const students = enrollments.length;
     const sessions = await db.select().from(lectureSessions).orderBy(desc(lectureSessions.startedAt)).where(eq(lectureSessions.courseCode, course.code));

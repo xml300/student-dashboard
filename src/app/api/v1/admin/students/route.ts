@@ -1,10 +1,10 @@
-import { NextResponse } from "next/server";
 import { db } from "@/data/db";
 import { users, students } from "@/data/db/schema";
 import { eq } from "drizzle-orm";
+import { createApiHandler, apiSuccess } from "@/lib/api/handler";
 
 async function getStudents() {
-  const allStudents = await db
+  return db
     .select({
       studentId: students.id,
       username: users.username,
@@ -12,11 +12,9 @@ async function getStudents() {
     })
     .from(students)
     .leftJoin(users, eq(students.userId, users.id));
-  return allStudents;
-};
-
-
-export async function GET(){
-    const students = await getStudents();
-    return NextResponse.json({success: true, data: students});
 }
+
+export const GET = createApiHandler(async () => {
+  const allStudents = await getStudents();
+  return apiSuccess(allStudents);
+});

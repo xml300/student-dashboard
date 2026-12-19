@@ -1,17 +1,16 @@
 import "dotenv/config";
-import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { db } from "..";
+import { logger } from "@/lib/logger";
 
-
-console.log(process.env.POSTGRES_URL);
 async function main() {
-  console.log("Running migrations...");
+  logger.info("Running migrations...");
   await migrate(db, { migrationsFolder: "drizzle" });
-  console.log("Migrations finished.");
+  logger.info("Migrations finished.");
   process.exit(0);
 }
 
 main().catch((err) => {
-  console.error(err);
+  logger.error("Migration failed", { err });
   process.exit(1);
 });

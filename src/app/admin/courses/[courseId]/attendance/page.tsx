@@ -6,6 +6,7 @@ import Link from "next/link";
 import { CourseOverview, AttendanceRecord, Record } from "@/types/data";
 import Pagination from '@/components/admin/Pagination';
 import { api } from "@/lib/api";
+import { logger } from "@/lib/logger";
 import { LectureSession } from "@/data/db/schema";
 
 const AttendancePage = () => {
@@ -40,7 +41,7 @@ const AttendancePage = () => {
           setNewSessionDisabled(false);
         }
       } catch (e) {
-        console.error(e)
+        logger.error("Failed to fetch attendance records", { err: e, courseId });
         setAttendanceRecords([]);
         setNewSessionDisabled(false);
       }
@@ -56,7 +57,7 @@ const AttendancePage = () => {
         const courseData = await api.get<CourseOverview>(`/admin/courses/${courseId}`);
         setCourse(courseData);
       } catch (e) {
-        console.error(e)
+        logger.error("Failed to fetch course overview", { err: e, courseId });
         setCourse(null);
       }
       setLoading(false);
@@ -81,7 +82,7 @@ const AttendancePage = () => {
           setNewSessionDisabled(false);
         }
       } catch (e) {
-        console.error(e)
+        logger.error("Failed to fetch attendance records", { err: e, courseId });
         setAttendanceRecords([]);
         setNewSessionDisabled(false);
       }
@@ -91,7 +92,7 @@ const AttendancePage = () => {
   }, [courseId]);
 
   async function handleAttendanceEdit(recordId: number) {
-    console.log(attendanceRecords, recordId)
+    logger.debug("Editing attendance record", { recordId, count: attendanceRecords.length });
     const sessionIndex = attendanceRecords.findIndex(s => s.id === recordId);
     if (sessionIndex !== -1) {
       await api.post(`/admin/attendance/edit`, {

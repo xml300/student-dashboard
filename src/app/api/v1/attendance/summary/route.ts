@@ -1,95 +1,58 @@
-import { NextResponse } from 'next/server';
-import { db } from '@/data/db';
-import { attendanceRooms, lectureSessions, courses } from '@/data/db/schema';
-import { eq } from 'drizzle-orm';
-import { LectureSessions } from '@/data/models/lecture-sessions';
-import { Courses } from '@/data/models/courses';
+import { LectureSessions } from "@/data/models/lecture-sessions";
+import { Courses } from "@/data/models/courses";
+import {
+  createApiHandler,
+  apiSuccess,
+  BadRequestError,
+  NotFoundError,
+} from "@/lib/api/handler";
 
-export async function GET(request: Request) {
+export const GET = createApiHandler(async (request) => {
   const { searchParams } = new URL(request.url);
-  const sessionId = searchParams.get('sessionId');
+  const sessionId = searchParams.get("sessionId");
 
   if (!sessionId) {
-    return NextResponse.json({
-      success: false,
-      error: {
-        code: 400,
-        message: 'Missing sessionId'
-      }
-    }, { status: 400 });
+    throw new BadRequestError("Missing sessionId");
   }
 
-  try {
-    const rooms = await LectureSessions.getAttendanceRooms(parseInt(sessionId));
-    if (rooms.length === 0) {
-      return NextResponse.json({
-        success: false,
-        error: {
-          code: 404,
-          message: 'Room not found'
-        }
-      }, { status: 404 });
-    }
-    const room = rooms[0];
-
-    if (!room.sessionId) {
-      return NextResponse.json({
-        success: false,
-        error: {
-          code: 404,
-          message: 'Room is not associated with a session'
-        }
-      }, { status: 404 });
-    }
-
-    const session = await LectureSessions.getById(parseInt(sessionId));
-    if (!session) {
-      return NextResponse.json({
-        success: false,
-        error: {
-          code: 404,
-          message: 'Session not found'
-        }
-      }, { status: 404 });
-    }
-
-    if (!session.courseCode) {
-      return NextResponse.json({
-        success: false,
-        error: {
-          code: 404,
-          message: 'Session is not associated with a course'
-        }
-      }, { status: 404 });
-    }
-
-    const course = await Courses.getById(session.courseCode);
-    if (!course) {
-      return NextResponse.json({
-        success: false,
-        error: {
-          code: 404,
-          message: 'Course not found'
-        }
-      }, { status: 404 });
-    }
-    const roomStatus = 'open';
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        room: { id: room.id, name: course.name, status: roomStatus },
-        session: { id: session.id, name: course.name, time: session.startedAt, status: 'ongoing' }
-      }
-    });
-  } catch (error) {
-    console.error('Error fetching attendance summary:', error);
-    return NextResponse.json({
-      success: false,
-      error: {
-        code: 500,
-        message: 'Internal Server Error'
-      }
-    }, { status: 500 });
+  const parsedSessionId = parseInt(sessionId, 10);
+  if (Number.isNaN(parsedSessionId)) {
+    throw new BadRequestError("Invalid sessionId");
   }
-}
+
+  const rooms = await LectureSessions.getAttendanceRooms(parsedSessionId);
+  if (rooms.length === 0) {
+    throw new NotFoundError("Room not found");
+  }
+  const room = rooms[0];
+
+  if (!room.sessionId) {
+    throw new NotFoundError("Room is not associated with a session");
+  }
+
+  const session = await LectureSessions.getById(parsedSessionId);
+  if (!session) {
+    throw new NotFoundError("Session not found");
+  }
+
+  if (!session.courseCode) {
+    throw new NotFoundError("Session is not associated with a course");
+  }
+
+  const course = await Courses.getById(session.courseCode);
+  if (!course) {
+    throw new NotFoundError("Course not found");
+  }
+
+  const roomStatus = "open";
+
+  return apiSuccess({
+    room: { id: room.id, name: course.name, status: roomStatus },
+    session: {
+      id: session.id,
+      name: course.name,
+      time: session.startedAt,
+      status: "ongoing",
+    },
+  });
+});

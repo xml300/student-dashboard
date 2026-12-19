@@ -18,6 +18,7 @@ import {
 } from '../schema';
 import { faker } from '@faker-js/faker';
 import * as bcrypt from 'bcryptjs';
+import { logger } from '@/lib/logger';
 
 const main = async () => {
     const client = new Pool({
@@ -25,7 +26,7 @@ const main = async () => {
     });
     const db = drizzle(client);
 
-    console.log('Seeding started... 🚀');
+    logger.info('Seeding started...');
 
     // 1. Roles
     const roleData = [
@@ -38,7 +39,7 @@ const main = async () => {
     const studentRole = roleByName['Student'];
     const lecturerRole = roleByName['Lecturer'];
     const adminRole = roleByName['Admin'];
-    console.log('✔ Roles created.');
+    logger.info('Roles created.');
 
     // 2. Permissions
     const permissionData = [
@@ -52,7 +53,7 @@ const main = async () => {
     ];
     const permissionList = await db.insert(permissions).values(permissionData).returning();
     const permissionByName = Object.fromEntries(permissionList.map((p) => [p.name, p]));
-    console.log('✔ Permissions created.');
+    logger.info('Permissions created.');
 
     // 3. Role Permissions
     const rolePermissionMap: Record<string, string[]> = {
@@ -79,7 +80,7 @@ const main = async () => {
         }
     }
     await db.insert(rolePermissions).values(rolePermissionsData);
-    console.log('✔ Role permissions assigned.');
+    logger.info('Role permissions assigned.');
 
     // 4. Users (Admin, Lecturers, and Students)
     const saltRounds = 10;
@@ -116,10 +117,10 @@ const main = async () => {
             userId: newUser.id,
             matricNo: `RUN/CMP/${Math.floor(Math.random() * 5) + 19}/${Math.floor(Math.random() * 200) + 10766}`,
         });
-        console.log(`Student User #${i + 1} created`);
+        logger.debug(`Student User #${i + 1} created`);
     }
     const studentList = await db.insert(students).values(studentsData).returning();
-    console.log(`✔ Users (1 Admin, ${lecturerUsers.length} Lecturers, ${studentUsers.length} Students) created.`);
+    logger.info(`Users (1 Admin, ${lecturerUsers.length} Lecturers, ${studentUsers.length} Students) created.`);
 
     // 5. Courses
     const courseData = [
@@ -139,7 +140,7 @@ const main = async () => {
         status: 'Active',
     }));
     const courseList = await db.insert(courses).values(coursesData).returning();
-    console.log('✔ Courses created.');
+    logger.info('Courses created.');
 
     // 6. Course Assignments (Lecturers -> Courses)
     const courseAssignmentsData = courseList.map((course, idx) => ({
@@ -147,7 +148,7 @@ const main = async () => {
         courseCode: course.code,
     }));
     await db.insert(courseAssignments).values(courseAssignmentsData);
-    console.log('✔ Lecturers assigned to courses.');
+    logger.info('Lecturers assigned to courses.');
 
     // 7. Student Enrollments
     const enrollments = [];
@@ -162,7 +163,7 @@ const main = async () => {
         }
     }
     const studentsEnrollments = await db.insert(studentEnrollments).values(enrollments).returning();
-    console.log('✔ Students enrolled in courses.');
+    logger.info('Students enrolled in courses.');
 
     // 8. Authorized Devices (for Students, Lecturers, and Admin)
     const devicesData = [
@@ -186,7 +187,7 @@ const main = async () => {
         })),
     ];
     const deviceList = await db.insert(authorizedDevices).values(devicesData).returning();
-    console.log('✔ Authorized devices for students, lecturers, and admin created.');
+    logger.info('Authorized devices for students, lecturers, and admin created.');
 
     // 9. Lecture Sessions, Attendance Records, and Attendance Rooms
     const attendRecords = [];
@@ -226,7 +227,7 @@ const main = async () => {
     if (attendRooms.length > 0) {
         await db.insert(attendanceRooms).values(attendRooms);
     }
-    console.log('✔ Lecture sessions, attendance records, and attendance rooms created.');
+    logger.info('Lecture sessions, attendance records, and attendance rooms created.');
 
     // 10. Activities
     const activitiesData = [
@@ -244,14 +245,14 @@ const main = async () => {
         })),
     ];
     await db.insert(activities).values(activitiesData);
-    console.log('✔ Activity logs created.');
+    logger.info('Activity logs created.');
 
-    console.log('Seeding finished successfully! 🌱');
+    logger.info('Seeding finished successfully!');
     await client.end();
     process.exit(0);
 };
 
 main().catch((err) => {
-    console.error('Error during seeding:', err);
+    logger.error('Error during seeding', { err });
     process.exit(1);
 });

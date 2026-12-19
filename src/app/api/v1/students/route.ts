@@ -1,7 +1,7 @@
 import { Students } from "@/data/models/students";
-import { NextRequest, NextResponse } from "next/server";
+import { createApiHandler, apiSuccess } from "@/lib/api/handler";
 
-export async function GET(request: NextRequest) {
-    const students = await Students.get();
-    return NextResponse.json({success: true, data: students});
-}
+export const GET = createApiHandler(async () => {
+  const students = await Students.get();
+  return apiSuccess(students);
+});

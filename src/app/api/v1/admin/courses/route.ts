@@ -1,59 +1,70 @@
-import { NextResponse } from "next/server";
 import { Courses } from "@/data/models/courses";
 import { getCurrentUserRequired } from "@/lib/auth";
 import { Activities } from "@/data/models/activities";
 import { Lecturers } from "@/data/models/lecturers";
+import {
+  createApiHandler,
+  apiSuccess,
+  UnauthorizedError,
+  BadRequestError,
+  ConflictError,
+} from "@/lib/api/handler";
 
-
-export async function GET() {
+export const GET = createApiHandler(async () => {
   const user = await getCurrentUserRequired();
-  if(!user.lecturerId){
-    return NextResponse.json({ message: "No Lecturer Assigned" }, { status: 401 });
+  if (!user.lecturerId) {
+    throw new UnauthorizedError("No Lecturer Assigned");
   }
 
   const coursesList = await Courses.getByLecturerId(user.lecturerId);
-  return NextResponse.json({
-    success: true,
-    data: coursesList
-  });
-}
+  return apiSuccess(coursesList);
+});
 
-export async function POST(req: Request) {
+export const POST = createApiHandler(async (req) => {
   const user = await getCurrentUserRequired();
-  if(!user.lecturerId){
-    return NextResponse.json({ message: "No Lecturer Assigned" }, { status: 401 });
+  if (!user.lecturerId) {
+    throw new UnauthorizedError("No Lecturer Assigned");
   }
 
   const { name, code, desc, unit, semester, status } = await req.json();
   if (!name || !code || !desc) {
-    return NextResponse.json({ success: false, error: "Missing required fields" }, { status: 400 });
+    throw new BadRequestError("Missing required fields");
   }
-  
+
   const existing = await Courses.getByCode(code);
   if (existing) {
-    return NextResponse.json({ success: false, error: "Course already exists" }, { status: 409 });
+    throw new ConflictError("Course already exists");
   }
-  
+
   const course = await Courses.create({
     name,
     code,
     desc,
     unit,
     status,
-    semester
+    semester,
   });
 
-  
   await Activities.create({
     category: "Course Management",
     action: "Created new course",
     affectedItem: code,
-    details: `Course '${name}' created by lecturer ${user.lecturerId}`
+    details: `Course '${name}' created by lecturer ${user.lecturerId}`,
   });
 
   await Lecturers.assignCourse(user.lecturerId, course.code);
 
-  return NextResponse.json({ success: true, data: {
-    course: { name: name, code: code, description: desc, credits: unit, status, semester }
-  }});
-}
+  return apiSuccess(
+    {
+      course: {
+        name,
+        code,
+        description: desc,
+        credits: unit,
+        status,
+        semester,
+      },
+    },
+    { status: 201 }
+  );
+});

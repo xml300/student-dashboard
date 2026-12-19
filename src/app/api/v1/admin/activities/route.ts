@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
 import { Activities } from "@/data/models/activities";
+import { createApiHandler, apiSuccess } from "@/lib/api/handler";
 
-export async function GET() {
+export const GET = createApiHandler(async () => {
   const activities = await Activities.get();
-  return NextResponse.json(activities);
-}
+  return apiSuccess(activities);
+});

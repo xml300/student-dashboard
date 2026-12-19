@@ -1,8 +1,9 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { logger } from '@/lib/logger';
 export const exportToCsv = (filename: string, data: unknown[]) => {
   if (!data || data.length === 0) {
-    console.warn("No data to export to CSV.");
+    logger.warn("No data to export to CSV.");
     return;
   }
 

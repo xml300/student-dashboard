@@ -1,33 +1,26 @@
-import { NextRequest, NextResponse } from "next/server";
 import { Courses } from "@/data/models/courses";
 import { getCurrentUser } from "@/lib/auth";
+import {
+  createApiHandler,
+  apiSuccess,
+  ForbiddenError,
+  NotFoundError,
+} from "@/lib/api/handler";
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ courseId: string }> }) {
+export const POST = createApiHandler<{ courseId: string }>(
+  async (_request, { params }) => {
     const { courseId } = await params;
     const user = await getCurrentUser();
-    if(!user || !user.studentId) {
-        return NextResponse.json({
-            success: false,
-            error: {
-                code: 403,
-                message: "Forbidden"
-            }
-        }, { status: 403 });
+    if (!user || !user.studentId) {
+      throw new ForbiddenError("Forbidden");
     }
 
     const course = await Courses.getByCode(courseId);
     if (!course) {
-        return NextResponse.json({
-            success: false,
-            error: {
-                code: 404,
-                message: "Course not found"
-            }
-        }, { status: 404 });
+      throw new NotFoundError("Course not found");
     }
 
     await Courses.enrollStudent(course.code, user.studentId);
-    return NextResponse.json({
-        success: true,
-    });
-}
+    return apiSuccess({ enrolled: true, courseCode: course.code });
+  }
+);

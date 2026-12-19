@@ -1,43 +1,45 @@
-import { NextRequest, NextResponse } from "next/server";
+import {
+  createApiHandler,
+  apiSuccess,
+  BadRequestError,
+} from "@/lib/api/handler";
 
+const deviceMessages: {
+  [deviceId: string]: { message: string; timestamp: number }[];
+} = {};
 
-const deviceMessages: { [deviceUuid: string]: { message: string; timestamp: number }[] } = {};
+export const POST = createApiHandler<{ deviceId: string }>(
+  async (req, { params }) => {
+    const { deviceId } = await params;
+    const body = await req.json();
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ deviceUuid: string }> }) {
-  const { deviceUuid } = await params;
-  const body = await req.json();
-  if (!deviceUuid || !body?.message) {
-    return NextResponse.json({
-      success: false,
-      error: {
-        code: 400,
-        message: "Device ID and message required"
-      }
-    }, { status: 400 });
+    if (!deviceId || !body?.message) {
+      throw new BadRequestError("Device ID and message required");
+    }
+
+    if (!deviceMessages[deviceId]) deviceMessages[deviceId] = [];
+    deviceMessages[deviceId].push({
+      message: body.message,
+      timestamp: Date.now(),
+    });
+
+    return apiSuccess({ queued: true });
   }
-  if (!deviceMessages[deviceUuid]) deviceMessages[deviceUuid] = [];
-  deviceMessages[deviceUuid].push({ message: body.message, timestamp: Date.now() });
-  return NextResponse.json({ success: true });
-}
+);
 
+export const GET = createApiHandler<{ deviceId: string }>(
+  async (_req, { params }) => {
+    const { deviceId } = await params;
+    if (!deviceId) {
+      throw new BadRequestError("Device ID required");
+    }
 
+    const now = Date.now();
+    const allMessages = deviceMessages[deviceId] || [];
+    const validMessages = allMessages.filter((m) => now - m.timestamp <= 30000);
+    const messages = validMessages.map((m) => m.message);
 
-export async function GET(req: NextRequest, { params }: { params: Promise<{ deviceUuid: string }> }) {
-  const { deviceUuid } = await params;
-  if (!deviceUuid) {
-    return NextResponse.json({
-      success: false,
-      error: {
-        code: 400,
-        message: "Device ID required"
-      }
-    }, { status: 400 });
+    deviceMessages[deviceId] = validMessages;
+    return apiSuccess({ messages });
   }
-  const now = Date.now();
-  const allMessages = deviceMessages[deviceUuid] || [];
-  const validMessages = allMessages.filter(m => now - m.timestamp <= 30000);
-  const messages = validMessages.map(m => m.message);
-
-  deviceMessages[deviceUuid] = validMessages;
-  return NextResponse.json({ messages });
-}
+);

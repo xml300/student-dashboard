@@ -1,28 +1,32 @@
-import { NextResponse } from "next/server";
+import {
+  createApiHandler,
+  apiSuccess,
+  BadRequestError,
+} from "@/lib/api/handler";
 
-export async function POST(req: Request, context: { params: Promise<{ deviceId: string }> }) {
-  const { deviceId } = await context.params;
-  const body = await req.json();
-  if (!deviceId) return NextResponse.json({ error: "Device ID required" }, { status: 400 });
-  if (!body || !body.action) return NextResponse.json({ error: "Action required" }, { status: 400 });
+export const POST = createApiHandler<{ deviceId: string }>(
+  async (req, { params }) => {
+    const { deviceId } = await params;
+    const body = await req.json();
 
-  
-  switch (body.action) {
-    case "ping":
-      
-      return NextResponse.json({ message: "Ping sent successfully!" });
-    case "restart":
-      
-      return NextResponse.json({ message: "Device restarted successfully!" });
-    case "edit":
-      
-      
-      return NextResponse.json({ message: "Device details updated." });
-    case "delete":
-      
-      
-      return NextResponse.json({ message: "Device deleted." });
-    default:
-      return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+    if (!deviceId) {
+      throw new BadRequestError("Device ID required");
+    }
+    if (!body || !body.action) {
+      throw new BadRequestError("Action required");
+    }
+
+    switch (body.action) {
+      case "ping":
+        return apiSuccess({ message: "Ping sent successfully!" });
+      case "restart":
+        return apiSuccess({ message: "Device restarted successfully!" });
+      case "edit":
+        return apiSuccess({ message: "Device details updated." });
+      case "delete":
+        return apiSuccess({ message: "Device deleted." });
+      default:
+        throw new BadRequestError("Unknown action");
+    }
   }
-}
+);

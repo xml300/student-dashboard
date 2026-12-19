@@ -1,5 +1,6 @@
-import { getServerSession } from "next-auth/next"
-import { authOptions } from "@/app/api/auth/[...nextauth]/authOptions"
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "@/app/api/auth/[...nextauth]/authOptions";
+import { UnauthorizedError } from "@/lib/api/errors";
 
 export async function getCurrentUser() {
   const session = await getServerSession(authOptions);
@@ -9,11 +10,10 @@ export async function getCurrentUser() {
   return session.user;
 }
 
-
 export async function getCurrentUserRequired() {
   const session = await getServerSession(authOptions);
   if (!session || !session.user) {
-    throw new Error("Unauthorized: No user is logged in.");
+    throw new UnauthorizedError("Unauthorized: No user is logged in.");
   }
   return session.user;
 }

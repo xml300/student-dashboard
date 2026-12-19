@@ -1,8 +1,5 @@
-import { NextResponse } from "next/server";
+import { createApiHandler, apiSuccess } from "@/lib/api/handler";
 
-export async function GET(){
-    return NextResponse.json({
-        success: true,
-        data: "API is alive"
-    })
-}
+export const GET = createApiHandler(async () => {
+  return apiSuccess("API is alive");
+});

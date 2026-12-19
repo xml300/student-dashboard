@@ -1,13 +1,19 @@
 import { Courses } from "@/data/models/courses";
-import { NextRequest, NextResponse } from "next/server";
+import {
+  createApiHandler,
+  apiSuccess,
+  NotFoundError,
+} from "@/lib/api/handler";
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ courseId: string }> }) {
-    const courseId = (await params).courseId;
+export const GET = createApiHandler<{ courseId: string }>(
+  async (_request, { params }) => {
+    const { courseId } = await params;
     const course = await Courses.getById(courseId);
 
     if (!course) {
-        return NextResponse.json({ success: false, error: { code: 404, message: "Course not found" } }, { status: 404 });
+      throw new NotFoundError("Course not found");
     }
 
-    return NextResponse.json({ success: true, data: course });
-}
+    return apiSuccess(course);
+  }
+);

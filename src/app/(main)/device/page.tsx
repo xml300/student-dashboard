@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { ArrowLeftIcon, DevicePhoneMobileIcon, CheckBadgeIcon } from '@heroicons/react/24/outline';
 import Link from 'next/link';
 import { api } from '@/lib/api';
+import { logger } from '@/lib/logger';
 
 type DeviceInfo = {
   name: string;
@@ -29,7 +30,7 @@ export default function DeviceManagePage() {
           });
         }
       } catch (error) {
-        console.error('Failed to fetch device status:', error);
+        logger.error('Failed to fetch device status', { err: error });
       }
     };
 

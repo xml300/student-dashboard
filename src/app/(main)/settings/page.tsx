@@ -4,6 +4,7 @@ import React, { useState } from "react";
 
 import { Cog6ToothIcon } from "@heroicons/react/24/outline";
 import Image from "next/image";
+import { logger } from "@/lib/logger";
 
 // Mock components (assuming these are in your project)
 const PageHeading = ({ title, description }: { title: string; description: string }) => (
@@ -116,10 +117,10 @@ export default function SettingsPage() {
 
     const handleSaveSettings = () => {
       // In a real application, you would send this data to a server
-      console.log('Saving settings:', {
+      logger.info('Saving settings', {
         siteName,
         primaryColor,
-        logo,
+        hasLogo: Boolean(logo),
       });
       // You might also want to show a success message to the user
     };

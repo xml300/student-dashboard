@@ -1,16 +1,7 @@
-import { db } from "@/data/db";
-import { courses, studentEnrollments } from "@/data/db/schema";
-import { eq } from "drizzle-orm";
-
-import { NextResponse, NextRequest } from 'next/server';
-import { getCourses } from '@/lib/reports';
-import { getCurrentUser } from '@/lib/auth';
 import { Courses } from "@/data/models/courses";
+import { createApiHandler, apiSuccess } from "@/lib/api/handler";
 
-export async function GET() {
-    const courses = await Courses.get();
-    return NextResponse.json({
-        success: true,
-        data: courses
-    });
-}
+export const GET = createApiHandler(async () => {
+  const courses = await Courses.get();
+  return apiSuccess(courses);
+});
