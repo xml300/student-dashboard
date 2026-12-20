@@ -1,34 +1,60 @@
-import React from 'react';
-import { CircleUser } from "lucide-react";
+import React from "react";
+import { Users } from "lucide-react";
+import { AvatarMonogram, EmptyState } from "@/components/CivicPrimitives";
 
-interface Student {
+export interface EnrolledStudentItem {
   id: number;
   name: string;
+  matricNo: string;
 }
 
 interface StudentsTabProps {
-  students: Student[];
+  students: EnrolledStudentItem[];
 }
 
 const StudentsTab: React.FC<StudentsTabProps> = ({ students }) => {
+  if (students.length === 0) {
+    return (
+      <EmptyState
+        icon={<Users className="h-5 w-5" />}
+        title="No enrolled classmates"
+        description="Class roster entries will appear here once students enroll."
+      />
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      <div className="bg-card rounded-lg border border-border p-6">
-        <h3 className="text-xl font-semibold text-foreground mb-4">Enrolled Students ({students.length})</h3>
-        <ul className="divide-y divide-border">
-          {students.map((student) => (
-            <li key={student.id} className="py-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <CircleUser className="h-8 w-8 text-foreground/70" />
-                <div>
-                  <p className="text-lg font-medium text-foreground">{student.name}</p>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+    <section className="ledger-surface overflow-hidden">
+      <div className="px-5 py-4 border-b border-border bg-surface-muted flex items-center justify-between gap-2">
+        <h3 className="font-display text-lg font-medium text-foreground">
+          Enrolled Students
+        </h3>
+        <span className="font-mono-tabular text-xs text-muted-foreground">
+          {students.length} {students.length === 1 ? "student" : "students"}
+        </span>
       </div>
-    </div>
+
+      <ul className="divide-y divide-border">
+        {students.map((student) => (
+          <li
+            key={student.id}
+            className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-surface-muted/40 ledger-motion"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <AvatarMonogram name={student.name} size="sm" tone="neutral" />
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground truncate">
+                  {student.name}
+                </p>
+                <p className="font-mono-tabular text-xs text-muted-foreground truncate">
+                  {student.matricNo}
+                </p>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 };
 

@@ -1,4 +1,5 @@
-import React from "react";
+import * as React from "react";
+import { cn } from "@/lib/utils";
 
 interface CardProps {
   children: React.ReactNode;
@@ -9,7 +10,12 @@ interface CardProps {
 const Card: React.FC<CardProps> = ({ children, className = "", onClick }) => {
   return (
     <div
-      className={`bg-card-background border border-border-color rounded-xl shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5 ${className}`}
+      className={cn(
+        "rounded-[8px] border border-border bg-surface text-foreground p-5",
+        onClick &&
+          "cursor-pointer hover:bg-surface-muted/60 hover:border-border-strong ledger-motion",
+        className
+      )}
       onClick={onClick}
     >
       {children}

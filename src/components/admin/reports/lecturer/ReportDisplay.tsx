@@ -1,5 +1,18 @@
 "use client";
 
+import React, { useMemo, useState } from "react";
+import {
+  Users,
+  CalendarClock,
+  CheckCircle2,
+  XCircle,
+  Download,
+  FileSpreadsheet,
+  FileText,
+} from "lucide-react";
+import * as XLSX from "xlsx";
+import jsPDF from "jspdf";
+import jsPDFAutoTable from "jspdf-autotable";
 import {
   Table,
   TableBody,
@@ -8,342 +21,344 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Users,
-  Calendar,
-  CheckCircle,
-  XCircle,
-} from "lucide-react";
-import { FilterType } from "./FilterPanel";
-
-import React, { useEffect, useState } from "react";
-import * as XLSX from "xlsx";
-import jsPDF from "jspdf";
-import jsPDFAutoTable from "jspdf-autotable";
-import { AttendanceData, Summary } from "./LecturerReportContainer";
-import { api } from "@/lib/api";
-
-const getStatusBadgeVariant = (status: string) => {
-  switch (status) {
-    case "Present":
-      return "success";
-    case "Late":
-      return "warning";
-    case "Absent":
-      return "destructive";
-    case "Excused":
-      return "secondary";
-    default:
-      return "default";
-  }
-};
+import { KpiStrip, StatusBadge, EmptyState } from "@/components/CivicPrimitives";
+import type { AttendanceData, Summary } from "./LecturerReportContainer";
 
 interface ReportDisplayProps {
   courseId: string;
-  filters: FilterType;
   attendanceData: AttendanceData[];
   summary: Summary;
 }
 
+function mapStatusKind(status: string): string {
+  const s = (status || "").toLowerCase();
+  if (s === "present") return "present";
+  if (s === "late") return "late";
+  if (s.includes("excused")) return "excused";
+  if (s.includes("absent")) return "absent";
+  return "inactive";
+}
 
-export default function ReportDisplay({ courseId, filters, attendanceData, summary }: ReportDisplayProps) {
-  
+function formatTime(dateStr: string | undefined): string {
+  if (!dateStr) return "—";
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+export default function ReportDisplay({
+  courseId,
+  attendanceData,
+  summary,
+}: ReportDisplayProps) {
   const [sessionPage, setSessionPage] = useState<Record<string, number>>({});
   const pageSize = 10;
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  
+  const { groupedBySession, sessionDates, studentIds, studentMeta, attendanceMatrix } =
+    useMemo(() => {
+      const grouped: Record<string, AttendanceData[]> = {};
+      const idsSet = new Set<number>();
+      const meta: Record<number, { name: string; matricNo: string }> = {};
+      const matrix: Record<number, Record<string, string>> = {};
 
-  
+      for (const r of attendanceData) {
+        if (!grouped[r.date]) grouped[r.date] = [];
+        grouped[r.date].push(r);
+        idsSet.add(r.studentId);
+        meta[r.studentId] = { name: r.studentName, matricNo: r.matricNo };
+        if (!matrix[r.studentId]) matrix[r.studentId] = {};
+        matrix[r.studentId][r.date] = r.status;
+      }
 
-  
+      const dates = Object.keys(grouped).sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
+      return {
+        groupedBySession: grouped,
+        sessionDates: dates,
+        studentIds: Array.from(idsSet),
+        studentMeta: meta,
+        attendanceMatrix: matrix,
+      };
+    }, [attendanceData]);
+
   const handleExport = (type: "csv" | "xlsx" | "pdf") => {
-    
-    const header = ["Student ID", ...sessionDates.map(el => new Date(el).toLocaleDateString('en-US', {year: "numeric", month: "long", day: "numeric"}))];
-    const rows = studentIds.map(id => [
-      studentNames[id],
-      id,
-      ...sessionDates.map(date => attendanceMatrix[id][date] || "N/A")
+    const header = [
+      "Student Name",
+      "Matric No",
+      ...sessionDates.map((el) =>
+        new Date(el).toLocaleDateString("en-US", {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        })
+      ),
+    ];
+    const rows = studentIds.map((id) => [
+      studentMeta[id]?.name ?? "",
+      studentMeta[id]?.matricNo ?? String(id),
+      ...sessionDates.map((date) => attendanceMatrix[id]?.[date] || "N/A"),
     ]);
+
+    const fileBase = `${courseId.replace(/[^a-zA-Z0-9_-]/g, "_")}_attendance_report`;
     if (type === "csv") {
       const csv = [header, ...rows]
-        .map(row => row.map(field => `"${String(field).replace(/"/g, '""')}"`).join(","))
+        .map((row) =>
+          row.map((field) => `"${String(field).replace(/"/g, '""')}"`).join(",")
+        )
         .join("\n");
-      const blob = new Blob([csv], { type: "text/csv" });
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "attendance_report.csv";
+      a.download = `${fileBase}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     } else if (type === "xlsx") {
       const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Attendance");
-      XLSX.writeFile(wb, "attendance_report.xlsx");
+      XLSX.writeFile(wb, `${fileBase}.xlsx`);
     } else if (type === "pdf") {
       const doc = new jsPDF();
-      doc.text("Attendance Report", 14, 16);
-      
-      
-      jsPDFAutoTable(doc, { head: [header], body: rows });
-      doc.save("attendance_report.pdf");
+      doc.text(`${courseId} Attendance Report`, 14, 16);
+      jsPDFAutoTable(doc, { head: [header], body: rows, startY: 22 });
+      doc.save(`${fileBase}.pdf`);
     }
   };
 
-  
-  const formatDateTime = (dateStr: string | Date | undefined) => {
-    if (!dateStr) return "N/A";
-    const d = typeof dateStr === "string" ? new Date(dateStr) : dateStr;
-    if (isNaN(d.getTime())) return "N/A";
-    return d.toLocaleString("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: true,
-    });
-  };
-
-  
-  useEffect(() => {
-    setLoading(true);
-    setError(null);
-    async function fetchReport() {
-      try {
-        await api.get(`/admin/reports/${courseId}`);
-       } catch (err) {
-        if(err instanceof Error){
-        setError(err.message || "Unknown error");
-        }
-      }
-      setLoading(false);
-    }
-    if (courseId) fetchReport();
-  }, [courseId, filters]);
-
-  
-  const filteredAttendance = attendanceData.filter((record: AttendanceData) => {
-    
-    let dateMatch = true;
-    if (filters.dateRange && record.date) {
-      const today = new Date();
-      const recDate = new Date(record.date);
-      switch (filters.dateRange) {
-        case "today":
-          dateMatch = recDate.toDateString() === today.toDateString();
-          break;
-        case "yesterday":
-          const yesterday = new Date(today);
-          yesterday.setDate(today.getDate() - 1);
-          dateMatch = recDate.toDateString() === yesterday.toDateString();
-          break;
-        case "this-week":
-          const weekStart = new Date(today);
-          weekStart.setDate(today.getDate() - today.getDay());
-          dateMatch = recDate >= weekStart && recDate <= today;
-          break;
-        case "last-week":
-          const lastWeekStart = new Date(today);
-          lastWeekStart.setDate(today.getDate() - today.getDay() - 7);
-          const lastWeekEnd = new Date(lastWeekStart);
-          lastWeekEnd.setDate(lastWeekStart.getDate() + 6);
-          dateMatch = recDate >= lastWeekStart && recDate <= lastWeekEnd;
-          break;
-        case "this-month":
-          dateMatch = recDate.getMonth() === today.getMonth() && recDate.getFullYear() === today.getFullYear();
-          break;
-        case "last-month":
-          const lastMonth = today.getMonth() === 0 ? 11 : today.getMonth() - 1;
-          const lastMonthYear = lastMonth === 11 ? today.getFullYear() - 1 : today.getFullYear();
-          dateMatch = recDate.getMonth() === lastMonth && recDate.getFullYear() === lastMonthYear;
-          break;
-        
-        default:
-          dateMatch = true;
-      }
-    }
-    
-    let studentMatch = true;
-    if (filters.student) {
-      const search = filters.student.toLowerCase();
-      studentMatch = (record.studentName?.toLowerCase().includes(search) || (""+record.studentId).toLowerCase().includes(search));
-    }
-    
-    let statusMatch = true;
-    if (filters.statuses && filters.statuses.length > 0) {
-      statusMatch = filters.statuses.includes(record.status);
-    }
-    return dateMatch && studentMatch && statusMatch;
-  });
-
-  
-  const groupedBySession: Record<string, AttendanceData[]> = {};
-  filteredAttendance.forEach((record: AttendanceData) => {
-    if (!groupedBySession[record.date]) groupedBySession[record.date] = [];
-    groupedBySession[record.date].push(record);
-  });
-
-  
-  const sessionDates = Object.keys(groupedBySession).sort();
-  const studentIds = Array.from(new Set(filteredAttendance.map((r: AttendanceData) => r.studentId)));
-  const studentNames: Record<string, string> = {};
-  filteredAttendance.forEach((r: AttendanceData) => { studentNames[r.studentId] = r.studentName; });
-  const attendanceMatrix: Record<string, Record<string, string>> = {};
-  studentIds.forEach(id => { attendanceMatrix[id] = {}; });
-  filteredAttendance.forEach((r: AttendanceData) => { attendanceMatrix[r.studentId][r.date] = r.status; });
-
-  
+  const avgRate =
+    typeof summary.avgAttendance === "number" && !Number.isNaN(summary.avgAttendance)
+      ? summary.avgAttendance
+      : null;
 
   return (
     <div className="space-y-6">
-      
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Users className="w-6 h-6 text-blue-500" />
-              <CardTitle>Total Students</CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{summary.totalStudents ?? studentIds.length ?? "-"}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Calendar className="w-6 h-6 text-green-500" />
-              <CardTitle>Total Sessions</CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{summary.totalSessions ?? sessionDates.length ?? "-"}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <CheckCircle className="w-6 h-6 text-emerald-500" />
-              <CardTitle>Attendance Rate</CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {typeof summary.avgAttendance === "number" && !isNaN(summary.avgAttendance)
-                ? `${summary.avgAttendance}%`
-                : "-"}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <XCircle className="w-6 h-6 text-red-500" />
-              <CardTitle>Total Absences</CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {typeof summary.totalAbsences === "number" && !isNaN(summary.totalAbsences)
-                ? `${summary.totalAbsences}`
-                : "-"}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-      
-      
-      
-      
-      <section>
-        <Card>
-          <CardHeader>
-            <div className="flex justify-between items-center">
-              <CardTitle>Session Attendance Details</CardTitle>
-              <div className="flex gap-2">
-                <button className="btn btn-outline btn-sm" onClick={() => handleExport("csv")}>Export CSV</button>
-                <button className="btn btn-outline btn-sm" onClick={() => handleExport("xlsx")}>Export XLSX</button>
-                <button className="btn btn-outline btn-sm" onClick={() => handleExport("pdf")}>Export PDF</button>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="text-center py-8">Loading...</div>
-            ) : error ? (
-              <div className="text-red-500 text-center py-8">{error}</div>
-            ) : filteredAttendance.length === 0 ? (
-              <div className="text-center py-8">No attendance data available.</div>
-            ) : (
-              Object.entries(groupedBySession).map(([sessionDate, records]) => {
-                const currentPage = sessionPage[sessionDate] || 1;
-                const totalPages = Math.ceil(records.length / pageSize);
-                const paginatedRecords = records.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-                return (
-                <div key={sessionDate} className="mb-8">
-                  <div className="font-semibold text-lg mb-2">Session Date: {new Date(sessionDate).toLocaleDateString("en-US", {year: "numeric", month: "long", day: "numeric"})}</div>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Student ID</TableHead>
-                        <TableHead>Scheduled Time</TableHead>
-                        <TableHead>Check-in Time</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Notes</TableHead>
-                        <TableHead>Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {paginatedRecords.map((record, idx) => (
-                        <TableRow key={idx}>
-                          <TableCell>{record.matricNo}</TableCell>
-                          <TableCell>{formatDateTime(record.scheduledTime)}</TableCell>
-                          <TableCell>{formatDateTime(record.checkInTime)}</TableCell>
-                          <TableCell>
-                            <Badge variant={getStatusBadgeVariant(record.status)}>
-                              {record.status}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>{record.notes || "N/A"}</TableCell>
-                          <TableCell>
-                            <button className="btn btn-outline" style={{minWidth: 60}}>
-                              Edit
-                            </button>
-                          </TableCell>
+      <KpiStrip
+        columns={4}
+        items={[
+          {
+            label: "Total Students",
+            value: summary.totalStudents ?? studentIds.length,
+            context: "Enrolled in course",
+            icon: <Users />,
+          },
+          {
+            label: "Total Sessions",
+            value: summary.totalSessions ?? sessionDates.length,
+            context: "In attendance ledger",
+            icon: <CalendarClock />,
+          },
+          {
+            label: "Attendance Rate",
+            value: avgRate !== null ? `${avgRate}%` : "—",
+            tone:
+              avgRate === null
+                ? "default"
+                : avgRate >= 75
+                  ? "present"
+                  : avgRate >= 50
+                    ? "late"
+                    : "absent",
+            context: "Average turnout",
+            icon: <CheckCircle2 />,
+          },
+          {
+            label: "Total Absences",
+            value: summary.totalAbsences ?? 0,
+            tone: (summary.totalAbsences ?? 0) > 0 ? "absent" : "default",
+            context: "Excused & unexcused",
+            icon: <XCircle />,
+          },
+        ]}
+      />
+
+      <section className="ledger-surface overflow-hidden">
+        <div className="px-5 py-4 border-b border-border bg-surface-muted/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-lg font-medium text-foreground">
+              Session Attendance Details
+            </h2>
+            <p className="font-mono-tabular text-xs text-muted-foreground">
+              {attendanceData.length} filtered records across {sessionDates.length}{" "}
+              {sessionDates.length === 1 ? "session" : "sessions"}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleExport("csv")}
+              disabled={attendanceData.length === 0}
+              className="btn-secondary min-h-[44px] sm:min-h-[38px] px-3 text-xs disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExport("xlsx")}
+              disabled={attendanceData.length === 0}
+              className="btn-secondary min-h-[44px] sm:min-h-[38px] px-3 text-xs disabled:opacity-50"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              XLSX
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExport("pdf")}
+              disabled={attendanceData.length === 0}
+              className="btn-secondary min-h-[44px] sm:min-h-[38px] px-3 text-xs disabled:opacity-50"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              PDF
+            </button>
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-5 space-y-6">
+          {attendanceData.length === 0 ? (
+            <EmptyState
+              compact
+              icon={<CalendarClock />}
+              title="No attendance records match"
+              description="Adjust your filters or select a course with recorded lecture sessions."
+            />
+          ) : (
+            sessionDates.map((sessionDate) => {
+              const records = groupedBySession[sessionDate] || [];
+              const currentPage = sessionPage[sessionDate] || 1;
+              const totalPages = Math.max(1, Math.ceil(records.length / pageSize));
+              const paginatedRecords = records.slice(
+                (currentPage - 1) * pageSize,
+                currentPage * pageSize
+              );
+
+              return (
+                <div key={sessionDate} className="space-y-3">
+                  <div className="flex items-center justify-between border-b border-border pb-2">
+                    <h3 className="font-display text-base font-medium text-foreground">
+                      {new Date(sessionDate).toLocaleDateString("en-US", {
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      })}
+                    </h3>
+                    <span className="font-mono-tabular text-xs text-muted-foreground">
+                      {records.length} entries
+                    </span>
+                  </div>
+
+                  {/* Desktop Table */}
+                  <div className="hidden md:block rounded-[6px] border border-border overflow-hidden">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Student</TableHead>
+                          <TableHead>Matric No</TableHead>
+                          <TableHead>Scheduled</TableHead>
+                          <TableHead>Check-in</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Notes</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                  
+                      </TableHeader>
+                      <TableBody>
+                        {paginatedRecords.map((record, idx) => (
+                          <TableRow key={`${record.studentId}-${idx}`}>
+                            <TableCell className="font-medium text-foreground">
+                              {record.studentName}
+                            </TableCell>
+                            <TableCell className="font-mono-tabular text-xs text-muted-foreground">
+                              {record.matricNo}
+                            </TableCell>
+                            <TableCell className="font-mono-tabular text-xs text-muted-foreground">
+                              {formatTime(record.scheduledTime)}
+                            </TableCell>
+                            <TableCell className="font-mono-tabular text-xs text-muted-foreground">
+                              {formatTime(record.checkInTime)}
+                            </TableCell>
+                            <TableCell>
+                              <StatusBadge
+                                status={mapStatusKind(record.status)}
+                                label={record.status}
+                                size="sm"
+                              />
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {record.notes || "—"}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  {/* Mobile Stacked Cards */}
+                  <div className="md:hidden divide-y divide-border rounded-[6px] border border-border overflow-hidden">
+                    {paginatedRecords.map((record, idx) => (
+                      <div key={`${record.studentId}-${idx}`} className="p-3.5 space-y-2 bg-surface">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-foreground truncate">
+                              {record.studentName}
+                            </p>
+                            <p className="font-mono-tabular text-xs text-muted-foreground">
+                              {record.matricNo}
+                            </p>
+                          </div>
+                          <StatusBadge
+                            status={mapStatusKind(record.status)}
+                            label={record.status}
+                            size="sm"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-muted-foreground font-mono-tabular">
+                          <span>Check-in: {formatTime(record.checkInTime)}</span>
+                          <span>{record.notes || "—"}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
                   {totalPages > 1 && (
-                    <div className="flex justify-end items-center gap-2 mt-2">
+                    <div className="flex items-center justify-end gap-2">
                       <button
-                        className="btn btn-sm btn-outline"
+                        type="button"
+                        className="btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-1.5 text-xs disabled:opacity-50"
                         disabled={currentPage === 1}
-                        onClick={() => setSessionPage((prev) => ({ ...prev, [sessionDate]: currentPage - 1 }))}
+                        onClick={() =>
+                          setSessionPage((prev) => ({
+                            ...prev,
+                            [sessionDate]: currentPage - 1,
+                          }))
+                        }
                       >
                         Previous
                       </button>
-                      <span className="px-2 text-sm">
+                      <span className="font-mono-tabular text-xs text-muted-foreground px-2">
                         Page {currentPage} of {totalPages}
                       </span>
                       <button
-                        className="btn btn-sm btn-outline"
+                        type="button"
+                        className="btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-1.5 text-xs disabled:opacity-50"
                         disabled={currentPage === totalPages}
-                        onClick={() => setSessionPage((prev) => ({ ...prev, [sessionDate]: currentPage + 1 }))}
+                        onClick={() =>
+                          setSessionPage((prev) => ({
+                            ...prev,
+                            [sessionDate]: currentPage + 1,
+                          }))
+                        }
                       >
                         Next
                       </button>
                     </div>
                   )}
                 </div>
-                );
-              })
-            )}
-          </CardContent>
-        </Card>
+              );
+            })
+          )}
+        </div>
       </section>
     </div>
   );

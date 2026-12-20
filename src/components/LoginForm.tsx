@@ -10,6 +10,7 @@ import {
   EyeOff,
   AlertCircle,
   ArrowRight,
+  Loader2,
 } from "lucide-react";
 
 export default function LoginForm() {
@@ -54,9 +55,9 @@ export default function LoginForm() {
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-red-500/25 bg-red-500/10 px-3.5 py-3 text-sm text-red-600 dark:text-red-400"
+          className="flex items-start gap-2.5 rounded-[6px] border border-status-absent/25 bg-status-absent-soft px-3.5 py-3 text-sm text-status-absent"
         >
-          <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
@@ -69,8 +70,11 @@ export default function LoginForm() {
           Matriculation Number or Username
         </label>
         <div className="relative">
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-            <IdCard className="h-4.5 w-4.5" />
+          <span
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          >
+            <IdCard className="h-4 w-4" />
           </span>
           <input
             id="identifier"
@@ -82,7 +86,7 @@ export default function LoginForm() {
             placeholder="e.g. RUN/CMP/22/10790 or admin"
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
-            className="admin-input pl-10 py-2.5 disabled:opacity-60"
+            className="admin-input pl-10 font-sans placeholder:font-sans text-sm disabled:opacity-60"
           />
         </div>
       </div>
@@ -95,8 +99,11 @@ export default function LoginForm() {
           Password
         </label>
         <div className="relative">
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-            <Lock className="h-4.5 w-4.5" />
+          <span
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          >
+            <Lock className="h-4 w-4" />
           </span>
           <input
             id="password"
@@ -108,57 +115,33 @@ export default function LoginForm() {
             placeholder="Enter your password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="admin-input pl-10 pr-10 py-2.5 disabled:opacity-60"
+            className="admin-input pl-10 pr-12 disabled:opacity-60"
           />
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-[6px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
             aria-label={showPassword ? "Hide password" : "Show password"}
-            tabIndex={-1}
           >
             {showPassword ? (
-              <EyeOff className="h-4.5 w-4.5" />
+              <EyeOff className="h-4 w-4" aria-hidden="true" />
             ) : (
-              <Eye className="h-4.5 w-4.5" />
+              <Eye className="h-4 w-4" aria-hidden="true" />
             )}
           </button>
         </div>
       </div>
 
-      <button
-        type="submit"
-        disabled={isLoading}
-        className="btn-primary w-full py-2.5 inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
-      >
+      <button type="submit" disabled={isLoading} className="btn-primary w-full">
         {isLoading ? (
           <>
-            <svg
-              className="h-4 w-4 animate-spin"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-            >
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4"
-              />
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-              />
-            </svg>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             <span>Signing in...</span>
           </>
         ) : (
           <>
             <span>Sign in</span>
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </>
         )}
       </button>

@@ -12,6 +12,7 @@ import {
   EyeOff,
   AlertCircle,
   ArrowRight,
+  Loader2,
 } from "lucide-react";
 
 type AccountType = "student" | "staff";
@@ -75,9 +76,9 @@ export default function SignupForm() {
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-red-500/25 bg-red-500/10 px-3.5 py-3 text-sm text-red-600 dark:text-red-400"
+          className="flex items-start gap-2.5 rounded-[6px] border border-status-absent/25 bg-status-absent-soft px-3.5 py-3 text-sm text-status-absent"
         >
-          <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
@@ -85,12 +86,12 @@ export default function SignupForm() {
       {/* Role Selector */}
       <div className="space-y-2">
         <span className="block text-sm font-medium text-foreground">
-          Account Type
+          Portal Role
         </span>
         <div
-          className="grid grid-cols-2 gap-3"
+          className="grid grid-cols-2 gap-2.5"
           role="radiogroup"
-          aria-label="Account Type"
+          aria-label="Portal Role"
         >
           <button
             type="button"
@@ -98,25 +99,26 @@ export default function SignupForm() {
             aria-checked={isStudent}
             disabled={isLoading}
             onClick={() => setAccountType("student")}
-            className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all cursor-pointer ${
+            className={`flex min-h-[56px] items-center gap-3 rounded-[6px] border p-3 text-left ledger-motion cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
               isStudent
-                ? "border-primary-accent bg-primary-accent/10 text-foreground ring-1 ring-primary-accent/30"
-                : "border-border-color bg-surface-subtle/50 text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+                ? "border-primary bg-primary-soft text-foreground"
+                : "border-border bg-surface-muted/50 text-muted-foreground hover:bg-surface-muted hover:text-foreground hover:border-border-strong"
             }`}
           >
             <span
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border ${
                 isStudent
-                  ? "bg-primary-accent text-white"
-                  : "bg-card-background border border-border-color text-muted-foreground"
+                  ? "bg-primary text-primary-foreground border-transparent"
+                  : "bg-surface border-border text-muted-foreground"
               }`}
+              aria-hidden="true"
             >
-              <GraduationCap className="h-4.5 w-4.5" />
+              <GraduationCap className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <div className="text-sm font-semibold leading-tight">Student</div>
+              <div className="text-sm font-medium leading-tight">Student</div>
               <div className="text-[11px] text-muted-foreground truncate">
-                Course &amp; check-in
+                Courses &amp; check-in
               </div>
             </div>
           </button>
@@ -127,25 +129,26 @@ export default function SignupForm() {
             aria-checked={!isStudent}
             disabled={isLoading}
             onClick={() => setAccountType("staff")}
-            className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all cursor-pointer ${
+            className={`flex min-h-[56px] items-center gap-3 rounded-[6px] border p-3 text-left ledger-motion cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
               !isStudent
-                ? "border-primary-accent bg-primary-accent/10 text-foreground ring-1 ring-primary-accent/30"
-                : "border-border-color bg-surface-subtle/50 text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+                ? "border-secondary bg-secondary-soft text-foreground"
+                : "border-border bg-surface-muted/50 text-muted-foreground hover:bg-surface-muted hover:text-foreground hover:border-border-strong"
             }`}
           >
             <span
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border ${
                 !isStudent
-                  ? "bg-primary-accent text-white"
-                  : "bg-card-background border border-border-color text-muted-foreground"
+                  ? "bg-secondary text-secondary-foreground border-transparent"
+                  : "bg-surface border-border text-muted-foreground"
               }`}
+              aria-hidden="true"
             >
-              <Briefcase className="h-4.5 w-4.5" />
+              <Briefcase className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <div className="text-sm font-semibold leading-tight">Staff</div>
+              <div className="text-sm font-medium leading-tight">Staff</div>
               <div className="text-[11px] text-muted-foreground truncate">
-                Lecturer console
+                Lecturer portal
               </div>
             </div>
           </button>
@@ -161,8 +164,11 @@ export default function SignupForm() {
           {isStudent ? "Matriculation Number" : "Staff Username"}
         </label>
         <div className="relative">
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-            <IdCard className="h-4.5 w-4.5" />
+          <span
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          >
+            <IdCard className="h-4 w-4" />
           </span>
           <input
             id="matricNo"
@@ -176,7 +182,7 @@ export default function SignupForm() {
             }
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
-            className="admin-input pl-10 py-2.5 disabled:opacity-60"
+            className="admin-input pl-10 font-sans placeholder:font-sans text-sm disabled:opacity-60"
           />
         </div>
       </div>
@@ -190,8 +196,11 @@ export default function SignupForm() {
           Password
         </label>
         <div className="relative">
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-            <Lock className="h-4.5 w-4.5" />
+          <span
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          >
+            <Lock className="h-4 w-4" />
           </span>
           <input
             id="password"
@@ -204,19 +213,18 @@ export default function SignupForm() {
             placeholder="At least 6 characters"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="admin-input pl-10 pr-10 py-2.5 disabled:opacity-60"
+            className="admin-input pl-10 pr-12 disabled:opacity-60"
           />
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-[6px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
             aria-label={showPassword ? "Hide password" : "Show password"}
-            tabIndex={-1}
           >
             {showPassword ? (
-              <EyeOff className="h-4.5 w-4.5" />
+              <EyeOff className="h-4 w-4" aria-hidden="true" />
             ) : (
-              <Eye className="h-4.5 w-4.5" />
+              <Eye className="h-4 w-4" aria-hidden="true" />
             )}
           </button>
         </div>
@@ -231,8 +239,11 @@ export default function SignupForm() {
           Confirm Password
         </label>
         <div className="relative">
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground">
-            <Lock className="h-4.5 w-4.5" />
+          <span
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          >
+            <Lock className="h-4 w-4" />
           </span>
           <input
             id="confirmPassword"
@@ -245,44 +256,21 @@ export default function SignupForm() {
             placeholder="Re-enter your password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            className="admin-input pl-10 py-2.5 disabled:opacity-60"
+            className="admin-input pl-10 disabled:opacity-60"
           />
         </div>
       </div>
 
-      <button
-        type="submit"
-        disabled={isLoading}
-        className="btn-primary w-full py-2.5 inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
-      >
+      <button type="submit" disabled={isLoading} className="btn-primary w-full">
         {isLoading ? (
           <>
-            <svg
-              className="h-4 w-4 animate-spin"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-            >
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4"
-              />
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-              />
-            </svg>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             <span>Creating account...</span>
           </>
         ) : (
           <>
             <span>Create account</span>
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </>
         )}
       </button>

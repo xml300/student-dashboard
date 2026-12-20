@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AreaChart,
   Area,
@@ -9,7 +9,9 @@ import {
   Tooltip,
   ResponsiveContainer,
   ReferenceLine,
+  ReferenceArea,
 } from "recharts";
+import { StatusBadge } from "@/components/CivicPrimitives";
 
 export interface AttendanceTrendPoint {
   date: string;
@@ -18,6 +20,63 @@ export interface AttendanceTrendPoint {
 
 interface DashboardAttendanceTrendProps {
   data: AttendanceTrendPoint[];
+}
+
+interface ChartThemeTokens {
+  primary: string;
+  border: string;
+  inkMuted: string;
+  surface: string;
+  target: string;
+  riskBand: string;
+}
+
+const DEFAULT_TOKENS: ChartThemeTokens = {
+  primary: "var(--primary)",
+  border: "var(--border)",
+  inkMuted: "var(--ink-muted)",
+  surface: "var(--surface)",
+  target: "var(--status-present)",
+  riskBand: "var(--status-absent)",
+};
+
+function readChartTokens(): ChartThemeTokens {
+  if (typeof window === "undefined") return DEFAULT_TOKENS;
+  const styles = getComputedStyle(document.documentElement);
+  const read = (name: string, fallback: string) =>
+    styles.getPropertyValue(name).trim() || fallback;
+
+  return {
+    primary: read("--primary", "var(--primary)"),
+    border: read("--border", "var(--border)"),
+    inkMuted: read("--ink-muted", "var(--ink-muted)"),
+    surface: read("--surface", "var(--surface)"),
+    target: read("--status-present", "var(--status-present)"),
+    riskBand: read("--status-absent", "var(--status-absent)"),
+  };
+}
+
+function formatAxisDate(raw: string): string {
+  if (!raw) return "";
+  const parsed = new Date(`${raw}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return raw;
+  return parsed.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function computeEvenTicks(data: AttendanceTrendPoint[], maxTicks = 6): string[] {
+  if (data.length <= maxTicks) {
+    return data.map((d) => d.date);
+  }
+  const indices = new Set<number>();
+  const step = (data.length - 1) / (maxTicks - 1);
+  for (let i = 0; i < maxTicks; i++) {
+    indices.add(Math.round(i * step));
+  }
+  indices.add(0);
+  indices.add(data.length - 1);
+  return Array.from(indices)
+    .sort((a, b) => a - b)
+    .map((idx) => data[idx].date);
 }
 
 const CustomTooltip = ({
@@ -33,21 +92,19 @@ const CustomTooltip = ({
     const value = payload[0].value;
     const onTarget = value >= 75;
     return (
-      <div className="bg-card-background border border-border-color rounded-lg px-3.5 py-2.5 shadow-lg text-xs">
-        <div className="text-muted-foreground font-medium mb-1">{label}</div>
+      <div className="rounded-[6px] border border-border bg-surface px-3 py-2 shadow-md text-xs">
+        <div className="font-mono-tabular text-[11px] text-muted-foreground mb-1">
+          {label ? formatAxisDate(label) : ""}
+        </div>
         <div className="flex items-center gap-2">
-          <span className="font-mono text-base font-bold text-foreground tabular-nums">
+          <span className="font-mono-tabular text-base font-medium text-foreground">
             {value}%
           </span>
-          <span
-            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
-              onTarget
-                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-            }`}
-          >
-            {onTarget ? "On Target" : "Below Target"}
-          </span>
+          <StatusBadge
+            status={onTarget ? "present" : "late"}
+            label={onTarget ? "Compliant" : "Below mandate"}
+            size="sm"
+          />
         </div>
       </div>
     );
@@ -55,18 +112,18 @@ const CustomTooltip = ({
   return null;
 };
 
-const DashboardAttendanceTrend: React.FC<DashboardAttendanceTrendProps> = ({ data }) => {
-  const [isDark, setIsDark] = useState(false);
+const MONO_FONT = "var(--font-mono), ui-monospace, SFMono-Regular, monospace";
+
+const DashboardAttendanceTrend: React.FC<DashboardAttendanceTrendProps> = ({
+  data,
+}) => {
+  const [tokens, setTokens] = useState<ChartThemeTokens>(DEFAULT_TOKENS);
 
   useEffect(() => {
-    const checkDark = () => {
-      const root = document.documentElement;
-      setIsDark(
-        root.classList.contains("dark") || root.getAttribute("data-theme") === "dark"
-      );
-    };
-    checkDark();
-    const observer = new MutationObserver(checkDark);
+    const syncTokens = () => setTokens(readChartTokens());
+    syncTokens();
+
+    const observer = new MutationObserver(syncTokens);
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class", "data-theme"],
@@ -74,57 +131,98 @@ const DashboardAttendanceTrend: React.FC<DashboardAttendanceTrendProps> = ({ dat
     return () => observer.disconnect();
   }, []);
 
-  const gridColor = isDark ? "#1F2736" : "#E4E7EC";
-  const tickColor = isDark ? "#8A96A8" : "#667085";
-  const strokeColor = isDark ? "#3B82F6" : "#2563EB";
+  const xTicks = useMemo(() => computeEvenTicks(data, 6), [data]);
 
   return (
     <div className="w-full h-full">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 12, right: 16, left: -16, bottom: 0 }}>
+        <AreaChart
+          data={data}
+          margin={{ top: 14, right: 28, left: -12, bottom: 4 }}
+        >
           <defs>
-            <linearGradient id="attendanceAreaGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={strokeColor} stopOpacity={0.28} />
-              <stop offset="100%" stopColor={strokeColor} stopOpacity={0.0} />
+            <linearGradient
+              id="civicAttendanceGradient"
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="1"
+            >
+              <stop offset="0%" stopColor={tokens.primary} stopOpacity={0.22} />
+              <stop offset="100%" stopColor={tokens.primary} stopOpacity={0.02} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
+          {/* Shaded below-75% mandate risk band */}
+          <ReferenceArea
+            y1={0}
+            y2={75}
+            fill={tokens.riskBand}
+            fillOpacity={0.045}
+            ifOverflow="extendDomain"
+          />
+          <CartesianGrid
+            strokeDasharray="3 3"
+            vertical={false}
+            stroke={tokens.border}
+          />
           <XAxis
             dataKey="date"
-            tick={{ fontSize: 11, fill: tickColor }}
-            axisLine={{ stroke: gridColor }}
+            ticks={xTicks}
+            tickFormatter={formatAxisDate}
+            tick={{
+              fontSize: 11,
+              fill: tokens.inkMuted,
+              fontFamily: MONO_FONT,
+            }}
+            axisLine={{ stroke: tokens.border }}
             tickLine={false}
             dy={6}
+            padding={{ left: 8, right: 12 }}
           />
           <YAxis
             domain={[0, 100]}
-            tick={{ fontSize: 11, fill: tickColor }}
+            ticks={[0, 25, 50, 75, 100]}
+            tick={{
+              fontSize: 11,
+              fill: tokens.inkMuted,
+              fontFamily: MONO_FONT,
+            }}
             axisLine={false}
             tickLine={false}
             tickFormatter={(v) => `${v}%`}
           />
-          <Tooltip content={<CustomTooltip />} />
+          <Tooltip
+            content={<CustomTooltip />}
+            cursor={{ stroke: tokens.border, strokeDasharray: "3 3" }}
+          />
           <ReferenceLine
             y={75}
-            stroke="#10B981"
+            stroke={tokens.target}
             strokeDasharray="4 4"
             strokeWidth={1.5}
             label={{
-              value: "75% Target",
+              value: "75% Mandate",
               position: "insideTopRight",
-              fill: "#10B981",
+              fill: tokens.target,
               fontSize: 11,
-              fontWeight: 600,
+              fontFamily: MONO_FONT,
+              fontWeight: 500,
             }}
           />
           <Area
             type="monotone"
             dataKey="rate"
-            stroke={strokeColor}
-            strokeWidth={2.5}
-            fill="url(#attendanceAreaGradient)"
-            dot={{ r: 3.5, fill: strokeColor, strokeWidth: 2, stroke: isDark ? "#121721" : "#FFFFFF" }}
-            activeDot={{ r: 5.5, fill: strokeColor, strokeWidth: 2, stroke: isDark ? "#121721" : "#FFFFFF" }}
+            stroke={tokens.primary}
+            strokeWidth={2}
+            fill="url(#civicAttendanceGradient)"
+            dot={false}
+            activeDot={{
+              r: 5,
+              fill: tokens.primary,
+              strokeWidth: 2,
+              stroke: tokens.surface,
+            }}
+            isAnimationActive={false}
           />
         </AreaChart>
       </ResponsiveContainer>

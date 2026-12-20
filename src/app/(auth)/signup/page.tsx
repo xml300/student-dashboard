@@ -9,25 +9,29 @@ export const metadata: Metadata = {
 
 export default function SignupPage() {
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+    <div className="space-y-5">
+      <div className="space-y-1.5 ledger-rule-double pb-4">
+        <p className="font-sans text-[11px] font-medium uppercase tracking-[0.04em] text-primary">
+          Portal Registration
+        </p>
+        <h2 className="font-display text-3xl sm:text-[2.15rem] font-normal tracking-[-0.025em] text-foreground leading-[1.1]">
           Create your account
         </h2>
-        <p className="text-sm text-muted-foreground">
-          Select your role and register to access courses and attendance tools.
+        <p className="text-sm text-ink-muted leading-relaxed">
+          Choose your portal role and register to access courses, check-ins, and
+          attendance reports.
         </p>
       </div>
 
-      <div className="admin-card p-6 sm:p-8 shadow-sm">
+      <div className="rounded-[8px] border border-border bg-surface p-5 sm:p-6">
         <SignupForm />
       </div>
 
       <p className="text-center text-sm text-muted-foreground">
-        Already have an account?{" "}
+        Already registered?{" "}
         <Link
           href="/login"
-          className="font-semibold text-primary-accent hover:underline underline-offset-4 transition-colors"
+          className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline underline-offset-4 px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-[4px]"
         >
           Sign in
         </Link>

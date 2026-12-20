@@ -1,110 +1,217 @@
-import React from 'react';
-import { ArrowRight } from "lucide-react";
-import Link from 'next/link';
-import { Session, CourseDisplay } from '@/types/data';
+"use client";
 
-const OverviewTab = ({ course }: { course: CourseDisplay }) => {
-  const options: Intl.DateTimeFormatOptions = {
+import React from "react";
+import Link from "next/link";
+import { ArrowRight, CalendarClock, ClipboardCheck, FileBarChart2 } from "lucide-react";
+import type { Session, CourseDisplay } from "@/types/data";
+import { StatusBadge, EmptyState } from "@/components/CivicPrimitives";
+
+function formatDateSafe(value: unknown): string {
+  if (!value) return "Not scheduled";
+  const d = value instanceof Date ? value : new Date(String(value));
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleDateString("en-US", {
     year: "numeric",
-    month: "long",
-    day: "numeric"
-  };
-  const formatter = new Intl.DateTimeFormat('en-US', options);
+    month: "short",
+    day: "numeric",
+  });
+}
 
-  
+function getRateBadge(rate: number) {
+  const pct = Math.round((Number(rate) || 0) * 100);
+  if (pct >= 75) return <StatusBadge status="present" label={`${pct}%`} size="sm" />;
+  if (pct >= 50) return <StatusBadge status="late" label={`${pct}%`} size="sm" />;
+  return <StatusBadge status="absent" label={`${pct}%`} size="sm" />;
+}
+
+const OverviewTab = ({
+  course,
+  isAdmin = false,
+}: {
+  course: CourseDisplay;
+  isAdmin?: boolean;
+}) => {
   const sessionsPerPage = 5;
   const [currentPage, setCurrentPage] = React.useState(1);
   const sessions = Array.isArray(course.recentSessions) ? course.recentSessions : [];
   const totalPages = Math.max(1, Math.ceil(sessions.length / sessionsPerPage));
-  const indexOfLastSession = currentPage * sessionsPerPage;
-  const indexOfFirstSession = indexOfLastSession - sessionsPerPage;
-  const currentSessions = sessions.slice(indexOfFirstSession, indexOfLastSession);
+  const currentSessions = sessions.slice(
+    (currentPage - 1) * sessionsPerPage,
+    currentPage * sessionsPerPage
+  );
+  const courseCode = encodeURIComponent(course.courseCode || "");
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      
-      <div className="lg:col-span-2">
-        <h2 className="text-lg font-medium mb-4">Quick Information</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-card-background p-4 rounded-lg border border-border-color">
-            <div className="text-sm text-foreground/80 mb-1">Last Attendance</div>
-            <div className="font-medium">{formatter.format(new Date(course.lastAttendance))}</div>
+      <div className="lg:col-span-2 space-y-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="ledger-surface p-4">
+            <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+              Last Attendance Recorded
+            </div>
+            <div className="font-mono-tabular text-base font-medium text-foreground mt-1.5">
+              {course.lastAttendance ? formatDateSafe(course.lastAttendance) : "No sessions yet"}
+            </div>
           </div>
-          <div className="bg-card-background p-4 rounded-lg border border-border-color">
-            <div className="text-sm text-foreground/80 mb-1">Next Session</div>
-            <div className="font-medium">{formatter.format(new Date(course.nextSession))}</div>
+          <div className="ledger-surface p-4">
+            <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+              Estimated Next Session
+            </div>
+            <div className="font-mono-tabular text-base font-medium text-foreground mt-1.5">
+              {course.nextSession ? formatDateSafe(course.nextSession) : "Not scheduled"}
+            </div>
           </div>
         </div>
 
-        <h2 className="text-lg font-medium mt-6 mb-4">Recent Sessions</h2>
-        <div className="bg-card-background rounded-lg border border-border-color overflow-hidden">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-border-color bg-foreground/5">
-                <th className="text-left py-3 px-4 font-medium text-foreground/80">Date</th>
-                <th className="text-center py-3 px-4 font-medium text-foreground/80">Attendees</th>
-                <th className="text-center py-3 px-4 font-medium text-foreground/80">Rate</th>
-                <th className="text-right py-3 px-4 font-medium text-foreground/80"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {currentSessions.map((session: Session, index: number) => (
-                <tr key={index} className="border-b border-border-color last:border-0">
-                  <td className="py-3 px-4">{formatter.format(new Date(session.sessionDatetime))}</td>
-                  <td className="py-3 px-4 text-center">{session.attendees} / {session.totalStudents}</td>
-                  <td className="py-3 px-4 text-center">
-                    <span className={`px-2 py-1 rounded-full text-xs ${session.rate >= 0.9 ? 'bg-green-500/10 text-green-500' : session.rate >= 0.7 ? 'bg-yellow-500/10 text-yellow-500' : 'bg-red-500/10 text-red-500'}`}> 
-                      {(session.rate * 100).toFixed(2)}%
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <Link href={`/admin/courses/${course.courseCode}/sessions/${session.id}`} className="text-primary-accent hover:underline text-sm flex items-center">
-                      View details <ArrowRight className="h-4 w-4 ml-1" />
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          
-          {totalPages > 1 && (
-            <div className="flex justify-end items-center gap-2 p-4">
-              <button
-                className="px-3 py-1 rounded border border-border-color bg-background text-foreground/80 disabled:opacity-50"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-              >
-                Previous
-              </button>
-              <span className="mx-2 text-sm">Page {currentPage} of {totalPages}</span>
-              <button
-                className="px-3 py-1 rounded border border-border-color bg-background text-foreground/80 disabled:opacity-50"
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-              >
-                Next
-              </button>
+        <section className="space-y-3">
+          <h2 className="font-display text-lg font-medium text-foreground">
+            Recent Sessions
+          </h2>
+
+          {sessions.length === 0 ? (
+            <EmptyState
+              compact
+              icon={<CalendarClock />}
+              title="No sessions recorded yet"
+              description="Initiate a lecture session to start building this course ledger."
+              action={
+                <Link
+                  href={`/admin/courses/${courseCode}/attendance`}
+                  className="btn-primary min-h-[44px]"
+                >
+                  {isAdmin ? "Audit Attendance Roll" : "Take Attendance"}
+                </Link>
+              }
+            />
+          ) : (
+            <div className="ledger-surface overflow-hidden">
+              {/* Desktop Table */}
+              <div className="hidden sm:block overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-surface-muted border-b border-border text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                      <th scope="col" className="py-3 px-4 text-left">Session Date</th>
+                      <th scope="col" className="py-3 px-4 text-center">Attendees</th>
+                      <th scope="col" className="py-3 px-4 text-center">Rate</th>
+                      <th scope="col" className="py-3 px-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {currentSessions.map((session: Session, index: number) => (
+                      <tr
+                        key={session.id ?? index}
+                        className="hover:bg-surface-muted/50 ledger-motion"
+                      >
+                        <td className="py-3 px-4 font-mono-tabular text-foreground">
+                          {formatDateSafe(session.sessionDatetime ?? session.date)}
+                        </td>
+                        <td className="py-3 px-4 text-center font-mono-tabular text-muted-foreground">
+                          {session.attendees ?? 0} / {session.totalStudents ?? 0}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          {getRateBadge(session.rate)}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <Link
+                            href={`/admin/courses/${courseCode}/sessions/${session.id}`}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                          >
+                            View details
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Stacked Cards */}
+              <div className="sm:hidden divide-y divide-border">
+                {currentSessions.map((session: Session, index: number) => (
+                  <div key={session.id ?? index} className="p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono-tabular text-sm font-medium text-foreground">
+                        {formatDateSafe(session.sessionDatetime ?? session.date)}
+                      </span>
+                      {getRateBadge(session.rate)}
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span className="font-mono-tabular">
+                        {session.attendees ?? 0} / {session.totalStudents ?? 0} present
+                      </span>
+                      <Link
+                        href={`/admin/courses/${courseCode}/sessions/${session.id}`}
+                        className="inline-flex items-center gap-1 min-h-[44px] px-2 font-medium text-primary hover:underline"
+                      >
+                        Details
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-border bg-surface-muted/40">
+                  <button
+                    type="button"
+                    className="btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-1.5 text-xs disabled:opacity-50"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                  >
+                    Previous
+                  </button>
+                  <span className="font-mono-tabular text-xs text-muted-foreground">
+                    Page {currentPage} of {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-1.5 text-xs disabled:opacity-50"
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
             </div>
           )}
-        </div>
+        </section>
       </div>
-      
-      <div>
-        <div className="mt-6 bg-primary-accent/10 rounded-lg p-4">
-          <h3 className="font-medium text-primary-accent mb-2">Quick Actions</h3>
-          <div className="space-y-2 flex flex-col">
-            <Link href={`/admin/courses/${course.courseCode}/attendance`} className="text-center w-full bg-card-background border border-primary-accent text-primary-accent rounded py-2 text-sm hover:bg-primary-accent/5">
-              Take Attendance Now
+
+      <aside className="space-y-4">
+        <div className="ledger-surface p-5 space-y-3">
+          <h3 className="font-display text-base font-medium text-foreground">
+            Quick Actions
+          </h3>
+          <div className="flex flex-col gap-2.5">
+            <Link
+              href={`/admin/courses/${courseCode}/attendance`}
+              className="btn-primary w-full min-h-[44px]"
+            >
+              <ClipboardCheck className="h-4 w-4" />
+              {isAdmin ? "Audit Attendance Roll" : "Take Attendance Now"}
             </Link>
-            <Link href={"/admin/attendance-reports"} className="text-center w-full bg-card-background border border-border-color text-foreground rounded py-2 text-sm hover:bg-foreground/5">
-              Generate Attendance Report
+            <Link
+              href={`/admin/attendance-reports?courseId=${courseCode}`}
+              className="btn-secondary w-full min-h-[44px]"
+            >
+              <FileBarChart2 className="h-4 w-4" />
+              Generate Report
+            </Link>
+            <Link
+              href={`/admin/courses/${courseCode}/sessions`}
+              className="btn-secondary w-full min-h-[44px]"
+            >
+              <CalendarClock className="h-4 w-4" />
+              Full Session Log
             </Link>
           </div>
         </div>
-      </div>
+      </aside>
     </div>
   );
-        
 };
 
 export default OverviewTab;

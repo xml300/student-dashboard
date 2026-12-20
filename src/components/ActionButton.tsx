@@ -1,52 +1,64 @@
-import { JSX } from "react";
+import * as React from "react";
+import { cn } from "@/lib/utils";
+
+interface ActionButtonProps {
+  onClick?: () => void;
+  icon?: React.ReactNode;
+  label: React.ReactNode;
+  variant?: "default" | "primary" | "secondary" | "danger" | "ghost";
+  size?: "small" | "medium" | "large";
+  className?: string;
+  disabled?: boolean;
+  type?: "button" | "submit" | "reset";
+}
+
+const VARIANT_CLASSES: Record<NonNullable<ActionButtonProps["variant"]>, string> = {
+  primary:
+    "bg-primary text-primary-foreground border border-transparent hover:bg-primary/90",
+  secondary:
+    "bg-secondary-soft text-secondary border border-secondary/30 hover:bg-secondary/15",
+  danger:
+    "bg-status-absent text-destructive-foreground border border-transparent hover:bg-status-absent/90",
+  ghost:
+    "bg-transparent text-foreground border border-transparent hover:bg-surface-muted",
+  default:
+    "bg-surface text-foreground border border-border-strong hover:bg-surface-muted hover:border-muted-foreground",
+};
+
+const SIZE_CLASSES: Record<NonNullable<ActionButtonProps["size"]>, string> = {
+  small: "min-h-[36px] px-3 py-1.5 text-xs sm:min-h-[34px]",
+  medium: "min-h-[44px] px-4 py-2 text-sm",
+  large: "min-h-[48px] px-5 py-2.5 text-sm",
+};
 
 const ActionButton = ({
-    onClick,
-    icon,
-    label,
-    variant = 'default',
-    className,
-    size,
-    disabled = false // Add disabled prop
-}: {
-    onClick?: () => void;
-    icon?: React.ReactNode;
-    label: JSX.Element | string;
-    variant?: 'default' | 'primary' | 'secondary' | 'danger' | 'ghost';
-    size?: 'small' | 'medium' | 'large';
-    className?: string;
-    disabled?: boolean; // Type for disabled prop
-}) => {
-    const baseClasses = `flex items-center space-x-2 gap-2 px-4 py-2 rounded-md font-medium transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${size === 'small' ? 'px-2 py-1 text-sm' : 'px-4 py-2'}`; // Added focus ring offset and disabled styles
-    let variantClasses = "";
-
-    switch (variant) {
-        case 'primary':
-            variantClasses = "bg-primary-accent text-white dark:bg-blue-600 dark:text-gray-100 border border-border-color dark:border-gray-700 hover:bg-blue-700 dark:hover:bg-blue-500hover:bg-blue-500"; // Using primary-accent variable
-            break;
-        case 'secondary': // New 'secondary' variant
-            variantClasses = "bg-secondary-accent text-gray-900 dark:text-gray-900 border border-border-color dark:border-gray-700 hover:bg-yellow-400 dark:hover:bg-yellow-300"; // Example: use secondary color
-            break;
-        case 'danger':
-            variantClasses = "bg-red-500 text-white dark:bg-red-700 dark:text-gray-100 border border-border-color dark:border-gray-700 hover:bg-red-600 dark:hover:bg-red-500";
-            break;
-        case 'ghost':
-            variantClasses = "bg-transparent text-gray-900 dark:text-gray-100 border border-transparent hover:bg-gray-100 dark:hover:bg-gray-800";
-            break;
-        default:
-            variantClasses = "bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 border border-border-color dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800";
-    }
-
-    return (
-        <button
-            onClick={onClick}
-            className={`${baseClasses} ${variantClasses} ${className || ''}`}
-            disabled={disabled}
-        >
-            {icon && <span>{icon}</span>}
-            {label}
-        </button>
-    );
+  onClick,
+  icon,
+  label,
+  variant = "default",
+  className,
+  size = "medium",
+  disabled = false,
+  type = "button",
+}: ActionButtonProps) => {
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "inline-flex items-center justify-center gap-2 rounded-[6px] font-medium ledger-motion cursor-pointer",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "disabled:opacity-50 disabled:cursor-not-allowed",
+        SIZE_CLASSES[size],
+        VARIANT_CLASSES[variant],
+        className
+      )}
+    >
+      {icon ? <span className="shrink-0 [&>svg]:h-4 [&>svg]:w-4">{icon}</span> : null}
+      <span>{label}</span>
+    </button>
+  );
 };
 
 export default ActionButton;

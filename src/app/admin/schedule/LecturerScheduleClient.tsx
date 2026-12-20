@@ -1,5 +1,7 @@
 "use client";
-import React, { useState } from "react";
+
+import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   Calendar,
   List,
@@ -8,110 +10,170 @@ import {
   Search,
   CalendarDays,
   Clock,
-  MapPin,
   GraduationCap,
+  ArrowRight,
 } from "lucide-react";
-import { ScheduleEvent } from "@/types/data";
+import type { ScheduleEvent } from "@/types/data";
+import {
+  SectionHeader,
+  StatusBadge,
+  EmptyState,
+} from "@/components/CivicPrimitives";
 
 interface LecturerScheduleClientProps {
   initialEvents: ScheduleEvent[];
+  isAdmin: boolean;
 }
 
-const LecturerScheduleClient: React.FC<LecturerScheduleClientProps> = ({ initialEvents }) => {
-  const [viewMode, setViewMode] = useState<"calendar" | "list">("calendar");
-  const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [filterType, setFilterType] = useState("all");
+const DAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+export default function LecturerScheduleClient({
+  initialEvents,
+  isAdmin,
+}: LecturerScheduleClientProps) {
+  const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
+  const [currentMonth, setCurrentMonth] = useState(() => new Date());
+  const [filterCourse, setFilterCourse] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [scheduleEvents] = useState<ScheduleEvent[]>(initialEvents);
 
-  const eventTypes = [
-    "all",
-    ...Array.from(new Set(scheduleEvents.map((e) => e.type?.toLowerCase()).filter(Boolean))),
-  ] as string[];
+  const courseCodes = useMemo(
+    () => [
+      "all",
+      ...Array.from(
+        new Set(initialEvents.map((e) => e.courseCode).filter(Boolean))
+      ).sort(),
+    ],
+    [initialEvents]
+  );
 
-  const filteredEvents = scheduleEvents.filter((event) => {
-    const typeFilter = filterType === "all" || event.type?.toLowerCase() === filterType;
+  const filteredEvents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const searchFilter =
-      !q ||
-      event.title?.toLowerCase().includes(q) ||
-      (event.location && event.location.toLowerCase().includes(q)) ||
-      (event.courseCode && event.courseCode.toLowerCase().includes(q));
-    return typeFilter && searchFilter;
-  });
+    return initialEvents.filter((event) => {
+      const courseMatch =
+        filterCourse === "all" || event.courseCode === filterCourse;
+      const queryMatch =
+        !q ||
+        event.title?.toLowerCase().includes(q) ||
+        event.courseCode?.toLowerCase().includes(q) ||
+        event.location?.toLowerCase().includes(q);
+      return courseMatch && queryMatch;
+    });
+  }, [initialEvents, filterCourse, searchQuery]);
 
-  const getDaysInMonth = (date: Date) =>
-    new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-
-  const getFirstDayOfMonth = (date: Date) =>
-    new Date(date.getFullYear(), date.getMonth(), 1).getDay();
-
-  const prevMonth = () =>
-    setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1));
-
-  const nextMonth = () =>
-    setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1));
-
-  const goToday = () => setCurrentMonth(new Date());
-
-  const daysOfWeek = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const monthNames = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-  ];
+  const sortedEventsForList = useMemo(() => {
+    return [...filteredEvents].sort((a, b) => {
+      const ta = new Date(`${a.date}T${a.startTime || "00:00"}`).getTime() || 0;
+      const tb = new Date(`${b.date}T${b.startTime || "00:00"}`).getTime() || 0;
+      return tb - ta;
+    });
+  }, [filteredEvents]);
 
   const today = new Date();
-  const daysInCurrentMonth = getDaysInMonth(currentMonth);
-  const firstDayOfMonth = getFirstDayOfMonth(currentMonth);
-  const currentMonthEvents = filteredEvents.filter((event) => {
-    const d = new Date(event.date);
-    return (
-      d.getMonth() === currentMonth.getMonth() &&
-      d.getFullYear() === currentMonth.getFullYear()
-    );
-  });
+  const daysInCurrentMonth = new Date(
+    currentMonth.getFullYear(),
+    currentMonth.getMonth() + 1,
+    0
+  ).getDate();
+  const firstDayOfMonth = new Date(
+    currentMonth.getFullYear(),
+    currentMonth.getMonth(),
+    1
+  ).getDay();
 
   const getEventsForDay = (day: number) => {
     const dateString = `${currentMonth.getFullYear()}-${String(
       currentMonth.getMonth() + 1
     ).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    return currentMonthEvents.filter((event) => event.date === dateString);
+    return filteredEvents.filter((event) => event.date === dateString);
   };
-
-  const sortedEventsForList = [...filteredEvents].sort(
-    (a, b) =>
-      new Date(a.date + "T" + a.startTime).getTime() -
-      new Date(b.date + "T" + b.startTime).getTime()
-  );
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-            Schedule
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            View upcoming lectures, lab sessions, and office hours.
-          </p>
+      <SectionHeader
+        headingLevel="h1"
+        bordered
+        eyebrow={isAdmin ? "Campus Admin · Academic Calendar" : "Staff Portal · Teaching Timetable"}
+        folio={isAdmin ? "TERM 2026 · SCHEDULE" : "TERM 2026 · FACULTY"}
+        title={isAdmin ? "Campus Master Schedule" : "My Teaching Schedule"}
+        subtitle={
+          isAdmin
+            ? "All scheduled and recorded lecture sessions across every department and course."
+            : "Lectures and attendance windows scoped strictly to your assigned courses."
+        }
+      />
+
+      {/* Controls Bar */}
+      <div className="ledger-surface p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
+          <div
+            role="group"
+            aria-label="Schedule view mode"
+            className="w-full grid grid-cols-2 sm:w-auto sm:inline-flex items-center p-1 rounded-[6px] bg-surface-muted border border-border"
+          >
+            <button
+              type="button"
+              aria-pressed={viewMode === "list"}
+              onClick={() => setViewMode("list")}
+              className={`min-h-[44px] sm:min-h-[36px] px-3 rounded-[4px] flex items-center justify-center gap-1.5 text-xs font-medium ledger-motion cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                viewMode === "list"
+                  ? "bg-surface text-foreground border border-border"
+                  : "text-muted-foreground hover:text-foreground border border-transparent"
+              }`}
+            >
+              <List className="h-4 w-4" />
+              Agenda
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === "calendar"}
+              onClick={() => setViewMode("calendar")}
+              className={`min-h-[44px] sm:min-h-[36px] px-3 rounded-[4px] flex items-center justify-center gap-1.5 text-xs font-medium ledger-motion cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                viewMode === "calendar"
+                  ? "bg-surface text-foreground border border-border"
+                  : "text-muted-foreground hover:text-foreground border border-transparent"
+              }`}
+            >
+              <Calendar className="h-4 w-4" />
+              Month
+            </button>
+          </div>
+
+          {courseCodes.length > 1 && (
+            <select
+              value={filterCourse}
+              onChange={(e) => setFilterCourse(e.target.value)}
+              aria-label="Filter by course"
+              className="admin-input w-full sm:w-auto sm:min-w-[140px] font-mono-tabular"
+            >
+              {courseCodes.map((code) => (
+                <option key={code} value={code}>
+                  {code === "all" ? "All Courses" : code}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
-        <div className="relative w-full sm:w-72">
+        <div className="relative w-full lg:w-72">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
           <input
-            type="text"
-            placeholder="Search course, title, or room..."
+            type="search"
+            aria-label="Search scheduled courses or sessions"
+            placeholder="Search course or session..."
             className="admin-input pl-9"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -119,200 +181,190 @@ const LecturerScheduleClient: React.FC<LecturerScheduleClientProps> = ({ initial
         </div>
       </div>
 
-      {/* View Toggle & Filters */}
-      <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
-        <div className="inline-flex items-center p-1 rounded-lg bg-surface-subtle border border-border-color self-start">
-          <button
-            type="button"
-            onClick={() => setViewMode("calendar")}
-            className={`px-3 py-1.5 rounded-md flex items-center gap-1.5 text-xs font-medium transition-all cursor-pointer ${
-              viewMode === "calendar"
-                ? "bg-card-background text-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Calendar className="h-4 w-4" />
-            Calendar
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("list")}
-            className={`px-3 py-1.5 rounded-md flex items-center gap-1.5 text-xs font-medium transition-all cursor-pointer ${
-              viewMode === "list"
-                ? "bg-card-background text-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <List className="h-4 w-4" />
-            List
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          {eventTypes.length > 1 && (
-            <select
-              value={filterType}
-              onChange={(e) => setFilterType(e.target.value)}
-              className="admin-input w-auto capitalize"
-            >
-              {eventTypes.map((t) => (
-                <option key={t} value={t}>
-                  {t === "all" ? "All Types" : t}
-                </option>
-              ))}
-            </select>
-          )}
-          <button
-            type="button"
-            onClick={goToday}
-            className="btn-secondary text-xs py-2 px-3"
-          >
-            Today
-          </button>
-        </div>
-      </div>
-
-      {/* Calendar View */}
-      {viewMode === "calendar" && (
-        <div className="admin-card overflow-hidden">
-          <div className="px-5 py-4 flex justify-between items-center border-b border-border-color">
-            <button
-              type="button"
-              onClick={prevMonth}
-              className="p-2 rounded-lg hover:bg-surface-subtle text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-              aria-label="Previous month"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-            <h2 className="font-display font-semibold text-lg text-foreground">
-              {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
-            </h2>
-            <button
-              type="button"
-              onClick={nextMonth}
-              className="p-2 rounded-lg hover:bg-surface-subtle text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-              aria-label="Next month"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-7 border-b border-border-color bg-surface-subtle/50">
-            {daysOfWeek.map((day) => (
+      {/* Empty State */}
+      {filteredEvents.length === 0 ? (
+        <EmptyState
+          icon={<CalendarDays />}
+          title="No lecture sessions found"
+          description={
+            isAdmin
+              ? "Try adjusting your filter or initiating a session from a course workspace."
+              : "No sessions are currently scheduled for your assigned courses."
+          }
+        />
+      ) : viewMode === "list" ? (
+        /* Agenda / List View */
+        <div className="ledger-surface divide-y divide-border overflow-hidden">
+          {sortedEventsForList.map((event) => {
+            const d = event.date ? new Date(`${event.date}T00:00:00`) : null;
+            const dateLabel =
+              d && !Number.isNaN(d.getTime())
+                ? d.toLocaleDateString("en-US", {
+                    weekday: "short",
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric",
+                  })
+                : "Date TBA";
+            return (
               <div
-                key={day}
-                className="py-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+                key={event.id}
+                className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-surface-muted/40 ledger-motion"
               >
-                {day}
-              </div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-7">
-            {Array.from({ length: firstDayOfMonth }, (_, i) => (
-              <div
-                key={`empty-${i}`}
-                className="min-h-[108px] p-2.5 border-r border-b border-border-color bg-surface-subtle/25"
-              />
-            ))}
-            {Array.from({ length: daysInCurrentMonth }, (_, day) => {
-              const dayNumber = day + 1;
-              const eventsOnDay = getEventsForDay(dayNumber);
-              const isToday =
-                dayNumber === today.getDate() &&
-                currentMonth.getMonth() === today.getMonth() &&
-                currentMonth.getFullYear() === today.getFullYear();
-
-              return (
-                <div
-                  key={`day-${dayNumber}`}
-                  className="min-h-[108px] p-2.5 border-r border-b border-border-color hover:bg-surface-subtle/30 transition-colors"
-                >
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <span
-                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-mono font-semibold ${
-                        isToday
-                          ? "bg-primary-accent text-white"
-                          : "text-foreground/80"
-                      }`}
-                    >
-                      {dayNumber}
-                    </span>
-                  </div>
-                  <div className="space-y-1">
-                    {eventsOnDay.slice(0, 2).map((event) => (
-                      <div
-                        key={event.id}
-                        className="text-[11px] bg-primary-accent/10 text-primary-accent px-2 py-0.5 rounded-md truncate font-medium"
-                        title={`${event.title} (${event.startTime} - ${event.endTime})`}
-                      >
-                        {event.title}
-                      </div>
-                    ))}
-                    {eventsOnDay.length > 2 && (
-                      <div className="text-[11px] text-muted-foreground pl-1">
-                        +{eventsOnDay.length - 2} more
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* List View */}
-      {viewMode === "list" && (
-        <div className="space-y-4">
-          {sortedEventsForList.length > 0 ? (
-            sortedEventsForList.map((event) => (
-              <div key={event.id} className="admin-card p-5 hover:border-primary-accent/40 transition-colors">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                  <div>
-                    <h3 className="font-semibold text-base text-foreground">{event.title}</h3>
-                    {event.type && (
-                      <span className="inline-block mt-1 px-2 py-0.5 rounded-md bg-primary-accent/10 text-primary-accent text-xs font-medium capitalize">
-                        {event.type}
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {event.courseCode && (
+                      <span className="font-mono-tabular text-[11px] font-medium text-primary px-2 py-0.5 rounded-[4px] bg-primary-soft border border-primary/20">
+                        {event.courseCode}
                       </span>
                     )}
+                    <StatusBadge status={event.type || "scheduled"} size="sm" />
                   </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-border-color text-xs">
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <CalendarDays className="h-4 w-4 shrink-0" />
-                    <span className="font-mono text-foreground">
-                      {new Date(event.date).toLocaleDateString()}
+                  <h2 className="font-display text-lg font-medium text-foreground truncate">
+                    {event.title}
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground font-mono-tabular">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CalendarDays className="h-3.5 w-3.5" />
+                      {dateLabel}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5" />
+                      {event.startTime || "TBA"} – {event.endTime || "TBA"}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <GraduationCap className="h-3.5 w-3.5" />
+                      Session #{event.id}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Clock className="h-4 w-4 shrink-0" />
-                    <span className="font-mono text-foreground">
-                      {event.startTime} – {event.endTime}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <MapPin className="h-4 w-4 shrink-0" />
-                    <span className="text-foreground">{event.location || "TBA"}</span>
-                  </div>
-                  {event.courseCode && (
-                    <div className="flex items-center gap-2 text-muted-foreground">
-                      <GraduationCap className="h-4 w-4 shrink-0" />
-                      <span className="font-mono text-foreground">{event.courseCode}</span>
-                    </div>
-                  )}
                 </div>
+
+                {event.courseCode && (
+                  <Link
+                    href={`/admin/courses/${encodeURIComponent(event.courseCode)}/sessions/${event.id}`}
+                    className="btn-secondary min-h-[44px] self-start sm:self-center text-xs shrink-0"
+                  >
+                    View session
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                )}
               </div>
-            ))
-          ) : (
-            <div className="admin-card p-10 text-center text-sm text-muted-foreground">
-              No scheduled sessions found matching your filter.
+            );
+          })}
+        </div>
+      ) : (
+        /* Month Calendar View (scrollable wrapper on narrow mobile) */
+        <div className="ledger-surface overflow-hidden">
+          <div className="px-4 sm:px-5 py-3.5 flex justify-between items-center border-b border-border bg-surface-muted/40">
+            <button
+              type="button"
+              onClick={() =>
+                setCurrentMonth(
+                  new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1)
+                )
+              }
+              className="h-11 w-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[6px] border border-border bg-surface text-foreground hover:bg-surface-muted cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              aria-label="Previous month"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <div className="flex items-center gap-3">
+              <h2 className="font-display font-medium text-lg text-foreground">
+                {MONTH_NAMES[currentMonth.getMonth()]} {currentMonth.getFullYear()}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCurrentMonth(new Date())}
+                className="btn-secondary min-h-[44px] sm:min-h-[36px] px-2.5 text-xs hidden sm:inline-flex"
+              >
+                Today
+              </button>
             </div>
-          )}
+            <button
+              type="button"
+              onClick={() =>
+                setCurrentMonth(
+                  new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1)
+                )
+              }
+              className="h-11 w-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[6px] border border-border bg-surface text-foreground hover:bg-surface-muted cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              aria-label="Next month"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <div className="min-w-[640px]">
+              <div className="grid grid-cols-7 border-b border-border bg-surface-muted">
+                {DAYS_SHORT.map((day) => (
+                  <div
+                    key={day}
+                    className="py-2 text-center text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground"
+                  >
+                    {day}
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-7">
+                {Array.from({ length: firstDayOfMonth }, (_, i) => (
+                  <div
+                    key={`empty-${i}`}
+                    className="min-h-[96px] p-2 border-r border-b border-border bg-surface-muted/30"
+                  />
+                ))}
+                {Array.from({ length: daysInCurrentMonth }, (_, dayIdx) => {
+                  const dayNumber = dayIdx + 1;
+                  const eventsOnDay = getEventsForDay(dayNumber);
+                  const isToday =
+                    dayNumber === today.getDate() &&
+                    currentMonth.getMonth() === today.getMonth() &&
+                    currentMonth.getFullYear() === today.getFullYear();
+
+                  return (
+                    <div
+                      key={`day-${dayNumber}`}
+                      className="min-h-[96px] p-2 border-r border-b border-border bg-surface hover:bg-surface-muted/30 ledger-motion"
+                    >
+                      <span
+                        className={`inline-flex h-6 w-6 items-center justify-center rounded-[4px] font-mono-tabular text-xs font-medium mb-1 ${
+                          isToday
+                            ? "bg-primary text-primary-foreground"
+                            : "text-muted-foreground"
+                        }`}
+                      >
+                        {dayNumber}
+                      </span>
+                      <div className="space-y-1">
+                        {eventsOnDay.slice(0, 2).map((event) => (
+                          <Link
+                            key={event.id}
+                            href={
+                              event.courseCode
+                                ? `/admin/courses/${encodeURIComponent(event.courseCode)}/sessions/${event.id}`
+                                : "#"
+                            }
+                            className="block text-[11px] font-mono-tabular bg-primary-soft text-primary border border-primary/20 px-1.5 py-0.5 rounded-[4px] truncate hover:bg-primary/15"
+                            title={`${event.courseCode} — ${event.title} (${event.startTime})`}
+                          >
+                            {event.courseCode || event.title}
+                          </Link>
+                        ))}
+                        {eventsOnDay.length > 2 && (
+                          <div className="text-[10px] font-mono-tabular text-muted-foreground pl-1">
+                            +{eventsOnDay.length - 2} more
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>
   );
-};
-
-export default LecturerScheduleClient;
+}

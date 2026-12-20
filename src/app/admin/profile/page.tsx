@@ -1,105 +1,231 @@
-import { db } from '@/data/db'; 
-import { courses, courseAssignments, lectureSessions, studentEnrollments } from '@/data/db/schema';
-import LecturerProfileClient from './LecturerProfileClient';
-import { desc, inArray, eq } from 'drizzle-orm'; 
-import { getCurrentUser } from '@/lib/auth';
-import { Lecturers } from '@/data/models/lecturers';
-import { AuthorizedDevices } from '@/data/models/authorized-devices';
-import { logger } from '@/lib/logger';
+import Link from "next/link";
+import { ShieldAlert } from "lucide-react";
+import { desc, eq, inArray } from "drizzle-orm";
+import { db } from "@/data/db";
+import {
+  users,
+  courses,
+  courseAssignments,
+  lectureSessions,
+  studentEnrollments,
+  students,
+  authorizedDevices,
+  attendanceRecords,
+} from "@/data/db/schema";
+import { getCurrentUser } from "@/lib/auth";
+import { UserRole } from "@/types/auth";
+import { EmptyState } from "@/components/CivicPrimitives";
+import LecturerProfileClient, { ProfilePayload } from "./LecturerProfileClient";
 
-export default async function LecturerProfilePage() {
-  const userSession = await getCurrentUser();
-  if (!userSession || !userSession.lecturerId) {
-    return <div>Unauthorized</div>;
-  } 
-  const lecturerId = userSession.lecturerId;
+export const dynamic = "force-dynamic";
 
-  
-  const lecturer = await Lecturers.getById(lecturerId);
-  
-  if (!lecturer) {
-    return <div>Lecturer not found</div>;
+export default async function ProfilePage() {
+  const sessionUser = await getCurrentUser();
+  if (!sessionUser) {
+    return (
+      <EmptyState
+        icon={<ShieldAlert />}
+        title="Authentication Required"
+        description="Please sign in to view your account profile."
+        action={
+          <Link href="/login" className="btn-primary min-h-[44px]">
+            Sign in
+          </Link>
+        }
+      />
+    );
   }
 
-  const myCourses = await db.select({ course: courses, session: lectureSessions, enrollment: studentEnrollments })
+  const isAdmin = sessionUser.roleId === UserRole.ADMIN;
+
+  const [dbUser] = await db
+    .select({
+      id: users.id,
+      username: users.username,
+      roleId: users.roleId,
+      createdAt: users.createdAt,
+    })
+    .from(users)
+    .where(eq(users.id, sessionUser.id))
+    .limit(1);
+
+  const displayName = dbUser?.username || sessionUser.name || (isAdmin ? "admin" : "faculty");
+  const joinDate = dbUser?.createdAt
+    ? dbUser.createdAt.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      })
+    : "—";
+
+  if (isAdmin) {
+    const [allCourses, allStudents, allDevices, recentSessionRows, allRecords, allEnrollments] =
+      await Promise.all([
+        db.select().from(courses),
+        db.select({ id: students.id }).from(students),
+        db.select({ id: authorizedDevices.id }).from(authorizedDevices),
+        db
+          .select({
+            id: lectureSessions.id,
+            courseCode: lectureSessions.courseCode,
+            startedAt: lectureSessions.startedAt,
+            courseName: courses.name,
+          })
+          .from(lectureSessions)
+          .leftJoin(courses, eq(lectureSessions.courseCode, courses.code))
+          .orderBy(desc(lectureSessions.startedAt))
+          .limit(6),
+        db.select({ sessionId: attendanceRecords.sessionId, record: attendanceRecords.record }).from(attendanceRecords),
+        db.select({ courseCode: studentEnrollments.courseCode }).from(studentEnrollments),
+      ]);
+
+    const enrolledByCourse = new Map<string, number>();
+    for (const e of allEnrollments) {
+      if (!e.courseCode) continue;
+      enrolledByCourse.set(e.courseCode, (enrolledByCourse.get(e.courseCode) ?? 0) + 1);
+    }
+
+    const presentBySession = new Map<number, number>();
+    for (const r of allRecords) {
+      if (r.sessionId != null && r.record === 1) {
+        presentBySession.set(r.sessionId, (presentBySession.get(r.sessionId) ?? 0) + 1);
+      }
+    }
+
+    const payload: ProfilePayload = {
+      id: sessionUser.id,
+      name: displayName,
+      email: sessionUser.email || "",
+      roleId: sessionUser.roleId,
+      isAdmin: true,
+      department: "Academic Registry & Operations",
+      joinDate,
+      primaryCount: allCourses.length,
+      secondaryCount: allStudents.length,
+      devicesCount: allDevices.length,
+      courses: allCourses.slice(0, 6).map((c) => ({
+        code: c.code,
+        name: c.name,
+        status: c.status,
+      })),
+      recentSessions: recentSessionRows.map((s) => {
+        const total = (s.courseCode && enrolledByCourse.get(s.courseCode)) || 0;
+        const attendees = presentBySession.get(s.id) ?? 0;
+        return {
+          id: s.id,
+          courseCode: s.courseCode || "",
+          courseName: s.courseName || s.courseCode || "Lecture",
+          date: s.startedAt
+            ? s.startedAt.toLocaleDateString("en-US", {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+              })
+            : "N/A",
+          attendees,
+          totalStudents: total,
+          ratePct: total > 0 ? Math.round((attendees / total) * 100) : 0,
+        };
+      }),
+    };
+
+    return <LecturerProfileClient profile={payload} />;
+  }
+
+  // Lecturer / Staff profile scoped to their assigned courses & devices
+  const lecturerAssigneeId = sessionUser.lecturerId ?? sessionUser.id;
+  const assignedRows = await db
+    .select({
+      code: courses.code,
+      name: courses.name,
+      status: courses.status,
+    })
     .from(courses)
     .innerJoin(courseAssignments, eq(courseAssignments.courseCode, courses.code))
-    .leftJoin(lectureSessions, eq(lectureSessions.courseCode, courses.code))
-    .leftJoin(studentEnrollments, eq(studentEnrollments.courseCode, courses.code))
-    .where(eq(courseAssignments.assigneeId, lecturerId));
+    .where(eq(courseAssignments.assigneeId, lecturerAssigneeId));
 
-  
-  const coursesData = await Promise.all(myCourses.map(async ({ course, session, enrollment }) => {
-    logger.debug('Loaded lecturer course record', { courseCode: course.code, hasSession: !!session, hasEnrollment: !!enrollment });
-    const enrollments = await db.select().from(studentEnrollments).where(eq(studentEnrollments.courseCode, course.code));
-    const students = enrollments.length;
-    const sessions = await db.select().from(lectureSessions).orderBy(desc(lectureSessions.startedAt)).where(eq(lectureSessions.courseCode, course.code));
-    const attendanceRate = 0; 
-    let nextSession;
-    if (sessions.length > 0 && sessions[0].startedAt) {
-        nextSession = new Date(sessions[0].startedAt);
-        nextSession.setDate(nextSession.getDate() + 7);
+  const courseCodes = assignedRows.map((c) => c.code);
+  const [myDevices, sessionRows, enrollmentRows] = await Promise.all([
+    db
+      .select({ id: authorizedDevices.id })
+      .from(authorizedDevices)
+      .where(eq(authorizedDevices.userId, sessionUser.id)),
+    courseCodes.length > 0
+      ? db
+          .select({
+            id: lectureSessions.id,
+            courseCode: lectureSessions.courseCode,
+            startedAt: lectureSessions.startedAt,
+          })
+          .from(lectureSessions)
+          .where(inArray(lectureSessions.courseCode, courseCodes))
+          .orderBy(desc(lectureSessions.startedAt))
+          .limit(6)
+      : Promise.resolve([]),
+    courseCodes.length > 0
+      ? db
+          .select({ courseCode: studentEnrollments.courseCode })
+          .from(studentEnrollments)
+          .where(inArray(studentEnrollments.courseCode, courseCodes))
+      : Promise.resolve([]),
+  ]);
+
+  const sessionIds = sessionRows.map((s) => s.id);
+  const recordRows =
+    sessionIds.length > 0
+      ? await db
+          .select({ sessionId: attendanceRecords.sessionId, record: attendanceRecords.record })
+          .from(attendanceRecords)
+          .where(inArray(attendanceRecords.sessionId, sessionIds))
+      : [];
+
+  const enrolledByCourse = new Map<string, number>();
+  for (const e of enrollmentRows) {
+    if (!e.courseCode) continue;
+    enrolledByCourse.set(e.courseCode, (enrolledByCourse.get(e.courseCode) ?? 0) + 1);
+  }
+
+  const presentBySession = new Map<number, number>();
+  for (const r of recordRows) {
+    if (r.sessionId != null && r.record === 1) {
+      presentBySession.set(r.sessionId, (presentBySession.get(r.sessionId) ?? 0) + 1);
     }
-    const recentSessionsData = sessions.map(s => ({
-      id: s.id.toString(),
-      course: course.name,
-      date: s.startedAt?.toDateString() || '',
-      time: s.startedAt?.toTimeString() || '',
-      attendance: '0%', 
-      rate: 0, 
-      sessionDatetime: s.startedAt?.toISOString() || '',
-      attendees: 0, 
-      totalStudents: students,
-    }));
-    return {
-      id: course.code,
-      name: course.name,
-      title: course.name,
-      students,
-      semester: course.semester,
-      description: course.desc,
-      credits: course.unit,
-      devices: 0, 
-      lastAttendance: sessions[0]?.startedAt?.toDateString() || '', 
-      nextSession: nextSession?.toDateString() || '',
-      recentSessions: recentSessionsData, 
-      status: course.status,
-      attendanceRate,
-    };
-  }));
-  
-  const devices = await AuthorizedDevices.getByUserId(lecturerId);
-  
-  const courseIds = myCourses.map(c => c.course.code);
-  const recentSessionsRaw = courseIds.length > 0 
-    ? await db.select().from(lectureSessions).where(inArray(lectureSessions.courseCode, courseIds)).orderBy(desc(lectureSessions.startedAt)).limit(5)
-    : [];
-  const recentSessions = recentSessionsRaw.map(s => ({
-    id: s.id,
-    course: myCourses.find(c => c.course.code === s.courseCode)?.course.name || '',
-    date: s.startedAt?.toDateString() || '',
-    time: s.startedAt?.toTimeString() || '',
-    attendance: '0%', 
-    rate: 0, 
-    sessionDatetime: s.startedAt ? s.startedAt : new Date(),
-    attendees: 0, 
-    totalStudents: 0, 
-  }));
+  }
 
-  
-  const lecturerProfile = {
-    id: lecturer.id,
-    name: lecturer.username || '',
-    title: '',
-    department: '', 
-    email: '', 
-    phone: '', 
-    joinDate: lecturer.createdAt ? lecturer.createdAt.toLocaleDateString() : '',
-    profileImage: '',
-    courses: coursesData,
-    devices: devices.length,
-    recentSessions,
+  const courseNameMap = new Map(assignedRows.map((c) => [c.code, c.name]));
+
+  const payload: ProfilePayload = {
+    id: sessionUser.id,
+    name: displayName,
+    email: sessionUser.email || "",
+    roleId: sessionUser.roleId,
+    isAdmin: false,
+    department: "Faculty / Teaching Staff",
+    joinDate,
+    primaryCount: assignedRows.length,
+    secondaryCount: enrollmentRows.length,
+    devicesCount: myDevices.length,
+    courses: assignedRows,
+    recentSessions: sessionRows.map((s) => {
+      const total = (s.courseCode && enrolledByCourse.get(s.courseCode)) || 0;
+      const attendees = presentBySession.get(s.id) ?? 0;
+      return {
+        id: s.id,
+        courseCode: s.courseCode || "",
+        courseName: (s.courseCode && courseNameMap.get(s.courseCode)) || s.courseCode || "Lecture",
+        date: s.startedAt
+          ? s.startedAt.toLocaleDateString("en-US", {
+              year: "numeric",
+              month: "short",
+              day: "numeric",
+            })
+          : "N/A",
+        attendees,
+        totalStudents: total,
+        ratePct: total > 0 ? Math.round((attendees / total) * 100) : 0,
+      };
+    }),
   };
 
-  return <LecturerProfileClient initialLecturer={lecturerProfile} />;
+  return <LecturerProfileClient profile={payload} />;
 }

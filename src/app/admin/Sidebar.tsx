@@ -4,7 +4,8 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Home,
+  LayoutDashboard,
+  Users,
   BookOpen,
   BarChart3,
   Smartphone,
@@ -14,171 +15,434 @@ import {
   Settings,
   LogOut,
   X,
-  GraduationCap,
+  Landmark,
 } from "lucide-react";
 import { signOut } from "next-auth/react";
+import { UserRole } from "@/types/auth";
+import { AvatarMonogram, RoleBadge } from "@/components/CivicPrimitives";
+import ThemeToggleButton from "@/app/ThemeToggleButton";
+import { cn } from "@/lib/utils";
 
-interface SidebarProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
-
-interface NavItem {
+export interface NavItem {
   label: string;
   href: string;
-  icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
+  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   exact?: boolean;
+  keywords?: string;
 }
 
-const navGroups: { title: string; items: NavItem[] }[] = [
-  {
-    title: "Overview",
-    items: [
-      { label: "Dashboard", href: "/admin", icon: Home, exact: true },
-    ],
-  },
-  {
-    title: "Academics",
-    items: [
-      { label: "Courses", href: "/admin/courses", icon: BookOpen },
-      { label: "Schedule", href: "/admin/schedule", icon: CalendarDays },
-      { label: "Attendance Reports", href: "/admin/attendance-reports", icon: BarChart3 },
-    ],
-  },
-  {
-    title: "Operations",
-    items: [
-      { label: "Devices", href: "/admin/devices", icon: Smartphone },
-      { label: "Activity Log", href: "/admin/activities", icon: Clock },
-    ],
-  },
-  {
-    title: "Account",
-    items: [
-      { label: "Profile", href: "/admin/profile", icon: CircleUser },
-      { label: "Settings", href: "/admin/settings", icon: Settings },
-    ],
-  },
-];
+export interface NavGroup {
+  title: string;
+  items: NavItem[];
+}
 
-const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
+export function getAdminNavGroups(isAdmin: boolean): NavGroup[] {
+  if (isAdmin) {
+    return [
+      {
+        title: "Governance",
+        items: [
+          {
+            label: "Campus Overview",
+            href: "/admin",
+            icon: LayoutDashboard,
+            exact: true,
+            keywords: "home dashboard metrics kpi summary triage",
+          },
+          {
+            label: "Faculty Directory",
+            href: "/admin#faculty-directory",
+            icon: Users,
+            keywords: "lecturers staff teachers load directory",
+          },
+        ],
+      },
+      {
+        title: "Academic Registry",
+        items: [
+          {
+            label: "All Courses",
+            href: "/admin/courses",
+            icon: BookOpen,
+            keywords: "modules catalog registry curriculum enrollment",
+          },
+          {
+            label: "Attendance Reports",
+            href: "/admin/attendance-reports",
+            icon: BarChart3,
+            keywords: "analytics export csv pdf compliance mandate",
+          },
+          {
+            label: "Master Schedule",
+            href: "/admin/schedule",
+            icon: CalendarDays,
+            keywords: "timetable calendar sessions classes",
+          },
+        ],
+      },
+      {
+        title: "Infrastructure",
+        items: [
+          {
+            label: "Campus Devices",
+            href: "/admin/devices",
+            icon: Smartphone,
+            keywords: "hardware beacons phones laptops authorized",
+          },
+          {
+            label: "System Activity",
+            href: "/admin/activities",
+            icon: Clock,
+            keywords: "audit trail logs events history",
+          },
+        ],
+      },
+      {
+        title: "Account",
+        items: [
+          {
+            label: "Profile",
+            href: "/admin/profile",
+            icon: CircleUser,
+            keywords: "account identity admin",
+          },
+          {
+            label: "Settings",
+            href: "/admin/settings",
+            icon: Settings,
+            keywords: "theme appearance branding preferences",
+          },
+        ],
+      },
+    ];
+  }
+
+  return [
+    {
+      title: "Teaching",
+      items: [
+        {
+          label: "Teaching Overview",
+          href: "/admin",
+          icon: LayoutDashboard,
+          exact: true,
+          keywords: "home dashboard summary load setup",
+        },
+      ],
+    },
+    {
+      title: "My Load",
+      items: [
+        {
+          label: "My Courses",
+          href: "/admin/courses",
+          icon: BookOpen,
+          keywords: "modules assigned roster attendance claim",
+        },
+        {
+          label: "Course Reports",
+          href: "/admin/attendance-reports",
+          icon: BarChart3,
+          keywords: "analytics export students insights",
+        },
+        {
+          label: "My Schedule",
+          href: "/admin/schedule",
+          icon: CalendarDays,
+          keywords: "timetable calendar sessions lectures",
+        },
+      ],
+    },
+    {
+      title: "Classroom",
+      items: [
+        {
+          label: "My Devices",
+          href: "/admin/devices",
+          icon: Smartphone,
+          keywords: "hardware phone laptop authorized",
+        },
+        {
+          label: "Activity Log",
+          href: "/admin/activities",
+          icon: Clock,
+          keywords: "audit history events",
+        },
+      ],
+    },
+    {
+      title: "Account",
+      items: [
+        {
+          label: "Profile",
+          href: "/admin/profile",
+          icon: CircleUser,
+          keywords: "account faculty identity",
+        },
+        {
+          label: "Settings",
+          href: "/admin/settings",
+          icon: Settings,
+          keywords: "theme appearance preferences",
+        },
+      ],
+    },
+  ];
+}
+
+interface SidebarProps {
+  roleId?: number;
+  userName?: string;
+  userEmail?: string;
+  isOpen?: boolean;
+  onClose?: () => void;
+  variant?: "desktop" | "drawer";
+}
+
+const Sidebar: React.FC<SidebarProps> = ({
+  roleId = UserRole.LECTURER,
+  userName,
+  userEmail,
+  onClose,
+  variant = "desktop",
+}) => {
   const pathname = usePathname();
+  const isAdmin = roleId === UserRole.ADMIN;
+  const navGroups = getAdminNavGroups(isAdmin);
+
+  const displayName =
+    userName?.trim() || (isAdmin ? "Campus Admin" : "Faculty Member");
+  const displayEmail = userEmail?.trim() || "";
 
   const isActive = (item: NavItem) => {
+    if (item.href.includes("#")) return false;
     if (item.exact) return pathname === item.href;
     return pathname === item.href || pathname.startsWith(`${item.href}/`);
   };
 
-  return (
-    <>
-      {isOpen && (
-        <div
-          className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-40 lg:hidden transition-opacity"
-          onClick={onClose}
-          aria-hidden="true"
-        />
+  const content = (
+    <div
+      className={cn(
+        "flex h-full flex-col",
+        isAdmin ? "bg-rail-bg text-rail-ink" : "bg-surface text-foreground"
       )}
-
-      <aside
-        className={`
-          fixed inset-y-0 left-0 z-50 w-64 flex flex-col
-          bg-card-background border-r border-border-color
-          transform transition-transform duration-200 ease-out
-          ${isOpen ? "translate-x-0" : "-translate-x-full"}
-          lg:translate-x-0 lg:static lg:z-auto lg:shrink-0
-        `}
+    >
+      {/* Masthead */}
+      <div
+        className={cn(
+          "border-b px-4 py-4 shrink-0",
+          isAdmin ? "border-rail-border" : "border-border"
+        )}
       >
-        {/* Brand Header */}
-        <div className="h-16 flex items-center justify-between px-5 border-b border-border-color shrink-0">
+        <div className="flex items-start justify-between gap-2">
           <Link
             href="/admin"
             onClick={onClose}
-            className="flex items-center gap-3 group"
+            className="flex items-center gap-2.5 min-w-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-[6px]"
           >
-            <div className="h-9 w-9 rounded-xl bg-primary-accent text-white flex items-center justify-center shadow-sm shadow-primary-accent/25">
-              <GraduationCap className="h-5 w-5" />
+            <div
+              className={cn(
+                "flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] border",
+                isAdmin
+                  ? "bg-rail-surface text-rail-ink border-rail-border"
+                  : "bg-primary-soft text-primary border-primary/30"
+              )}
+            >
+              <Landmark className="h-[18px] w-[18px]" aria-hidden={true} />
             </div>
-            <div className="flex flex-col">
-              <span className="font-display text-sm font-bold tracking-tight text-foreground leading-none">
-                AttendIQ
+            <div className="min-w-0">
+              <span
+                className={cn(
+                  "block font-display text-[15px] font-medium leading-tight tracking-tight truncate",
+                  isAdmin ? "text-rail-ink" : "text-foreground"
+                )}
+              >
+                AttendIQ · {isAdmin ? "Governance" : "Faculty"}
               </span>
-              <span className="text-[11px] font-medium text-muted-foreground mt-1 leading-none">
-                Admin Console
+              <span
+                className={cn(
+                  "block font-mono-tabular text-[10px] uppercase text-muted-foreground mt-0.5 truncate",
+                  isAdmin ? "text-rail-muted" : "text-muted-foreground"
+                )}
+              >
+                {isAdmin ? "Academic Registry" : "Teaching Portal"}
               </span>
             </div>
           </Link>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="lg:hidden p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-subtle transition-colors"
-            aria-label="Close navigation"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          {variant === "drawer" && onClose ? (
+            <button
+              type="button"
+              onClick={onClose}
+              className={cn(
+                "inline-flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[6px] border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ledger-motion cursor-pointer",
+                isAdmin
+                  ? "border-rail-border text-rail-muted hover:text-rail-ink hover:bg-rail-surface"
+                  : "border-border text-muted-foreground hover:text-foreground hover:bg-surface-muted"
+              )}
+              aria-label="Close navigation menu"
+            >
+              <X className="h-5 w-5" aria-hidden={true} />
+            </button>
+          ) : null}
         </div>
 
-        {/* Navigation Groups */}
-        <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-6" aria-label="Admin Navigation">
-          {navGroups.map((group) => (
-            <div key={group.title}>
-              <div className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
-                {group.title}
-              </div>
-              <ul className="space-y-1">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const active = isActive(item);
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        onClick={onClose}
-                        className={`
-                          relative group flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150
-                          ${
-                            active
-                              ? "bg-primary-accent/10 text-primary-accent"
-                              : "text-foreground/75 hover:text-foreground hover:bg-surface-subtle"
-                          }
-                        `}
-                      >
-                        {active && (
-                          <span
-                            className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-primary-accent"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <Icon
-                          className={`h-[18px] w-[18px] shrink-0 transition-colors ${
-                            active
-                              ? "text-primary-accent"
-                              : "text-muted-foreground group-hover:text-foreground"
-                          }`}
-                        />
-                        <span className="truncate">{item.label}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
+        <div className="mt-3">
+          <RoleBadge
+            role={isAdmin ? "admin" : "lecturer"}
+            size="sm"
+            className={
+              isAdmin
+                ? "bg-rail-surface text-rail-ink border-rail-border"
+                : undefined
+            }
+          />
+        </div>
+      </div>
+
+      {/* Navigation Groups */}
+      <nav
+        className="flex-1 overflow-y-auto px-3 py-4 space-y-5"
+        aria-label={isAdmin ? "Campus Admin Navigation" : "Staff Portal Navigation"}
+      >
+        {navGroups.map((group) => (
+          <div key={group.title}>
+            <div
+              className={cn(
+                "px-3 mb-1.5 font-mono-tabular text-[10px] font-medium uppercase tracking-[0.06em]",
+                isAdmin ? "text-rail-muted/85" : "text-muted-foreground"
+              )}
+            >
+              {group.title}
             </div>
-          ))}
-        </nav>
+            <ul className="space-y-0.5">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = isActive(item);
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      onClick={onClose}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "group flex min-h-[44px] items-center gap-3 rounded-[6px] border-l-2 px-3 py-2 text-sm font-medium ledger-motion focus-visible:outline-none focus-visible:ring-2",
+                        isAdmin
+                          ? active
+                            ? "bg-rail-active-bg text-rail-ink border-rail-active-accent focus-visible:ring-rail-active-accent"
+                            : "border-transparent text-rail-muted hover:text-rail-ink hover:bg-rail-surface focus-visible:ring-rail-active-accent"
+                          : active
+                            ? "bg-primary-soft text-primary border-primary focus-visible:ring-primary"
+                            : "border-transparent text-muted-foreground hover:text-foreground hover:bg-surface-muted focus-visible:ring-primary"
+                      )}
+                    >
+                      <Icon
+                        className={cn(
+                          "h-[18px] w-[18px] shrink-0 ledger-motion",
+                          isAdmin
+                            ? active
+                              ? "text-rail-ink"
+                              : "text-rail-muted group-hover:text-rail-ink"
+                            : active
+                              ? "text-primary"
+                              : "text-muted-foreground group-hover:text-foreground"
+                        )}
+                        aria-hidden={true}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
 
-        {/* Sign Out Footer */}
-        <div className="p-3 border-t border-border-color shrink-0">
-          <button
-            type="button"
-            onClick={() => signOut({ callbackUrl: "/login" })}
-            className="flex items-center justify-center gap-2 w-full px-3 py-2.5 rounded-lg text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+      {/* User Footer */}
+      <div
+        className={cn(
+          "border-t p-3 space-y-2 shrink-0",
+          isAdmin
+            ? "border-rail-border bg-rail-surface/55"
+            : "border-border bg-surface-muted/40"
+        )}
+      >
+        <div className="flex items-center gap-2.5 px-1">
+          <Link
+            href="/admin/profile"
+            onClick={onClose}
+            className={cn(
+              "flex flex-1 items-center gap-2.5 min-w-0 min-h-[44px] rounded-[6px] px-1.5 py-1 focus-visible:outline-none focus-visible:ring-2 ledger-motion",
+              isAdmin
+                ? "hover:bg-rail-surface focus-visible:ring-rail-active-accent"
+                : "hover:bg-surface-muted focus-visible:ring-primary"
+            )}
           >
-            <LogOut className="h-[18px] w-[18px]" />
-            <span>Sign out</span>
-          </button>
+            <AvatarMonogram
+              name={displayName}
+              tone={isAdmin ? "neutral" : "secondary"}
+              size="sm"
+              className={
+                isAdmin
+                  ? "bg-rail-surface text-rail-ink border-rail-border"
+                  : undefined
+              }
+            />
+            <div className="min-w-0 flex-1">
+              <p
+                className={cn(
+                  "text-sm font-medium truncate leading-tight",
+                  isAdmin ? "text-rail-ink" : "text-foreground"
+                )}
+              >
+                {displayName}
+              </p>
+              <p
+                className={cn(
+                  "text-[11px] truncate leading-tight mt-0.5 font-mono-tabular",
+                  isAdmin ? "text-rail-muted" : "text-muted-foreground"
+                )}
+              >
+                {displayEmail || (isAdmin ? "admin" : "faculty")}
+              </p>
+            </div>
+          </Link>
+          {variant === "drawer" ? <ThemeToggleButton /> : null}
         </div>
-      </aside>
-    </>
+
+        <button
+          type="button"
+          onClick={() => signOut({ callbackUrl: "/login" })}
+          className={cn(
+            "flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[6px] border px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 ledger-motion cursor-pointer",
+            isAdmin
+              ? "border-rail-border bg-rail-surface text-rail-ink hover:bg-status-absent/20 hover:border-status-absent/40 focus-visible:ring-rail-active-accent"
+              : "border-border bg-surface text-status-absent hover:bg-status-absent-soft hover:border-status-absent/30 focus-visible:ring-primary"
+          )}
+        >
+          <LogOut className="h-4 w-4" aria-hidden={true} />
+          <span>Sign out</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  if (variant === "drawer") {
+    return content;
+  }
+
+  return (
+    <aside
+      className={cn(
+        "hidden md:flex md:sticky md:top-0 md:h-dvh md:w-[248px] md:shrink-0 md:flex-col border-r",
+        isAdmin
+          ? "bg-rail-bg border-rail-border"
+          : "bg-surface border-border"
+      )}
+    >
+      {content}
+    </aside>
   );
 };
 

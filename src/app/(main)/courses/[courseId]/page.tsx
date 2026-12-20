@@ -1,169 +1,191 @@
-'use client';
-
-import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import Link from "next/link";
+import { ArrowLeft, BookOpen } from "lucide-react";
+import { and, desc, eq } from "drizzle-orm";
+import { db } from "@/data/db";
 import {
-  Users,
-  ChevronRight,
-  BarChart3,
-  ArrowLeft,
-} from "lucide-react";
-import Link from 'next/link';
-import OverviewTab from './tabs/OverviewTab';
-import AttendanceRecordsTab from './tabs/AttendanceRecordsTab';
-import StudentsTab from './tabs/StudentsTab';
-import { api } from '@/lib/api';
+  attendanceRecords,
+  courses,
+  lectureSessions,
+  studentEnrollments,
+  students,
+  users,
+} from "@/data/db/schema";
+import { getCurrentUser } from "@/lib/auth";
+import { EmptyState, SectionHeader } from "@/components/CivicPrimitives";
+import {
+  deriveSessionStatus,
+  formatDuration,
+  formatLedgerDate,
+  formatLedgerTime,
+  formatSemester,
+} from "../../_lib/format";
+import CourseDetailClient from "./CourseDetailClient";
+import type { StudentCourseOverview } from "./tabs/OverviewTab";
+import type { StudentAttendanceRecordItem } from "./tabs/AttendanceRecordsTab";
+import type { EnrolledStudentItem } from "./tabs/StudentsTab";
+import type { CourseSessionTabItem } from "./tabs/SessionsTab";
 
-interface CourseOverview {
-  courseId: number;
-  courseName: string;
-  courseCode: string;
-  courseDesc: string;
-  courseUnit: number;
-  title: string;
-  semester: string;
-  students: number;
-  lastAttendance: string;
-  nextSession: string;
-  attendanceRate: string;
-}
+export const dynamic = "force-dynamic";
 
-const CourseManagementPage = () => {
-  const { courseId } = useParams();
-  const [activeTab, setActiveTab] = useState('overview');
-  const [course, setCourse] = useState<CourseOverview | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export default async function CourseDetailPage({
+  params,
+}: {
+  params: Promise<{ courseId: string }>;
+}) {
+  const { courseId } = await params;
+  const decodedCode = decodeURIComponent(courseId);
+  const user = await getCurrentUser();
+  const studentId = user?.studentId;
 
-  useEffect(() => {
-    const fetchCourseDetails = async () => {
-      if (!courseId) return;
+  const [courseRow] = await db
+    .select()
+    .from(courses)
+    .where(eq(courses.code, decodedCode))
+    .limit(1);
 
-      try {
-        setLoading(true);
-        const data = await api.get<CourseOverview>(`/courses/${courseId}`);
-        setCourse(data);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'An unknown error occurred');
-      } finally {
-        setLoading(false);
-      }
-    };
+  if (!courseRow) {
+    return (
+      <div className="space-y-6">
+        <SectionHeader
+          eyebrow="Courses"
+          title="Course Not Found"
+          headingLevel="h1"
+          bordered
+        />
+        <EmptyState
+          icon={<BookOpen className="h-5 w-5" />}
+          title={`No course found for "${decodedCode}"`}
+          description="The course may have been removed or the code may be incorrect."
+          action={
+            <Link
+              href="/courses"
+              className="btn-secondary inline-flex min-h-[44px] items-center gap-2"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Back to Courses</span>
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
 
-    fetchCourseDetails();
-  }, [courseId]);
+  const [rosterRows, sessionRows, myRecordRows] = await Promise.all([
+    db
+      .select({
+        id: students.id,
+        matricNo: students.matricNo,
+        username: users.username,
+      })
+      .from(studentEnrollments)
+      .innerJoin(students, eq(studentEnrollments.studentId, students.id))
+      .innerJoin(users, eq(students.userId, users.id))
+      .where(eq(studentEnrollments.courseCode, courseRow.code))
+      .orderBy(students.matricNo),
+    db
+      .select()
+      .from(lectureSessions)
+      .where(eq(lectureSessions.courseCode, courseRow.code))
+      .orderBy(desc(lectureSessions.startedAt)),
+    studentId
+      ? db
+          .select({
+            id: attendanceRecords.id,
+            sessionId: attendanceRecords.sessionId,
+            record: attendanceRecords.record,
+            recordedAt: attendanceRecords.recordedAt,
+            startedAt: lectureSessions.startedAt,
+            duration: lectureSessions.duration,
+          })
+          .from(attendanceRecords)
+          .innerJoin(
+            lectureSessions,
+            eq(attendanceRecords.sessionId, lectureSessions.id)
+          )
+          .where(
+            and(
+              eq(attendanceRecords.studentId, studentId),
+              eq(lectureSessions.courseCode, courseRow.code)
+            )
+          )
+          .orderBy(desc(lectureSessions.startedAt))
+      : Promise.resolve([]),
+  ]);
 
-  const renderTabContent = () => {
-    if (!course) return null; // Should not happen if loading/error handled
-
-    switch (activeTab) {
-      case 'overview':
-        return <OverviewTab course={course} />;
-      case 'attendanceRecords':
-        // @ts-expect-error recentSessions shape differs from AttendanceRecordsTabProps
-        return <AttendanceRecordsTab attendanceRecords={course.recentSessions} />;
-      case 'students':
-        // @ts-expect-error students count vs array prop mismatch
-        return <StudentsTab students={course.students} />;
-      default:
-        return null;
+  const nowMs = Date.now();
+  const recordBySession = new Map<number, "present" | "absent">();
+  for (const r of myRecordRows) {
+    if (r.sessionId !== null) {
+      recordBySession.set(r.sessionId, r.record === 1 ? "present" : "absent");
     }
+  }
+
+  const sessions: CourseSessionTabItem[] = sessionRows.map((s) => ({
+    id: s.id,
+    dateLabel: formatLedgerDate(s.startedAt),
+    timeLabel: s.startedAt ? `${formatLedgerTime(s.startedAt)} UTC` : "TBA",
+    durationLabel: formatDuration(s.duration),
+    status: deriveSessionStatus(
+      s.startedAt,
+      s.endedAt,
+      s.duration,
+      s.status,
+      nowMs
+    ),
+    myRecord: recordBySession.get(s.id) ?? null,
+  }));
+
+  const liveSession = sessions.find((s) => s.status === "live");
+  const nextScheduled = [...sessions]
+    .reverse()
+    .find((s) => s.status === "scheduled");
+
+  const attendanceList: StudentAttendanceRecordItem[] = myRecordRows.map(
+    (r) => ({
+      id: r.id,
+      sessionId: r.sessionId,
+      dateLabel: formatLedgerDate(r.startedAt ?? r.recordedAt),
+      timeLabel: r.startedAt
+        ? `${formatLedgerTime(r.startedAt)} UTC`
+        : formatLedgerTime(r.recordedAt),
+      durationLabel: formatDuration(r.duration),
+      status: r.record === 1 ? "present" : "absent",
+    })
+  );
+
+  const enrolledStudents: EnrolledStudentItem[] = rosterRows.map((r) => ({
+    id: r.id,
+    name: r.username,
+    matricNo: r.matricNo,
+  }));
+
+  const attended = myRecordRows.filter((r) => r.record === 1).length;
+  const totalRecords = myRecordRows.length;
+  const attendancePercent =
+    totalRecords > 0 ? Math.round((attended / totalRecords) * 100) : 0;
+
+  const overview: StudentCourseOverview = {
+    courseCode: courseRow.code,
+    courseName: courseRow.name,
+    courseDesc: courseRow.desc,
+    courseUnit: courseRow.unit,
+    semesterLabel: formatSemester(courseRow.semester),
+    status: courseRow.status,
+    students: enrolledStudents.length,
+    attended,
+    totalRecords,
+    attendancePercent,
+    lastSessionLabel: sessions[0]?.dateLabel ?? "None yet",
+    nextSessionLabel: nextScheduled?.dateLabel ?? "None scheduled",
   };
 
-  if (loading) {
-    return (
-      <div className="text-center py-16">
-        <p className="text-lg text-gray-500">Loading course details...</p>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="text-center py-16">
-        <p className="text-lg text-red-500">{error}</p>
-        <Link href="/courses" className="mt-4 inline-flex items-center btn-secondary">
-          <ArrowLeft className="h-5 w-5 mr-2" />
-          Back to Courses
-        </Link>
-      </div>
-    );
-  }
-
-  if (!course) {
-    return null; // Should not happen if error is handled
-  }
-
   return (
-    <div className="flex-1 flex flex-col overflow-hidden">
-      {/* Header */}
-      <header className="bg-card border-b border-border p-4">
-        <div className="flex justify-between items-center">
-          <div className="text-lg font-semibold text-foreground">Course Details</div>
-        </div>
-      </header>
-
-      {/* Content */}
-      <div className="flex-1 overflow-auto p-6 bg-background">
-        {/* Breadcrumb */}
-        <div className="flex items-center text-sm mb-6">
-          <Link href="/courses" className="text-foreground/70 hover:text-primary-accent">Courses</Link>
-          <ChevronRight className="h-4 w-4 mx-2 text-foreground/60" />
-          <span className="font-medium text-foreground">{course.courseCode}</span>
-        </div>
-
-        {/* Course header */}
-        <div className="bg-card rounded-lg border border-border p-6 mb-6">
-          <div className="flex justify-between items-start">
-            <div>
-              <h1 className="text-2xl font-bold text-foreground mb-2">{course.courseName}</h1>
-              <div className="text-sm text-foreground/70">{course.courseCode} • {course.semester}</div>
-
-              <div className="mt-4 flex gap-6">
-                <div className="flex items-center">
-                  <Users className="h-5 w-5 text-primary-accent mr-2" />
-                  <span><strong className="text-foreground">{course.students}</strong> Students</span>
-                </div>
-                <div className="flex items-center">
-                  <BarChart3 className="h-5 w-5 text-secondary-accent mr-2" />
-                  <span><strong className="text-foreground">{course.attendanceRate}</strong> Attendance</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Tabs */}
-        <div className="border-b border-border mb-6">
-          <div className="flex space-x-0">
-            <button
-              onClick={() => setActiveTab('overview')}
-              className={`p-2 px-4 rounded-t-md ${activeTab === 'overview' ? 'border-b-2 border-primary-accent text-primary-accent font-medium' : 'text-foreground/70 hover:text-foreground'}`}
-            >
-              Overview
-            </button>
-            <button
-              onClick={() => setActiveTab('attendanceRecords')}
-              className={`p-2 px-4 rounded-t-md ${activeTab === 'attendanceRecords' ? 'border-b-2 border-primary-accent text-primary-accent font-medium' : 'text-foreground/70 hover:text-foreground'}`}
-            >
-              Attendance Records
-            </button>
-            <button
-              onClick={() => setActiveTab('students')}
-              className={`p-2 px-4 rounded-t-md ${activeTab === 'students' ? 'border-b-2 border-primary-accent text-primary-accent font-medium' : 'text-foreground/70 hover:text-foreground'}`}
-            >
-              Students
-            </button>
-          </div>
-        </div>
-
-        {/* Tab Content */}
-        <div>
-          {renderTabContent()}
-        </div>
-      </div>
-    </div>
+    <CourseDetailClient
+      course={overview}
+      attendanceRecords={attendanceList}
+      sessions={sessions}
+      students={enrolledStudents}
+      liveSessionId={liveSession?.id ?? null}
+    />
   );
-};
-
-export default CourseManagementPage;
+}

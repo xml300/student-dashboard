@@ -1,89 +1,88 @@
 "use client";
+
 import Link from "next/link";
 import Image from "next/image";
-import Logo from "/public/file.svg"; // Make sure this path is correct
 import StudentSidebar from "@/app/Sidebar";
 import AdminSidebar from "@/app/admin/Sidebar";
-
 import ThemeToggleButton from "@/app/ThemeToggleButton";
 import { Menu } from "lucide-react";
 import { SessionProvider } from "next-auth/react";
 import { ReactNode, useState } from "react";
-import { ThemeProvider } from "@/app/ThemeProvider";
 import { AuthenticationCheck } from "./AuthenticationCheck";
+import { AvatarMonogram } from "./CivicPrimitives";
 
-export default function MainLayoutClientWrapper({ 
+export default function MainLayoutClientWrapper({
   children,
-  isAdmin = false 
-}: { 
+  isAdmin = false,
+}: {
   children: ReactNode;
   isAdmin?: boolean;
 }) {
   const [isSidebarOpen, setSidebarOpen] = useState(false);
   const Sidebar = isAdmin ? AdminSidebar : StudentSidebar;
-  return (
-    <>
-      <ThemeProvider>
-        <SessionProvider>
-          <AuthenticationCheck />
-          <header className="bg-white/90 dark:bg-gray-900/90 backdrop-blur-md flex justify-between shadow-md py-3 px-4 md:px-6 lg:px-8 xl:px-10 border-b border-border-color dark:border-gray-700 fixed top-0 left-0 right-0 z-30">
-            {/* Logo Section */}
-            <div className="flex items-center">
-              <button
-                className="md:hidden mr-4"
-                onClick={() => setSidebarOpen(!isSidebarOpen)}
-              >
-                <Menu className="h-6 w-6" />
-              </button>
-              <Link
-                className="flex items-center"
-                href="/"
-                aria-label="Go to homepage"
-              >
-                <Image
-                  src={Logo}
-                  alt="Attendance System Logo"
-                  width={32}
-                  height={32}
-                  className="mr-2 md:mr-3"
-                  priority
-                />
-                <h1 className="text-xl md:text-2xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">
-                  Attendance System
-                </h1>
-              </Link>
-            </div>
 
-            <div className="flex items-center space-x-4">
-              <ThemeToggleButton />
-              <div className="flex items-center">
-                {isAdmin ? (
-                  <button className="flex items-center">
-                    <div className="w-8 h-8 rounded-full bg-green-900/70 text-green-400 flex justify-center items-center mr-2 border border-border-color dark:border-gray-700">
-                      <p>CSC</p>
-                    </div>
-                  </button>
-                ) : (
-                  <Link href="/profile" className="flex items-center">
-                    <div className="w-8 h-8 rounded-full bg-green-900/70 text-green-400 flex justify-center items-center mr-2 border border-border-color dark:border-gray-700">
-                      <p>J</p>
-                    </div>
-                  </Link>
-                )}
-              </div>
-            </div>
-          </header>
-          <div className={`flex h-screen bg-background text-foreground ${isAdmin ? "pt-15" : "pt-16"}`}>
-            <Sidebar
-              isOpen={isSidebarOpen}
-              onClose={() => setSidebarOpen(false)}
+  return (
+    <SessionProvider>
+      <AuthenticationCheck />
+      <header className="bg-surface/95 backdrop-blur-sm flex items-center justify-between h-16 px-4 md:px-6 lg:px-8 border-b border-border fixed top-0 left-0 right-0 z-30">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            className="md:hidden inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-[6px] border border-border bg-surface text-foreground hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            onClick={() => setSidebarOpen(!isSidebarOpen)}
+            aria-label="Toggle navigation menu"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <Link
+            className="flex items-center gap-2.5 min-w-0"
+            href="/"
+            aria-label="Go to homepage"
+          >
+            <Image
+              src="/file.svg"
+              alt="AttendIQ Logo"
+              width={28}
+              height={28}
+              className="shrink-0 dark:invert"
+              priority
             />
-            <main className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto">
-              {children}
-            </main>
-          </div>
-        </SessionProvider>
-      </ThemeProvider>
-    </>
+            <span className="font-display text-lg md:text-xl font-medium text-foreground tracking-tight truncate">
+              AttendIQ
+            </span>
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <ThemeToggleButton />
+          {isAdmin ? (
+            <Link
+              href="/admin/profile"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              aria-label="Open staff profile"
+            >
+              <AvatarMonogram initials="ADM" tone="primary" size="sm" />
+            </Link>
+          ) : (
+            <Link
+              href="/profile"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              aria-label="Open student profile"
+            >
+              <AvatarMonogram initials="ST" tone="primary" size="sm" />
+            </Link>
+          )}
+        </div>
+      </header>
+      <div className="flex min-h-screen bg-background text-foreground pt-16">
+        <Sidebar
+          isOpen={isSidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+        />
+        <main className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto">
+          {children}
+        </main>
+      </div>
+    </SessionProvider>
   );
 }

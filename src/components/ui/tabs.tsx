@@ -12,16 +12,34 @@ const TabsContext = React.createContext<{
 });
 
 const Tabs = ({
-  defaultValue,
+  defaultValue = "",
+  value,
+  onValueChange,
+  className,
   children,
 }: {
-  defaultValue: string;
+  defaultValue?: string;
+  value?: string;
+  onValueChange?: (value: string) => void;
+  className?: string;
   children: React.ReactNode;
 }) => {
-  const [activeTab, setActiveTab] = React.useState(defaultValue);
+  const [internalTab, setInternalTab] = React.useState(defaultValue);
+  const activeTab = value !== undefined ? value : internalTab;
+
+  const setActiveTab = React.useCallback(
+    (next: string) => {
+      if (value === undefined) {
+        setInternalTab(next);
+      }
+      onValueChange?.(next);
+    },
+    [value, onValueChange]
+  );
+
   return (
     <TabsContext.Provider value={{ activeTab, setActiveTab }}>
-      {children}
+      <div className={cn("w-full", className)}>{children}</div>
     </TabsContext.Provider>
   );
 };
@@ -33,7 +51,7 @@ const TabsList = ({
   className?: string;
   children: React.ReactNode;
 }) => (
-  <div className={cn("tab-list", className)}>
+  <div role="tablist" className={cn("tab-list", className)}>
     {children}
   </div>
 );
@@ -41,21 +59,28 @@ const TabsList = ({
 const TabsTrigger = ({
   value,
   className,
+  disabled,
   children,
 }: {
   value: string;
   className?: string;
+  disabled?: boolean;
   children: React.ReactNode;
 }) => {
   const { activeTab, setActiveTab } = React.useContext(TabsContext);
   const isActive = activeTab === value;
   return (
     <button
+      type="button"
+      role="tab"
+      aria-selected={isActive}
+      disabled={disabled}
       onClick={() => setActiveTab(value)}
       data-state={isActive ? "active" : "inactive"}
       className={cn(
         "tab",
         isActive && "tab-active",
+        disabled && "opacity-50 cursor-not-allowed",
         className
       )}
     >
@@ -76,8 +101,9 @@ const TabsContent = ({
   const { activeTab } = React.useContext(TabsContext);
   return activeTab === value ? (
     <div
+      role="tabpanel"
       className={cn(
-        "mt-2 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "mt-4 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
         className
       )}
     >

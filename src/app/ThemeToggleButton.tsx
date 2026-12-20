@@ -1,22 +1,40 @@
 "use client";
-import React from "react";
-import { Sun, Moon } from "lucide-react";
-import { useTheme } from "./ThemeProvider";
 
-const ThemeToggleButton = () => {
-  const { theme, toggleTheme } = useTheme();
+import * as React from "react";
+import { Sun, Moon } from "lucide-react";
+import { useTheme } from "next-themes";
+
+const ThemeToggleButton = ({ className = "" }: { className?: string }) => {
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
+    return (
+      <span
+        className={`inline-flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[6px] border border-border bg-surface ${className}`}
+        aria-hidden="true"
+      />
+    );
+  }
+
+  const isDark = resolvedTheme === "dark";
+
   return (
     <button
-      onClick={toggleTheme}
-      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border-color bg-card-background text-foreground/70 hover:text-foreground hover:bg-surface-subtle focus:outline-none focus:ring-2 focus:ring-primary-accent/30 transition-colors cursor-pointer"
-      aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-      title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+      className={`inline-flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[6px] border border-border bg-surface text-muted-foreground hover:text-foreground hover:bg-surface-muted hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background ledger-motion cursor-pointer ${className}`}
+      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      title={isDark ? "Switch to light mode" : "Switch to dark mode"}
       type="button"
     >
-      {theme === "dark" ? (
-        <Sun className="h-4 w-4 text-amber-400" />
+      {isDark ? (
+        <Sun className="h-[18px] w-[18px] text-secondary" aria-hidden="true" />
       ) : (
-        <Moon className="h-4 w-4 text-slate-600" />
+        <Moon className="h-[18px] w-[18px] text-foreground" aria-hidden="true" />
       )}
     </button>
   );

@@ -9,9 +9,11 @@ import {
   ArrowLeft,
   Radio,
   Clock,
+  ShieldCheck,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { logger } from "@/lib/logger";
+import { SectionHeader, StatusBadge } from "@/components/CivicPrimitives";
 
 const validateDeviceAuthorization = async (imageData: string) => {
   try {
@@ -50,6 +52,7 @@ export default function AttendancePage() {
     time: string;
     status: string;
   } | null>(null);
+  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -58,6 +61,8 @@ export default function AttendancePage() {
   const intervalRef = useRef<number | null>(null);
 
   useEffect(() => {
+    let active = true;
+
     async function fetchAttendanceData() {
       if (!sessionId) return;
       try {
@@ -65,12 +70,17 @@ export default function AttendancePage() {
           room: { id: string; name: string; status: string };
           session: { id: string; name: string; time: string; status: string };
         }>(`/attendance/summary?sessionId=${sessionId}`);
-        setCurrentRoom(data.room);
-        setCurrentSession(data.session);
+        if (active) {
+          setCurrentRoom(data.room);
+          setCurrentSession(data.session);
+        }
       } catch (err) {
         logger.debug("Attendance summary poll failed", { err, sessionId });
+      } finally {
+        if (active) setLoading(false);
       }
     }
+
     fetchAttendanceData();
     intervalRef.current = window.setInterval(fetchAttendanceData, 5000);
 
@@ -86,24 +96,28 @@ export default function AttendancePage() {
         return null;
       })
       .then((obj) => {
-        if (obj) {
-          const { success, uuid } = obj;
-          if (!success) {
-            router.push("/dashboard");
-          }
-          setDeviceUUID(uuid);
+        if (!active || !obj) return;
+        if (!obj.success) {
+          setFeedback({
+            type: "error",
+            message:
+              "Your device could not be verified. Visit Authorized Device to pair it before checking in.",
+          });
+          return;
         }
+        setDeviceUUID(obj.uuid);
       })
       .catch((err) => {
-        logger.error("Device authorization check failed", { err });
+        logger.debug("Device authorization check unavailable", { err });
       });
 
     return () => {
+      active = false;
       if (intervalRef.current) {
         window.clearInterval(intervalRef.current);
       }
     };
-  }, [sessionId, router]);
+  }, [sessionId]);
 
   const handleTakeAttendance = async () => {
     let device: BluetoothDevice | undefined;
@@ -193,155 +207,157 @@ export default function AttendancePage() {
     }
   };
 
+  const sessionTimeLabel = currentSession?.time
+    ? new Intl.DateTimeFormat("en-GB", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        timeZone: "UTC",
+      }).format(new Date(currentSession.time))
+    : "—";
+
+  const roomOpen = (currentRoom?.status ?? "").toLowerCase() === "open";
+
   return (
     <div className="max-w-xl mx-auto space-y-6">
       <div>
         <Link
           href="/courses"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors mb-3"
+          className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground ledger-motion mb-1"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Back to Courses</span>
         </Link>
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-primary-accent/10 border border-primary-accent/20 text-primary-accent flex items-center justify-center shrink-0">
-            <Radio className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Attendance Check-In
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Verify your presence via the classroom Bluetooth beacon.
-            </p>
-          </div>
-        </div>
+
+        <SectionHeader
+          eyebrow={`Session #${sessionId}`}
+          title="Attendance Check-In"
+          subtitle="Verify your physical presence via the classroom Bluetooth Low Energy beacon."
+          headingLevel="h1"
+          bordered
+        />
       </div>
 
       {feedback && (
         <div
           role="alert"
-          className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium ${
+          className={`flex items-start gap-2.5 rounded-[6px] border px-4 py-3 text-sm font-medium ${
             feedback.type === "success"
-              ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-              : "border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400"
+              ? "border-status-present/30 bg-status-present-soft text-status-present"
+              : "border-status-absent/30 bg-status-absent-soft text-status-absent"
           }`}
         >
           {feedback.type === "success" ? (
-            <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" />
+            <CheckCircle2
+              className="h-5 w-5 shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
           ) : (
-            <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
+            <AlertCircle
+              className="h-5 w-5 shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
           )}
           <span>{feedback.message}</span>
         </div>
       )}
 
-      {/* Room & Session Details */}
-      <div className="admin-card p-6 space-y-6">
-        {currentRoom && currentSession ? (
-          <>
-            <div className="flex items-start justify-between gap-3">
+      <section className="ledger-surface overflow-hidden">
+        <div className="px-5 py-4 border-b border-border bg-surface-muted flex items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-2 text-xs font-mono-tabular uppercase tracking-[0.06em] text-muted-foreground">
+            <Radio className="h-4 w-4 text-primary" aria-hidden="true" />
+            <span>Classroom Beacon</span>
+          </div>
+          {currentRoom ? (
+            <StatusBadge
+              status={roomOpen ? "live" : "closed"}
+              label={roomOpen ? "Open" : currentRoom.status}
+              size="sm"
+            />
+          ) : null}
+        </div>
+
+        <div className="p-5 sm:p-6 space-y-6">
+          {currentRoom && currentSession ? (
+            <>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <p className="font-mono-tabular text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
                   Course Session
                 </p>
-                <h2 className="font-display text-xl font-bold text-foreground mt-1">
+                <h2 className="font-display text-2xl font-medium text-foreground mt-1">
                   {currentRoom.name}
                 </h2>
               </div>
-              <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border shrink-0 ${
-                  currentRoom.status === "open"
-                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
-                    : "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20"
-                }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    currentRoom.status === "open"
-                      ? "bg-emerald-500 animate-pulse"
-                      : "bg-red-500"
-                  }`}
-                />
-                {currentRoom.status.toUpperCase()}
-              </span>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="rounded-xl bg-surface-subtle border border-border-color p-3.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Room ID
-                </p>
-                <p className="text-sm font-mono font-semibold text-foreground mt-1">
-                  #{currentRoom.id}
-                </p>
-              </div>
-              <div className="rounded-xl bg-surface-subtle border border-border-color p-3.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Session Time
-                </p>
-                <p className="text-sm font-medium text-foreground mt-1 inline-flex items-center gap-1.5">
-                  <Clock className="h-4 w-4 text-muted-foreground" />
-                  <span>
-                    {new Date(currentSession.time).toLocaleString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </span>
-                </p>
-              </div>
-            </div>
-          </>
-        ) : (
-          <div className="space-y-4 animate-pulse">
-            <div className="h-6 w-48 rounded bg-surface-subtle" />
-            <div className="grid grid-cols-2 gap-3">
-              <div className="h-16 rounded-xl bg-surface-subtle" />
-              <div className="h-16 rounded-xl bg-surface-subtle" />
-            </div>
-          </div>
-        )}
-
-        <button
-          type="button"
-          onClick={handleTakeAttendance}
-          disabled={!currentRoom || !currentSession || submitting}
-          className="btn-primary w-full py-3 inline-flex items-center justify-center gap-2 text-base disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          {submitting ? (
-            <>
-              <svg
-                className="h-5 w-5 animate-spin"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <circle
-                  className="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  strokeWidth="4"
-                />
-                <path
-                  className="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-                />
-              </svg>
-              <span>Scanning &amp; Verifying...</span>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-border rounded-[6px] border border-border overflow-hidden">
+                <div className="bg-surface px-4 py-3.5">
+                  <dt className="font-mono-tabular text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
+                    Room ID
+                  </dt>
+                  <dd className="font-mono-tabular text-sm font-medium text-foreground mt-1">
+                    #{currentRoom.id}
+                  </dd>
+                </div>
+                <div className="bg-surface px-4 py-3.5">
+                  <dt className="font-mono-tabular text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
+                    Session Time
+                  </dt>
+                  <dd className="font-mono-tabular text-sm text-foreground mt-1 inline-flex items-center gap-1.5">
+                    <Clock
+                      className="h-3.5 w-3.5 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <span>{sessionTimeLabel} UTC</span>
+                  </dd>
+                </div>
+              </dl>
             </>
+          ) : loading ? (
+            <div className="space-y-4">
+              <div className="h-6 w-48 rounded-[4px] bg-surface-muted" />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="h-16 rounded-[6px] bg-surface-muted" />
+                <div className="h-16 rounded-[6px] bg-surface-muted" />
+              </div>
+            </div>
           ) : (
-            <>
-              <CheckCircle2 className="h-5 w-5" />
-              <span>Mark Attendance</span>
-            </>
+            <div className="rounded-[6px] border border-dashed border-border-strong bg-surface-muted/40 p-5 text-center space-y-1">
+              <p className="font-display text-base font-medium text-foreground">
+                Session details unavailable
+              </p>
+              <p className="text-xs text-muted-foreground">
+                This session may have closed or does not have an active room
+                beacon yet.
+              </p>
+            </div>
           )}
-        </button>
-      </div>
+
+          <button
+            type="button"
+            onClick={handleTakeAttendance}
+            disabled={!currentRoom || !currentSession || submitting}
+            className="btn-primary w-full min-h-[48px] inline-flex items-center justify-center gap-2 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {submitting ? "Scanning & Verifying..." : "Mark Attendance"}
+            </span>
+          </button>
+
+          <div className="flex items-start gap-2.5 text-xs text-muted-foreground pt-2 border-t border-border">
+            <ShieldCheck
+              className="h-4 w-4 text-status-verified shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <p className="leading-relaxed">
+              Keep Bluetooth enabled and stay inside the lecture hall while
+              AttendIQ verifies the classroom beacon UUID.
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

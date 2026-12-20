@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { cn } from "@/lib/utils";
 
 const Checkbox = React.forwardRef<
   HTMLInputElement,
@@ -10,9 +11,12 @@ const Checkbox = React.forwardRef<
     <input
       type="checkbox"
       ref={ref}
-      className={`h-4 w-4 shrink-0 rounded-sm border border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground ${
-        className || ""
-      }`}
+      className={cn(
+        "h-4.5 w-4.5 shrink-0 cursor-pointer rounded-[4px] border border-border-strong bg-surface accent-primary",
+        "ledger-motion focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "disabled:cursor-not-allowed disabled:opacity-50",
+        className
+      )}
       {...props}
     />
   );

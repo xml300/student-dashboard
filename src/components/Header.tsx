@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Menu } from "lucide-react";
 import AuthThemeToggle from "@/components/AuthThemeToggle";
+import { AvatarMonogram } from "@/components/CivicPrimitives";
 
 type Props = {
   sidebarOpen: boolean;
@@ -12,10 +13,11 @@ type Props = {
 };
 
 const ROUTE_TITLES: { prefix: string; title: string }[] = [
-  { prefix: "/courses", title: "My Courses" },
-  { prefix: "/device", title: "Authorized Device" },
-  { prefix: "/attendance", title: "Attendance Check-In" },
+  { prefix: "/courses", title: "Courses" },
   { prefix: "/schedule", title: "Schedule" },
+  { prefix: "/activities", title: "Activities" },
+  { prefix: "/device", title: "Authorized Device" },
+  { prefix: "/attendance", title: "Check-In" },
   { prefix: "/profile", title: "Profile" },
   { prefix: "/settings", title: "Settings" },
   { prefix: "/dashboard", title: "Dashboard" },
@@ -30,63 +32,68 @@ const Header = ({ sidebarOpen, setSidebarOpen }: Props) => {
       (r) => pathname === r.prefix || pathname.startsWith(`${r.prefix}/`)
     ) || ROUTE_TITLES[ROUTE_TITLES.length - 1];
 
-  const userLabel =
-    session?.user?.matricNo || session?.user?.name || "Student";
-  const initials = userLabel
-    .split(/[\s/]+/)
-    .filter(Boolean)
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
+  const displayName = session?.user?.name || "Student";
 
   return (
-    <header className="sticky top-0 z-30 h-16 bg-card-background/85 backdrop-blur-md border-b border-border-color px-4 sm:px-6 lg:px-8 flex items-center justify-between shrink-0">
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="sticky top-0 z-30 h-14 md:h-16 bg-surface/95 backdrop-blur-md border-b border-border px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-3 shrink-0">
+      <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"
           onClick={() => setSidebarOpen(!sidebarOpen)}
-          aria-controls="sidebar"
-          aria-label="Open navigation"
-          className="lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border-color text-foreground/80 hover:bg-surface-subtle transition-colors cursor-pointer"
+          aria-controls="student-mobile-drawer"
+          aria-expanded={sidebarOpen}
+          aria-label="Open menu"
+          className="md:hidden inline-flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[6px] border border-border bg-surface text-foreground hover:bg-surface-muted hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ledger-motion cursor-pointer"
         >
-          <Menu className="h-5 w-5" />
+          <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
 
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Link
-              href="/dashboard"
-              className="hover:text-foreground transition-colors"
-            >
-              Student
-            </Link>
-            <span>/</span>
-            <span className="font-medium text-foreground truncate">
-              {currentRoute.title}
-            </span>
-          </div>
+        {/* Mobile compact title */}
+        <div className="md:hidden min-w-0">
+          <p className="font-display text-lg font-medium tracking-tight text-foreground truncate leading-tight">
+            {currentRoute.title}
+          </p>
         </div>
+
+        {/* Desktop breadcrumb */}
+        <nav
+          aria-label="Breadcrumb"
+          className="hidden md:flex items-center gap-2 text-xs text-muted-foreground min-w-0"
+        >
+          <Link
+            href="/dashboard"
+            className="hover:text-foreground ledger-motion focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-[4px]"
+          >
+            Student Portal
+          </Link>
+          <span aria-hidden="true" className="text-border-strong">
+            /
+          </span>
+          <span className="font-medium text-foreground truncate">
+            {currentRoute.title}
+          </span>
+        </nav>
       </div>
 
-      <div className="flex items-center gap-3">
-        <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-          <span>Portal Active</span>
-        </div>
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <span className="hidden sm:inline-flex items-center gap-1.5 font-mono-tabular text-[11px] uppercase text-muted-foreground">
+          <span
+            className="h-1.5 w-1.5 rounded-full bg-border-strong"
+            aria-hidden="true"
+          />
+          <span>Term 2026</span>
+        </span>
 
         <AuthThemeToggle />
 
         <Link
-          href="/dashboard"
-          className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full border border-border-color bg-card-background hover:bg-surface-subtle transition-colors"
-          title={userLabel}
+          href="/profile"
+          className="hidden md:inline-flex min-h-[44px] items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-[6px] border border-border bg-surface hover:bg-surface-muted hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ledger-motion"
+          title={`View profile for ${displayName}`}
         >
-          <div className="h-7 w-7 rounded-full bg-primary-accent/15 text-primary-accent font-mono text-xs font-semibold flex items-center justify-center">
-            {initials || "ST"}
-          </div>
-          <span className="hidden md:inline text-xs font-medium font-mono text-foreground max-w-[150px] truncate">
-            {userLabel}
+          <AvatarMonogram name={displayName} size="xs" tone="primary" />
+          <span className="text-xs font-medium text-foreground max-w-[140px] truncate">
+            {displayName}
           </span>
         </Link>
       </div>

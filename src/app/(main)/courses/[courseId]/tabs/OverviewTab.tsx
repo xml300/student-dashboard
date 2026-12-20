@@ -1,68 +1,90 @@
-import React from 'react';
-import { CalendarDays, Users, BarChart3 } from "lucide-react";
+import React from "react";
+import { CalendarDays, BarChart3, Users, BookOpen } from "lucide-react";
+import { KpiStrip, type KpiStripItem } from "@/components/CivicPrimitives";
 
-interface CourseOverview {
-  courseId: number;
-  courseName: string;
+export interface StudentCourseOverview {
   courseCode: string;
+  courseName: string;
   courseDesc: string;
   courseUnit: number;
-  title: string;
-  semester: string;
+  semesterLabel: string;
+  status: string;
   students: number;
-  lastAttendance: string;
-  nextSession: string;
-  attendanceRate: string;
+  attended: number;
+  totalRecords: number;
+  attendancePercent: number;
+  lastSessionLabel: string;
+  nextSessionLabel: string;
 }
 
 interface OverviewTabProps {
-  course: CourseOverview;
+  course: StudentCourseOverview;
 }
 
 const OverviewTab: React.FC<OverviewTabProps> = ({ course }) => {
+  const rateTone: KpiStripItem["tone"] =
+    course.totalRecords === 0
+      ? "default"
+      : course.attendancePercent >= 75
+        ? "present"
+        : course.attendancePercent >= 50
+          ? "late"
+          : "absent";
+
+  const items: KpiStripItem[] = [
+    {
+      label: "Your Attendance",
+      value: `${course.attendancePercent}%`,
+      tone: rateTone,
+      delta: `${course.attended}/${course.totalRecords}`,
+      context:
+        course.totalRecords === 0
+          ? "No recorded sessions yet"
+          : course.attendancePercent >= 75
+            ? "Meets 75% threshold"
+            : "Below 75% threshold",
+      icon: <BarChart3 className="h-4 w-4" />,
+    },
+    {
+      label: "Next Session",
+      value: course.nextSessionLabel === "None scheduled" ? "—" : course.nextSessionLabel,
+      tone: "verified",
+      context:
+        course.nextSessionLabel === "None scheduled"
+          ? "No upcoming window set"
+          : "Scheduled lecture start",
+      icon: <CalendarDays className="h-4 w-4" />,
+    },
+    {
+      label: "Class Roster",
+      value: course.students,
+      tone: "primary",
+      context: `${course.courseUnit} credit ${course.courseUnit === 1 ? "unit" : "units"} · ${course.semesterLabel}`,
+      icon: <Users className="h-4 w-4" />,
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Course Description */}
-      <div className="bg-card rounded-lg border border-border p-6">
-        <h3 className="text-xl font-semibold text-foreground mb-4">Course Description</h3>
-        <p className="text-foreground/70 leading-relaxed">
-          {course.courseDesc}
+      <KpiStrip items={items} columns={3} />
+
+      <section className="ledger-surface p-5 sm:p-6 space-y-3">
+        <div className="flex items-center gap-2 text-xs font-mono-tabular uppercase tracking-[0.06em] text-muted-foreground">
+          <BookOpen className="h-4 w-4 text-primary" aria-hidden="true" />
+          <span>Course Overview</span>
+        </div>
+        <h3 className="font-display text-xl font-medium text-foreground">
+          Module Description
+        </h3>
+        <p className="text-sm text-muted-foreground leading-relaxed max-w-3xl">
+          {course.courseDesc || "No description provided for this course."}
         </p>
-      </div>
-
-      {/* Key Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <div className="bg-card rounded-lg border border-border p-6 flex items-center gap-4">
-          <div className="p-3 bg-background rounded-full">
-            <CalendarDays className="h-6 w-6 text-foreground/70" />
-          </div>
-          <div>
-            <p className="text-sm text-foreground/60">Next Session</p>
-            <p className="text-lg font-semibold text-foreground">{course.nextSession}</p>
-          </div>
+        <div className="pt-3 border-t border-border flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted-foreground font-mono-tabular">
+          <span>Code: {course.courseCode}</span>
+          <span>Last session: {course.lastSessionLabel}</span>
+          <span>Term: {course.semesterLabel}</span>
         </div>
-
-        <div className="bg-card rounded-lg border border-border p-6 flex items-center gap-4">
-          <div className="p-3 bg-background rounded-full">
-            <BarChart3 className="h-6 w-6 text-foreground/70" />
-          </div>
-          <div>
-            <p className="text-sm text-foreground/60">Attendance Rate</p>
-            <p className="text-lg font-semibold text-foreground">{course.attendanceRate}</p>
-          </div>
-        </div>
-
-        <div className="bg-card rounded-lg border border-border p-6 flex items-center gap-4">
-          <div className="p-3 bg-background rounded-full">
-            <Users className="h-6 w-6 text-foreground/70" />
-          </div>
-          <div>
-            <p className="text-sm text-foreground/60">Total Students</p>
-            <p className="text-lg font-semibold text-foreground">{course.students}</p>
-          </div>
-        </div>
-      </div>
-
+      </section>
     </div>
   );
 };

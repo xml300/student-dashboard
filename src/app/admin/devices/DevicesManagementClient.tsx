@@ -1,95 +1,102 @@
 "use client";
-import React, { useState } from "react";
+
+import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   Search,
   ArrowRight,
   Plus,
-  CheckCircle2,
-  XCircle,
-  AlertTriangle,
   Smartphone,
   Monitor,
   Tablet,
+  Radio,
+  ShieldCheck,
+  ShieldAlert,
 } from "lucide-react";
-import Link from "next/link";
 import AddDeviceModal from "@/components/admin/modals/AddDeviceModal";
-import { Device } from "@/types/data";
 import { api } from "@/lib/api";
+import {
+  SectionHeader,
+  KpiStrip,
+  StatusBadge,
+  EmptyState,
+} from "@/components/CivicPrimitives";
 
-interface DevicesManagementClientProps {
-  initialDevices: Device[];
+export interface ManagedDeviceItem {
+  id: number;
+  name: string;
+  uuid: string;
+  type: string;
+  status: string;
+  owner: string;
+  ownerRole: string;
+  authorizedAt: string | null;
+  lastSync: string | null;
 }
 
-const DevicesManagementClient: React.FC<DevicesManagementClientProps> = ({
+interface DevicesManagementClientProps {
+  initialDevices: ManagedDeviceItem[];
+  isAdmin: boolean;
+}
+
+function normStatus(status?: string | null): string {
+  return (status ?? "").trim().toLowerCase();
+}
+
+function getDeviceIcon(type?: string) {
+  const lower = (type || "").toLowerCase();
+  if (lower.includes("laptop") || lower.includes("desktop")) {
+    return <Monitor className="h-4 w-4" />;
+  }
+  if (lower.includes("tablet")) {
+    return <Tablet className="h-4 w-4" />;
+  }
+  return <Smartphone className="h-4 w-4" />;
+}
+
+export default function DevicesManagementClient({
   initialDevices,
-}) => {
-  const [activeTab, setActiveTab] = useState<"all" | "active" | "inactive" | "maintenance">("all");
+  isAdmin,
+}: DevicesManagementClientProps) {
+  const [activeTab, setActiveTab] = useState<"all" | "active" | "inactive" | "revoked">("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [devices, setDevices] = useState<Device[]>(initialDevices);
+  const [devices, setDevices] = useState<ManagedDeviceItem[]>(initialDevices);
   const [modalOpen, setModalOpen] = useState(false);
 
-  const filteredDevices = devices.filter((device) => {
-    const tabMatch = activeTab === "all" || device.status === activeTab;
+  const counts = useMemo(() => {
+    const active = devices.filter((d) =>
+      ["active", "authorized", "online"].includes(normStatus(d.status))
+    ).length;
+    const inactive = devices.filter((d) =>
+      ["inactive", "offline", "pending"].includes(normStatus(d.status))
+    ).length;
+    const revoked = devices.filter((d) =>
+      ["revoked", "blocked"].includes(normStatus(d.status))
+    ).length;
+    return { all: devices.length, active, inactive, revoked };
+  }, [devices]);
+
+  const filteredDevices = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const queryMatch =
-      !q ||
-      device.name?.toLowerCase().includes(q) ||
-      device.type?.toLowerCase().includes(q) ||
-      device.model?.toLowerCase().includes(q) ||
-      device.owner?.toLowerCase().includes(q) ||
-      String(device.id).toLowerCase().includes(q);
-    return tabMatch && queryMatch;
-  });
+    return devices.filter((device) => {
+      const s = normStatus(device.status);
+      const tabMatch =
+        activeTab === "all" ||
+        (activeTab === "active" && ["active", "authorized", "online"].includes(s)) ||
+        (activeTab === "inactive" && ["inactive", "offline", "pending"].includes(s)) ||
+        (activeTab === "revoked" && ["revoked", "blocked"].includes(s));
 
-  const counts = {
-    all: devices.length,
-    active: devices.filter((d) => d.status === "active").length,
-    inactive: devices.filter((d) => d.status === "inactive").length,
-    maintenance: devices.filter((d) => d.status === "maintenance").length,
-  };
-
-  const getDeviceIcon = (type?: string) => {
-    const lower = (type || "").toLowerCase();
-    if (lower.includes("laptop") || lower.includes("desktop")) {
-      return <Monitor className="h-5 w-5" />;
-    }
-    if (lower.includes("tablet")) {
-      return <Tablet className="h-5 w-5" />;
-    }
-    return <Smartphone className="h-5 w-5" />;
-  };
-
-  const renderStatusBadge = (status: string) => {
-    switch (status) {
-      case "active":
-        return (
-          <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-medium">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            Active
-          </span>
-        );
-      case "inactive":
-        return (
-          <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-surface-subtle text-muted-foreground font-medium">
-            <XCircle className="h-3.5 w-3.5" />
-            Inactive
-          </span>
-        );
-      case "maintenance":
-        return (
-          <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 font-medium">
-            <AlertTriangle className="h-3.5 w-3.5" />
-            Maintenance
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-surface-subtle text-muted-foreground font-medium capitalize">
-            {status}
-          </span>
-        );
-    }
-  };
+      const queryMatch =
+        !q ||
+        device.name.toLowerCase().includes(q) ||
+        device.type.toLowerCase().includes(q) ||
+        device.uuid.toLowerCase().includes(q) ||
+        device.owner.toLowerCase().includes(q) ||
+        device.ownerRole.toLowerCase().includes(q) ||
+        String(device.id).includes(q);
+      return tabMatch && queryMatch;
+    });
+  }, [devices, activeTab, searchQuery]);
 
   const handleAddDevice = async (device: {
     deviceName: string;
@@ -97,143 +104,265 @@ const DevicesManagementClient: React.FC<DevicesManagementClientProps> = ({
     deviceUUID: string;
     status: string;
   }) => {
-    const created = await api.post<Device>("/admin/devices", device);
-    if (created && created.id) {
-      setDevices((prev) => [created, ...prev]);
+    const created = await api.post<
+      Array<{ deviceId?: number; id?: number }> | { deviceId?: number; id?: number }
+    >("/admin/devices", {
+      uuid: device.deviceUUID,
+      type: device.deviceType,
+      status: device.status,
+    });
+    const first = Array.isArray(created) ? created[0] : created;
+    const newId = first?.deviceId ?? first?.id;
+    if (newId) {
+      setDevices((prev) => [
+        {
+          id: newId,
+          name: device.deviceName || `${device.deviceType} #${newId}`,
+          uuid: device.deviceUUID,
+          type: device.deviceType,
+          status: device.status,
+          owner: isAdmin ? "Campus Registry" : "You",
+          ownerRole: isAdmin ? "Admin" : "Lecturer",
+          authorizedAt: new Date().toISOString(),
+          lastSync: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
     }
   };
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-            Devices
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Monitor and authorize Bluetooth/hardware attendance terminals across lecture halls.
-          </p>
-        </div>
+      <SectionHeader
+        headingLevel="h1"
+        bordered
+        eyebrow={isAdmin ? "Campus Admin · Hardware Registry" : "Staff Portal · My Hardware"}
+        folio={`${counts.all} ${counts.all === 1 ? "DEVICE" : "DEVICES"}`}
+        title={isAdmin ? "Campus Authorized Devices" : "My Authorized Devices"}
+        subtitle={
+          isAdmin
+            ? "Inspect and govern every registered phone, laptop, and classroom beacon terminal across campus."
+            : "Manage devices authorized to broadcast or record attendance for your sessions."
+        }
+        actions={
+          <button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            className="btn-primary min-h-[44px]"
+          >
+            <Plus className="h-4 w-4" />
+            Register Device
+          </button>
+        }
+      />
 
-        <button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold bg-primary-accent text-white rounded-lg hover:brightness-105 shadow-sm shadow-primary-accent/20 transition-all cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          Add Device
-        </button>
-      </div>
+      <KpiStrip
+        columns={3}
+        items={[
+          {
+            label: isAdmin ? "Total Devices" : "My Devices",
+            value: counts.all,
+            context: "Registered UUIDs",
+            icon: <Radio />,
+          },
+          {
+            label: "Active / Authorized",
+            value: counts.active,
+            tone: counts.active > 0 ? "present" : "default",
+            context: "Ready for check-ins",
+            icon: <ShieldCheck />,
+          },
+          {
+            label: "Inactive / Revoked",
+            value: counts.inactive + counts.revoked,
+            tone: counts.revoked > 0 ? "absent" : "default",
+            context: `${counts.inactive} inactive · ${counts.revoked} revoked`,
+            icon: <ShieldAlert />,
+          },
+        ]}
+      />
 
       {/* Filters & Search */}
-      <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
-        <div className="inline-flex items-center p-1 rounded-lg bg-surface-subtle border border-border-color self-start overflow-x-auto max-w-full">
-          {(["all", "active", "inactive", "maintenance"] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setActiveTab(tab)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md capitalize transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                activeTab === tab
-                  ? "bg-card-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <span>{tab}</span>
-              <span className="font-mono text-[11px] opacity-70">{counts[tab]}</span>
-            </button>
-          ))}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div
+          role="group"
+          aria-label="Filter devices by status"
+          className="w-full grid grid-cols-2 sm:w-auto sm:inline-flex items-center p-1 rounded-[6px] bg-surface-muted border border-border gap-0.5 sm:gap-0"
+        >
+          {(["all", "active", "inactive", "revoked"] as const).map((tab) => {
+            const active = activeTab === tab;
+            return (
+              <button
+                key={tab}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setActiveTab(tab)}
+                className={`min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-3 text-xs font-medium rounded-[4px] capitalize ledger-motion cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  active
+                    ? "bg-surface text-foreground border border-border"
+                    : "text-muted-foreground hover:text-foreground border border-transparent"
+                }`}
+              >
+                <span>{tab}</span>
+                <span className="font-mono-tabular text-[11px] text-muted-foreground">
+                  {counts[tab]}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="relative w-full sm:w-72">
+        <div className="relative w-full md:w-72">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none" />
           <input
-            type="text"
+            type="search"
+            aria-label="Search devices by owner, UUID, or type"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search devices, model, or owner..."
+            placeholder="Search owner, UUID, or type..."
             className="admin-input pl-9"
           />
         </div>
       </div>
 
-      {/* Devices Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-        {filteredDevices.map((device) => (
-          <div
-            key={device.id}
-            className="admin-card flex flex-col justify-between hover:border-primary-accent/40 hover:shadow-md transition-all group"
-          >
-            <div className="p-5">
-              <div className="flex items-start justify-between gap-3 mb-4">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="h-10 w-10 rounded-lg bg-primary-accent/10 text-primary-accent flex items-center justify-center shrink-0">
-                    {getDeviceIcon(device.type)}
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-base font-semibold text-foreground truncate group-hover:text-primary-accent transition-colors">
-                      {device.name}
-                    </h2>
-                    <div className="text-xs font-mono text-muted-foreground">
-                      DEV_{device.id} · {device.type}
+      {filteredDevices.length === 0 ? (
+        <EmptyState
+          icon={<Smartphone />}
+          title={devices.length === 0 ? "No authorized devices yet" : "No matching devices"}
+          description={
+            devices.length === 0
+              ? "Register a laptop, tablet, or phone to enable attendance capture."
+              : "Try clearing your search or switching status filters."
+          }
+          action={
+            devices.length === 0 ? (
+              <button
+                type="button"
+                onClick={() => setModalOpen(true)}
+                className="btn-primary min-h-[44px]"
+              >
+                <Plus className="h-4 w-4" />
+                Register Device
+              </button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <div className="ledger-surface overflow-hidden">
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-surface-muted border-b border-border text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                  <th scope="col" className="py-2.5 px-4 text-left">Device</th>
+                  <th scope="col" className="py-2.5 px-4 text-left">Hardware UUID</th>
+                  <th scope="col" className="py-2.5 px-4 text-left">Owner</th>
+                  <th scope="col" className="py-2.5 px-4 text-left">Role</th>
+                  <th scope="col" className="py-2.5 px-4 text-left">Status</th>
+                  <th scope="col" className="py-2.5 px-4 text-left">Updated</th>
+                  <th scope="col" className="py-2.5 px-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filteredDevices.map((device) => {
+                  const isAuth = ["active", "authorized", "online"].includes(
+                    normStatus(device.status)
+                  );
+                  return (
+                    <tr key={device.id} className="hover:bg-surface-muted/40 ledger-motion">
+                      <td className="py-2.5 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <span className="h-7 w-7 rounded-[6px] border border-border bg-surface-muted text-foreground flex items-center justify-center shrink-0">
+                            {getDeviceIcon(device.type)}
+                          </span>
+                          <div className="leading-tight">
+                            <div className="font-medium text-foreground text-sm">{device.name}</div>
+                            <div className="font-mono-tabular text-[11px] text-muted-foreground">
+                              DEV_{device.id} · {device.type}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-4 font-mono-tabular text-xs text-muted-foreground max-w-[200px] truncate">
+                        {device.uuid}
+                      </td>
+                      <td className="py-2.5 px-4 font-medium text-foreground text-sm">
+                        {device.owner}
+                      </td>
+                      <td className="py-2.5 px-4 text-xs font-medium text-foreground/80">
+                        {device.ownerRole}
+                      </td>
+                      <td className="py-2.5 px-4">
+                        {isAuth ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-status-present">
+                            <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span>Authorized</span>
+                          </span>
+                        ) : (
+                          <StatusBadge status={device.status} size="sm" />
+                        )}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono-tabular text-xs text-muted-foreground whitespace-nowrap">
+                        {device.lastSync
+                          ? new Date(device.lastSync).toLocaleDateString("en-US", {
+                              year: "numeric",
+                              month: "short",
+                              day: "numeric",
+                            })
+                          : "—"}
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        <Link
+                          href={`/admin/devices/${device.id}`}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline whitespace-nowrap"
+                        >
+                          Manage
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile Stacked Cards */}
+          <div className="md:hidden divide-y divide-border">
+            {filteredDevices.map((device) => (
+              <div key={device.id} className="p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="h-9 w-9 rounded-[6px] border border-border bg-surface-muted text-foreground flex items-center justify-center shrink-0">
+                      {getDeviceIcon(device.type)}
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-medium text-foreground truncate">
+                        {device.name}
+                      </h2>
+                      <p className="font-mono-tabular text-[11px] text-muted-foreground truncate">
+                        {device.owner} · {device.ownerRole}
+                      </p>
                     </div>
                   </div>
+                  <StatusBadge status={device.status} size="sm" />
                 </div>
-                {renderStatusBadge(device.status)}
-              </div>
 
-              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-border-color text-xs">
-                <div>
-                  <div className="text-muted-foreground">Model</div>
-                  <div className="font-medium text-foreground mt-0.5 truncate">
-                    {device.model || "—"}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-muted-foreground">Owner</div>
-                  <div className="font-medium text-foreground mt-0.5 truncate">
-                    {device.owner || "—"}
-                  </div>
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-border text-xs">
+                  <span className="font-mono-tabular text-muted-foreground truncate max-w-[60%]">
+                    {device.uuid}
+                  </span>
+                  <Link
+                    href={`/admin/devices/${device.id}`}
+                    className="inline-flex items-center gap-1 min-h-[44px] px-2 font-medium text-primary hover:underline shrink-0"
+                  >
+                    Manage
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
                 </div>
               </div>
-            </div>
-
-            <div className="px-5 py-3.5 border-t border-border-color bg-surface-subtle/40 rounded-b-[0.875rem] flex items-center justify-between">
-              <span className="text-xs text-muted-foreground">Telemetry & actions</span>
-              <Link
-                href={`/admin/devices/${device.id}`}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-primary-accent hover:underline"
-              >
-                Manage device
-                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            </div>
+            ))}
           </div>
-        ))}
-
-        {/* Add New Device Tile */}
-        <button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          className="min-h-[200px] rounded-[0.875rem] border-2 border-dashed border-border-color flex flex-col items-center justify-center p-8 text-muted-foreground hover:border-primary-accent hover:text-primary-accent hover:bg-primary-accent/[0.03] transition-all cursor-pointer"
-        >
-          <div className="h-11 w-11 rounded-full bg-surface-subtle flex items-center justify-center mb-3">
-            <Plus className="h-5 w-5" />
-          </div>
-          <span className="text-sm font-semibold">Register New Device</span>
-          <span className="text-xs text-muted-foreground mt-1">
-            Authorize a tablet, laptop, or phone
-          </span>
-        </button>
-      </div>
-
-      {filteredDevices.length === 0 && (
-        <div className="admin-card p-10 text-center">
-          <p className="text-sm font-medium text-foreground">No devices found</p>
-          <p className="text-xs text-muted-foreground mt-1">
-            Try clearing your search or switching status filters.
-          </p>
         </div>
       )}
 
@@ -244,6 +373,4 @@ const DevicesManagementClient: React.FC<DevicesManagementClientProps> = ({
       />
     </div>
   );
-};
-
-export default DevicesManagementClient;
+}
