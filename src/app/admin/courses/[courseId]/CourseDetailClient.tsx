@@ -56,8 +56,8 @@ export default function CourseDetailClient({
 
   return (
     <div className="space-y-6">
-      {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      {/* Breadcrumb (desktop only; mobile uses top-bar back button) */}
+      <nav aria-label="Breadcrumb" className="hidden md:flex items-center gap-1.5 text-xs text-muted-foreground">
         <Link
           href="/admin/courses"
           className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] hover:text-primary ledger-motion"

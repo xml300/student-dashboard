@@ -118,6 +118,7 @@ const DashboardAttendanceTrend: React.FC<DashboardAttendanceTrendProps> = ({
   data,
 }) => {
   const [tokens, setTokens] = useState<ChartThemeTokens>(DEFAULT_TOKENS);
+  const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
     const syncTokens = () => setTokens(readChartTokens());
@@ -128,10 +129,22 @@ const DashboardAttendanceTrend: React.FC<DashboardAttendanceTrendProps> = ({
       attributes: true,
       attributeFilter: ["class", "data-theme"],
     });
-    return () => observer.disconnect();
+
+    const mql = window.matchMedia("(max-width: 639px)");
+    const syncViewport = () => setIsMobile(mql.matches);
+    syncViewport();
+    mql.addEventListener("change", syncViewport);
+
+    return () => {
+      observer.disconnect();
+      mql.removeEventListener("change", syncViewport);
+    };
   }, []);
 
-  const xTicks = useMemo(() => computeEvenTicks(data, 6), [data]);
+  const xTicks = useMemo(
+    () => computeEvenTicks(data, isMobile ? 3 : 6),
+    [data, isMobile]
+  );
 
   return (
     <div className="w-full h-full">

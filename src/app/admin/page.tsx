@@ -1008,7 +1008,7 @@ export default async function AdminOverviewPage() {
 
         {/* 8 + 4 Analytical Grid Split */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <section className="lg:col-span-8 rounded-[8px] border border-border bg-surface p-4 sm:p-6">
+          <section className="lg:col-span-8 rounded-[8px] border border-border bg-surface p-4 sm:p-6 flex flex-col">
             <DashboardAttendanceTrendLoader
               initialDataByRange={data.trendData}
               title="Campus Attendance Trend"
@@ -1249,7 +1249,7 @@ export default async function AdminOverviewPage() {
                               {course.lecturerName}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center rounded-[4px] border border-status-late/25 bg-status-late-soft px-2 py-0.5 font-mono-tabular text-[11px] text-status-late">
+                            <span className="text-xs text-muted-foreground">
                               Unassigned
                             </span>
                           )}
@@ -1288,7 +1288,13 @@ export default async function AdminOverviewPage() {
                           )}
                         </td>
                         <td className="px-6 py-3.5 text-right">
-                          <StatusBadge status={course.status} size="sm" />
+                          {course.status.toLowerCase() === "active" ? (
+                            <span className="text-xs text-muted-foreground">
+                              Active
+                            </span>
+                          ) : (
+                            <StatusBadge status={course.status} size="sm" />
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -1447,7 +1453,9 @@ export default async function AdminOverviewPage() {
                           {member.deviceCount}
                         </td>
                         <td className="px-6 py-3 text-right">
-                          <StatusBadge status="active" size="sm" />
+                          <span className="text-xs text-muted-foreground">
+                            Active
+                          </span>
                         </td>
                       </tr>
                     ))}
@@ -1483,7 +1491,9 @@ export default async function AdminOverviewPage() {
                         </p>
                       </div>
                     </div>
-                    <StatusBadge status="active" size="sm" />
+                    <span className="text-xs text-muted-foreground shrink-0">
+                      Active
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -1494,8 +1504,8 @@ export default async function AdminOverviewPage() {
         {/* Recent Campus Sessions + System Activity Feed */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <section className="lg:col-span-6 rounded-[8px] border border-border bg-surface overflow-hidden">
-            <div className="flex items-center justify-between border-b border-border px-4 sm:px-6 py-4">
-              <div>
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 sm:px-6 py-4">
+              <div className="min-w-0">
                 <h2 className="font-display text-lg font-medium tracking-tight text-foreground">
                   Recent Campus Sessions
                 </h2>
@@ -1505,10 +1515,10 @@ export default async function AdminOverviewPage() {
               </div>
               <Link
                 href="/admin/schedule"
-                className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1 text-xs font-medium text-primary hover:underline"
+                className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1 text-xs font-medium text-primary hover:underline whitespace-nowrap shrink-0"
               >
                 <span>Schedule</span>
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               </Link>
             </div>
 
@@ -1558,8 +1568,8 @@ export default async function AdminOverviewPage() {
           </section>
 
           <section className="lg:col-span-6 rounded-[8px] border border-border bg-surface overflow-hidden">
-            <div className="flex items-center justify-between border-b border-border px-4 sm:px-6 py-4">
-              <div>
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 sm:px-6 py-4">
+              <div className="min-w-0">
                 <h2 className="font-display text-lg font-medium tracking-tight text-foreground">
                   System Activity Feed
                 </h2>
@@ -1569,10 +1579,10 @@ export default async function AdminOverviewPage() {
               </div>
               <Link
                 href="/admin/activities"
-                className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1 text-xs font-medium text-primary hover:underline"
+                className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1 text-xs font-medium text-primary hover:underline whitespace-nowrap shrink-0"
               >
                 <span>View log</span>
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               </Link>
             </div>
 

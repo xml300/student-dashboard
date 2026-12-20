@@ -270,20 +270,22 @@ export default async function StudentDashboardPage() {
         <div className="p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2.5 min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+              <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
                 {heroStatus === "live"
                   ? "Open Check-In Window"
                   : heroStatus === "scheduled"
                     ? "Next Scheduled Class"
-                    : "Today & Check-In"}
+                    : heroSession
+                      ? "Last Session"
+                      : "Check-In Readiness"}
               </span>
               {heroStatus === "live" ? (
                 <StatusBadge status="live" label="Live Now" size="sm" />
-              ) : deviceRow ? (
-                <StatusBadge status="verified" label="BLE Device Ready" size="sm" />
-              ) : (
+              ) : !deviceRow ? (
                 <StatusBadge status="pending" label="Device Unpaired" size="sm" />
-              )}
+              ) : heroStatus === "scheduled" ? (
+                <StatusBadge status="verified" label="BLE Device Ready" size="sm" />
+              ) : null}
             </div>
 
             {heroSession ? (
@@ -469,16 +471,16 @@ export default async function StudentDashboardPage() {
                           </Link>
                         </div>
 
-                        <div className="space-y-1.5 min-w-0">
-                          <SessionStrip cells={cells} maxCells={15} />
-                          <div className="flex items-center justify-between text-[11px] text-muted-foreground font-mono-tabular">
-                            <span>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="flex-1 min-w-0 space-y-1">
+                            <SessionStrip cells={cells} maxCells={15} />
+                            <p className="text-[11px] text-muted-foreground font-sans tabular-nums">
                               {presentCount}/{markedCount} verified
-                            </span>
-                            <span className="text-foreground font-semibold text-sm leading-none">
-                              {markedCount > 0 ? `${pct}%` : "—"}
-                            </span>
+                            </p>
                           </div>
+                          <span className="font-sans text-base font-medium tabular-nums text-foreground shrink-0 w-11 text-right leading-none">
+                            {markedCount > 0 ? `${pct}%` : "—"}
+                          </span>
                         </div>
 
                         <div className="hidden md:flex items-center justify-end">

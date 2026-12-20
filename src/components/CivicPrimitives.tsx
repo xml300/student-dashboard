@@ -813,7 +813,7 @@ export function LedgerRow({
               {code}
             </span>
           ) : null}
-          <span className="truncate text-sm font-medium text-foreground leading-snug">
+          <span className="line-clamp-2 text-sm font-medium text-foreground leading-snug">
             {title}
           </span>
         </div>
@@ -821,11 +821,11 @@ export function LedgerRow({
         {subtitle || meta ? (
           <div className="flex items-center gap-x-2.5 gap-y-0.5 flex-wrap text-xs text-muted-foreground leading-tight">
             {meta ? (
-              <span className="font-mono-tabular text-[11px] text-muted-foreground shrink-0">
+              <span className="font-mono-tabular text-[11px] text-muted-foreground min-w-0">
                 {meta}
               </span>
             ) : null}
-            {subtitle ? <span className="truncate">{subtitle}</span> : null}
+            {subtitle ? <span className="line-clamp-2 min-w-0">{subtitle}</span> : null}
           </div>
         ) : null}
       </div>

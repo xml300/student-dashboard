@@ -62,6 +62,7 @@ export default function DevicesManagementClient({
   const [searchQuery, setSearchQuery] = useState("");
   const [devices, setDevices] = useState<ManagedDeviceItem[]>(initialDevices);
   const [modalOpen, setModalOpen] = useState(false);
+  const [mobileVisibleCount, setMobileVisibleCount] = useState(10);
 
   const counts = useMemo(() => {
     const active = devices.filter((d) =>
@@ -329,7 +330,7 @@ export default function DevicesManagementClient({
 
           {/* Mobile Stacked Cards */}
           <div className="md:hidden divide-y divide-border">
-            {filteredDevices.map((device) => (
+            {filteredDevices.slice(0, mobileVisibleCount).map((device) => (
               <div key={device.id} className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -362,6 +363,32 @@ export default function DevicesManagementClient({
                 </div>
               </div>
             ))}
+
+            {filteredDevices.length > 10 && (
+              <div className="p-3 bg-surface-muted/40 flex items-center justify-center">
+                {mobileVisibleCount < filteredDevices.length ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMobileVisibleCount((prev) =>
+                        Math.min(prev + 10, filteredDevices.length)
+                      )
+                    }
+                    className="btn-secondary w-full min-h-[44px] justify-center text-xs"
+                  >
+                    Show more ({filteredDevices.length - mobileVisibleCount} remaining)
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setMobileVisibleCount(10)}
+                    className="btn-secondary w-full min-h-[44px] justify-center text-xs"
+                  >
+                    Show first 10
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

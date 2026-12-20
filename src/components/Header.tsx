@@ -76,14 +76,6 @@ const Header = ({ sidebarOpen, setSidebarOpen }: Props) => {
       </div>
 
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-        <span className="hidden sm:inline-flex items-center gap-1.5 font-mono-tabular text-[11px] uppercase text-muted-foreground">
-          <span
-            className="h-1.5 w-1.5 rounded-full bg-border-strong"
-            aria-hidden="true"
-          />
-          <span>Term 2026</span>
-        </span>
-
         <AuthThemeToggle />
 
         <Link

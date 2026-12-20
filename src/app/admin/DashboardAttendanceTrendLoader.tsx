@@ -127,7 +127,7 @@ const DashboardAttendanceTrendLoader: React.FC<
         id={panelId}
         role="tabpanel"
         aria-labelledby={activeTabId}
-        className="h-[240px] sm:h-[280px] w-full"
+        className="flex-1 min-h-[240px] sm:min-h-[280px] w-full"
       >
         {loading ? (
           <div className="h-full w-full flex flex-col items-center justify-center gap-2 rounded-[6px] bg-surface-muted/40">

@@ -27,15 +27,21 @@ export default function LoginPage() {
         <LoginForm />
       </div>
 
-      <p className="text-center text-sm text-muted-foreground">
-        New to AttendIQ?{" "}
-        <Link
-          href="/signup"
-          className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline underline-offset-4 px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-[4px]"
-        >
-          Create an account
-        </Link>
-      </p>
+      <div className="text-center space-y-1">
+        <p className="text-sm text-muted-foreground">
+          New to AttendIQ?{" "}
+          <Link
+            href="/signup"
+            className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline underline-offset-4 px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-[4px]"
+          >
+            Create an account
+          </Link>
+        </p>
+        <p className="text-xs text-ink-muted">
+          Locked out or missing your matriculation number? Contact your
+          department administrator.
+        </p>
+      </div>
     </div>
   );
 }

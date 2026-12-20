@@ -475,7 +475,7 @@ export default function CourseClient({
                       {isAdmin && (
                         <td className="py-3 px-4 text-muted-foreground">
                           {course.lecturerName === "Unassigned" ? (
-                            <span className="inline-flex items-center rounded-[4px] border border-status-late/25 bg-status-late-soft px-2 py-0.5 text-[11px] font-medium text-status-late">
+                            <span className="text-xs text-muted-foreground">
                               Unassigned
                             </span>
                           ) : (
@@ -500,7 +500,11 @@ export default function CourseClient({
                         )}
                       </td>
                       <td className="py-3 px-4">
-                        <StatusBadge status={course.status} size="sm" />
+                        {course.status.toLowerCase() === "active" ? (
+                          <span className="text-xs text-muted-foreground">Active</span>
+                        ) : (
+                          <StatusBadge status={course.status} size="sm" />
+                        )}
                       </td>
                       <td className="py-3 px-4 text-right">
                         <Link
