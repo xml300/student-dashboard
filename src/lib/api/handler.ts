@@ -17,11 +17,36 @@ export interface ApiHandlerContext<
   log: Logger;
 }
 
+export interface ApiRouteContext<
+  TParams extends Record<string, string> = Record<string, string>,
+> {
+  params: TParams;
+  requestId: string;
+  log: Logger;
+}
+
 export type ApiRouteHandler<
   TParams extends Record<string, string> = Record<string, string>,
 > = (
   req: NextRequest,
   ctx: ApiHandlerContext<TParams>
+) => Promise<NextResponse | Response> | NextResponse | Response;
+
+export type ApiMiddleware<
+  TCtx,
+  TAdded extends Record<string, unknown> | void = void,
+> = (req: NextRequest, ctx: TCtx) => Promise<TAdded> | TAdded;
+
+export type MergeContext<
+  TCtx,
+  TAdded extends Record<string, unknown> | void,
+> = TAdded extends Record<string, unknown>
+  ? Omit<TCtx, keyof TAdded> & TAdded
+  : TCtx;
+
+export type ChainedRouteHandler<TCtx> = (
+  req: NextRequest,
+  ctx: TCtx
 ) => Promise<NextResponse | Response> | NextResponse | Response;
 
 function generateRequestId(): string {
@@ -91,5 +116,70 @@ export function createApiHandler<
   };
 }
 
+/**
+ * Immutable, type-safe middleware chain builder for Next.js App Router handlers.
+ * Each `.use(middleware)` returns a new builder with the middleware's return
+ * properties merged into `ctx`.
+ */
+export class ApiRouteBuilder<
+  TParams extends Record<string, string> = Record<string, string>,
+  TCtx = ApiRouteContext<TParams>,
+> {
+  private readonly middlewares: ApiMiddleware<
+    Record<string, unknown>,
+    Record<string, unknown> | void
+  >[];
+
+  constructor(
+    middlewares: ApiMiddleware<
+      Record<string, unknown>,
+      Record<string, unknown> | void
+    >[] = []
+  ) {
+    this.middlewares = middlewares;
+  }
+
+  use<TAdded extends Record<string, unknown> | void>(
+    middleware: ApiMiddleware<TCtx, TAdded>
+  ): ApiRouteBuilder<TParams, MergeContext<TCtx, TAdded>> {
+    return new ApiRouteBuilder<TParams, MergeContext<TCtx, TAdded>>([
+      ...this.middlewares,
+      middleware as unknown as ApiMiddleware<
+        Record<string, unknown>,
+        Record<string, unknown> | void
+      >,
+    ]);
+  }
+
+  handle(handler: ChainedRouteHandler<TCtx>) {
+    const chain = this.middlewares;
+    return createApiHandler<TParams>(async (req, baseCtx) => {
+      const resolvedParams = await baseCtx.params;
+      let ctx: Record<string, unknown> = {
+        params: resolvedParams,
+        requestId: baseCtx.requestId,
+        log: baseCtx.log,
+      };
+
+      for (const middleware of chain) {
+        const added = await middleware(req, ctx);
+        if (added && typeof added === "object") {
+          ctx = { ...ctx, ...added };
+        }
+      }
+
+      return handler(req, ctx as TCtx);
+    });
+  }
+}
+
+export function apiRoute<
+  TParams extends Record<string, string> = Record<string, string>,
+>(): ApiRouteBuilder<TParams, ApiRouteContext<TParams>> {
+  return new ApiRouteBuilder<TParams, ApiRouteContext<TParams>>();
+}
+
 export * from "./errors";
 export * from "./response";
+export * from "./middleware";
+export * from "./validate";

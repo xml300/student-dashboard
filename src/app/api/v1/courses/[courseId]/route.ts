@@ -1,14 +1,9 @@
-import {
-  createApiHandler,
-  apiSuccess,
-  NotFoundError,
-} from "@/lib/api/handler";
+import { apiRoute, apiSuccess, NotFoundError } from "@/lib/api/handler";
 import { getCourseApiOverview } from "@/data/queries/course";
 
-export const GET = createApiHandler<{ courseId: string }>(
-  async (_request, { params }) => {
-    const { courseId } = await params;
-    const overview = await getCourseApiOverview(courseId);
+export const GET = apiRoute<{ courseId: string }>().handle(
+  async (_req, { params }) => {
+    const overview = await getCourseApiOverview(params.courseId);
 
     if (!overview) {
       throw new NotFoundError("Course not found");

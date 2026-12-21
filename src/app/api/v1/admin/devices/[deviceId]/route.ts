@@ -1,9 +1,10 @@
 import { AuthorizedDevices } from "@/data/models/authorized-devices";
 import { getDeviceDetailExtras } from "@/data/queries/device";
 import {
-  createApiHandler,
+  apiRoute,
+  validateParams,
+  requirePositiveInt,
   apiSuccess,
-  BadRequestError,
   NotFoundError,
 } from "@/lib/api/handler";
 
@@ -15,14 +16,14 @@ interface NewActivity {
   category?: string;
 }
 
-export const GET = createApiHandler<{ deviceId: string }>(
-  async (_req, { params }) => {
-    const { deviceId } = await params;
-    if (!deviceId) {
-      throw new BadRequestError("Device ID required");
-    }
-
-    const device = await AuthorizedDevices.getById(Number(deviceId));
+export const GET = apiRoute<{ deviceId: string }>()
+  .use(
+    validateParams((params) => ({
+      deviceId: requirePositiveInt(params.deviceId, "deviceId", "Device ID required"),
+    }))
+  )
+  .handle(async (_req, { params }) => {
+    const device = await AuthorizedDevices.getById(params.deviceId);
     if (!device) {
       throw new NotFoundError("Device not found");
     }
@@ -58,5 +59,4 @@ export const GET = createApiHandler<{ deviceId: string }>(
       assignedCourses,
       recentActivity,
     });
-  }
-);
+  });

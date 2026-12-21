@@ -7,7 +7,9 @@ import {
   getLatestCourseSessionByCreatedAt,
 } from "@/data/queries/course";
 import {
-  createApiHandler,
+  apiRoute,
+  validateBody,
+  requireNumber,
   apiSuccess,
   NotFoundError,
 } from "@/lib/api/handler";
@@ -20,9 +22,9 @@ interface AttendanceRecord {
   time: Date | null;
 }
 
-export const GET = createApiHandler<{ courseId: string }>(
+export const GET = apiRoute<{ courseId: string }>().handle(
   async (_req, { params }) => {
-    const { courseId } = await params;
+    const { courseId } = params;
     const latestSession = await getLatestCourseSessionByCreatedAt(courseId);
 
     if (!latestSession) {
@@ -84,11 +86,18 @@ export const GET = createApiHandler<{ courseId: string }>(
   }
 );
 
-export const POST = createApiHandler<{ courseId: string }>(
-  async (req, { params }) => {
+export const POST = apiRoute<{ courseId: string }>()
+  .use(
+    validateBody((raw) => ({
+      studentId: requireNumber(raw, "studentId"),
+      sessionId: requireNumber(raw, "sessionId"),
+      attendanceRecord: requireNumber(raw, "attendanceRecord"),
+    }))
+  )
+  .handle(async (_req, { params, body }) => {
     const user = await getCurrentUser();
-    const { courseId } = await params;
-    const { studentId, sessionId, attendanceRecord } = await req.json();
+    const { courseId } = params;
+    const { studentId, sessionId, attendanceRecord } = body;
 
     const newRecord = await LectureSessions.markRecord(
       sessionId,
@@ -104,20 +113,26 @@ export const POST = createApiHandler<{ courseId: string }>(
     });
 
     return apiSuccess(newRecord, { status: 201 });
-  }
-);
-
-export const PATCH = createApiHandler(async (request) => {
-  const { recordId, attendanceRecord } = await request.json();
-
-  const record = await AttendanceRecords.getById(recordId);
-  if (!record) {
-    throw new NotFoundError("Record not found");
-  }
-
-  await AttendanceRecords.update(recordId, {
-    record: attendanceRecord,
   });
 
-  return apiSuccess({ message: "Edit Successful" });
-});
+export const PATCH = apiRoute()
+  .use(
+    validateBody((raw) => ({
+      recordId: requireNumber(raw, "recordId"),
+      attendanceRecord: requireNumber(raw, "attendanceRecord"),
+    }))
+  )
+  .handle(async (_req, { body }) => {
+    const { recordId, attendanceRecord } = body;
+
+    const record = await AttendanceRecords.getById(recordId);
+    if (!record) {
+      throw new NotFoundError("Record not found");
+    }
+
+    await AttendanceRecords.update(recordId, {
+      record: attendanceRecord,
+    });
+
+    return apiSuccess({ message: "Edit Successful" });
+  });

@@ -1,5 +1,8 @@
 import {
-  createApiHandler,
+  apiRoute,
+  validateParams,
+  validateBody,
+  requireString,
   apiSuccess,
   BadRequestError,
 } from "@/lib/api/handler";
@@ -8,15 +11,22 @@ const deviceMessages: {
   [deviceId: string]: { message: string; timestamp: number }[];
 } = {};
 
-export const POST = createApiHandler<{ deviceId: string }>(
-  async (req, { params }) => {
-    const { deviceId } = await params;
-    const body = await req.json();
+const requireDeviceId = validateParams((params: { deviceId: string }) => {
+  if (!params.deviceId) {
+    throw new BadRequestError("Device ID required");
+  }
+  return { deviceId: params.deviceId };
+});
 
-    if (!deviceId || !body?.message) {
-      throw new BadRequestError("Device ID and message required");
-    }
-
+export const POST = apiRoute<{ deviceId: string }>()
+  .use(requireDeviceId)
+  .use(
+    validateBody((raw) => ({
+      message: requireString(raw, "message", "Device ID and message required"),
+    }))
+  )
+  .handle(async (_req, { params, body }) => {
+    const { deviceId } = params;
     if (!deviceMessages[deviceId]) deviceMessages[deviceId] = [];
     deviceMessages[deviceId].push({
       message: body.message,
@@ -24,16 +34,12 @@ export const POST = createApiHandler<{ deviceId: string }>(
     });
 
     return apiSuccess({ queued: true });
-  }
-);
+  });
 
-export const GET = createApiHandler<{ deviceId: string }>(
-  async (_req, { params }) => {
-    const { deviceId } = await params;
-    if (!deviceId) {
-      throw new BadRequestError("Device ID required");
-    }
-
+export const GET = apiRoute<{ deviceId: string }>()
+  .use(requireDeviceId)
+  .handle(async (_req, { params }) => {
+    const { deviceId } = params;
     const now = Date.now();
     const allMessages = deviceMessages[deviceId] || [];
     const validMessages = allMessages.filter((m) => now - m.timestamp <= 30000);
@@ -41,5 +47,4 @@ export const GET = createApiHandler<{ deviceId: string }>(
 
     deviceMessages[deviceId] = validMessages;
     return apiSuccess({ messages });
-  }
-);
+  });

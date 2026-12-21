@@ -1,12 +1,12 @@
-import { createApiHandler, apiSuccess } from "@/lib/api/handler";
+import { apiRoute, apiSuccess } from "@/lib/api/handler";
 import {
   getCourseAttendanceWithStudents,
   getCourseSessionsDesc,
 } from "@/data/queries/course";
 
-export const GET = createApiHandler<{ courseId: string }>(
+export const GET = apiRoute<{ courseId: string }>().handle(
   async (_req, { params }) => {
-    const { courseId } = await params;
+    const { courseId } = params;
 
     const sessions = await getCourseSessionsDesc(courseId);
 

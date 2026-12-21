@@ -1,13 +1,11 @@
 import { NextResponse } from "next/server";
 import { createCanvas } from "canvas";
-import { getCurrentUser } from "@/lib/auth";
 import { Activities } from "@/data/models/activities";
 import { AuthorizedDevices } from "@/data/models/authorized-devices";
 import {
-  createApiHandler,
+  studentRoute,
   apiSuccess,
   AppError,
-  ForbiddenError,
   NotFoundError,
 } from "@/lib/api/handler";
 
@@ -46,13 +44,7 @@ function buildDeviceTokenImage(uuid: string): string {
  * Read-only check for the student's currently authorized device.
  * Does NOT implicitly authorize a device.
  */
-export const GET = createApiHandler(async (request) => {
-  const user = await getCurrentUser();
-
-  if (!user || !user.studentId) {
-    throw new ForbiddenError("Forbidden");
-  }
-
+export const GET = studentRoute().handle(async (request, { user }) => {
   const [existingDevice] = await AuthorizedDevices.getByUserId(user.id);
 
   if (!existingDevice) {
@@ -84,13 +76,7 @@ export const GET = createApiHandler(async (request) => {
  * Explicit action to authorize the student's current device.
  * Infers device type ("Phone" | "Laptop") from request User-Agent headers.
  */
-export const POST = createApiHandler(async (request) => {
-  const user = await getCurrentUser();
-
-  if (!user || !user.studentId) {
-    throw new ForbiddenError("Forbidden");
-  }
-
+export const POST = studentRoute().handle(async (request, { user }) => {
   const [existingDevice] = await AuthorizedDevices.getByUserId(user.id);
   if (existingDevice) {
     const etag = existingDevice.authorizedAt
@@ -144,13 +130,7 @@ export const POST = createApiHandler(async (request) => {
   );
 });
 
-export const DELETE = createApiHandler(async () => {
-  const user = await getCurrentUser();
-
-  if (!user || !user.studentId) {
-    throw new ForbiddenError("Forbidden");
-  }
-
+export const DELETE = studentRoute().handle(async (_req, { user }) => {
   const deleted = await AuthorizedDevices.deleteByUserId(user.id);
 
   if (deleted.length === 0) {

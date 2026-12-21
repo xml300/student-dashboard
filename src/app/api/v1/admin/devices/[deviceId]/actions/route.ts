@@ -1,21 +1,34 @@
 import {
-  createApiHandler,
+  apiRoute,
+  validateParams,
+  validateBody,
+  oneOf,
   apiSuccess,
   BadRequestError,
 } from "@/lib/api/handler";
 
-export const POST = createApiHandler<{ deviceId: string }>(
-  async (req, { params }) => {
-    const { deviceId } = await params;
-    const body = await req.json();
+const DEVICE_ACTIONS = ["ping", "restart", "edit", "delete"] as const;
 
-    if (!deviceId) {
-      throw new BadRequestError("Device ID required");
-    }
-    if (!body || !body.action) {
-      throw new BadRequestError("Action required");
-    }
-
+export const POST = apiRoute<{ deviceId: string }>()
+  .use(
+    validateParams((params) => {
+      if (!params.deviceId) {
+        throw new BadRequestError("Device ID required");
+      }
+      return { deviceId: params.deviceId };
+    })
+  )
+  .use(
+    validateBody((raw) => {
+      if (!raw.action) {
+        throw new BadRequestError("Action required");
+      }
+      return {
+        action: oneOf(raw.action, DEVICE_ACTIONS, "Unknown action"),
+      };
+    })
+  )
+  .handle(async (_req, { body }) => {
     switch (body.action) {
       case "ping":
         return apiSuccess({ message: "Ping sent successfully!" });
@@ -25,8 +38,5 @@ export const POST = createApiHandler<{ deviceId: string }>(
         return apiSuccess({ message: "Device details updated." });
       case "delete":
         return apiSuccess({ message: "Device deleted." });
-      default:
-        throw new BadRequestError("Unknown action");
     }
-  }
-);
+  });

@@ -1,22 +1,7 @@
 import { Courses } from "@/data/models/courses";
-import { getCurrentUser } from "@/lib/auth"
-import { NextResponse } from "next/server";
+import { studentRoute, apiSuccess } from "@/lib/api/handler";
 
-export async function GET() {
-    const user = await getCurrentUser();
-    if(!user || !user.studentId){
-        return NextResponse.json({
-            success: false,
-            error: {
-                code: 403,
-                message: "Forbidden"
-            }
-        }, {status: 403});
-    }
-    
-    const courses = await Courses.getByStudentId(user.studentId); 
-    return NextResponse.json({
-        success: true,
-        data: courses
-    });
-}
+export const GET = studentRoute().handle(async (_req, { user }) => {
+  const courses = await Courses.getByStudentId(user.studentId);
+  return apiSuccess(courses);
+});

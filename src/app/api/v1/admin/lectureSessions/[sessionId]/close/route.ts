@@ -1,31 +1,24 @@
-import { getCurrentUser } from "@/lib/auth";
 import { Activities } from "@/data/models/activities";
 import { LectureSessions } from "@/data/models/lecture-sessions";
 import { Lecturers } from "@/data/models/lecturers";
 import { UserRole } from "@/types/auth";
 import {
-  createApiHandler,
+  authRoute,
+  validateParams,
+  requirePositiveInt,
   apiSuccess,
-  BadRequestError,
   ForbiddenError,
   NotFoundError,
-  UnauthorizedError,
 } from "@/lib/api/handler";
 
-export const POST = createApiHandler<{ sessionId: string }>(
-  async (_req, { params }) => {
-    const user = await getCurrentUser();
-    if (!user) {
-      throw new UnauthorizedError("Unauthorized");
-    }
-
-    const { sessionId } = await params;
-    const parsedSessionId = Number(sessionId);
-    if (!Number.isInteger(parsedSessionId) || parsedSessionId <= 0) {
-      throw new BadRequestError("Invalid sessionId");
-    }
-
-    const session = await LectureSessions.getById(parsedSessionId);
+export const POST = authRoute<{ sessionId: string }>()
+  .use(
+    validateParams((params) => ({
+      sessionId: requirePositiveInt(params.sessionId, "sessionId"),
+    }))
+  )
+  .handle(async (_req, { user, params }) => {
+    const session = await LectureSessions.getById(params.sessionId);
     if (!session) {
       throw new NotFoundError("Lecture session not found");
     }
@@ -79,5 +72,4 @@ export const POST = createApiHandler<{ sessionId: string }>(
       endedAt: updated.endedAt,
       alreadyClosed: false,
     });
-  }
-);
+  });

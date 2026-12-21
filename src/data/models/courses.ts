@@ -1,6 +1,6 @@
 import { eq, getTableColumns } from "drizzle-orm";
 import { db } from "../db";
-import { Course, courseAssignments, courses, studentEnrollments } from "../db/schema";
+import { Course, courseAssignments, courses, NewCourse, studentEnrollments } from "../db/schema";
 
 
 export const Courses = {
@@ -20,7 +20,7 @@ export const Courses = {
         .where(eq(studentEnrollments.studentId, studentId));
         return sCourses.map(c => c.courses);
     },
-    create: async (data: typeof courses.$inferInsert) => {
+    create: async (data: NewCourse) => {
         const [newCourse] = await db.insert(courses).values(data).returning();
         return newCourse;
     },

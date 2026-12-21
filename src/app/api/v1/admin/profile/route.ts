@@ -1,4 +1,3 @@
-import { getCurrentUserRequired } from "@/lib/auth";
 import { Activities } from "@/data/models/activities";
 import { Lecturers } from "@/data/models/lecturers";
 import { Users } from "@/data/models/users";
@@ -7,21 +6,16 @@ import { LectureSessions } from "@/data/models/lecture-sessions";
 import { getCourseEnrollmentIds } from "@/data/queries/course";
 import { getRecentSessionsForCourses } from "@/data/queries/profile";
 import {
-  createApiHandler,
+  lecturerRoute,
+  validateBody,
+  requireString,
   apiSuccess,
   NotFoundError,
 } from "@/lib/api/handler";
 
-export const GET = createApiHandler(async () => {
-  const userSession = await getCurrentUserRequired();
-  const lecturerId = userSession.lecturerId;
-  const userId = userSession.id;
-
-  if (!lecturerId) {
-    throw new NotFoundError("No Lecturer Assigned");
-  }
+export const GET = lecturerRoute().handle(async (_req, { user: userSession }) => {
+  const { lecturerId, id: userId } = userSession;
   const user = await Users.getById(userId);
-
   const courseRows = await Lecturers.getCourses(lecturerId);
 
   const coursesData = await Promise.all(
@@ -73,31 +67,32 @@ export const GET = createApiHandler(async () => {
   });
 });
 
-export const PATCH = createApiHandler(async (request) => {
-  const userSession = await getCurrentUserRequired();
-  const lecturerId = userSession.lecturerId;
-  const { name } = await request.json();
+export const PATCH = lecturerRoute()
+  .use(
+    validateBody((raw) => ({
+      name: requireString(raw, "name", "Name is required"),
+    }))
+  )
+  .handle(async (_req, { user: userSession, body }) => {
+    const { lecturerId } = userSession;
+    const { name } = body;
 
-  if (!lecturerId) {
-    throw new NotFoundError("No Lecturer Assigned");
-  }
+    const lecturer = await Lecturers.getById(lecturerId);
+    if (!lecturer) {
+      throw new NotFoundError("Lecturer not found");
+    }
 
-  const lecturer = await Lecturers.getById(lecturerId);
-  if (!lecturer) {
-    throw new NotFoundError("Lecturer not found");
-  }
+    await Users.update(userSession.id, {
+      username: name,
+    });
 
-  await Users.update(userSession.id, {
-    username: name,
+    await Activities.create({
+      userId: userSession.id,
+      category: "User Management",
+      action: "Profile updated",
+      affectedItem: lecturerId.toString(),
+      details: `Lecturer ${lecturerId} profile updated.`,
+    });
+
+    return apiSuccess({ message: "Profile updated successfully" });
   });
-
-  await Activities.create({
-    userId: userSession.id,
-    category: "User Management",
-    action: "Profile updated",
-    affectedItem: lecturerId.toString(),
-    details: `Lecturer ${lecturerId} profile updated.`,
-  });
-
-  return apiSuccess({ message: "Profile updated successfully" });
-});

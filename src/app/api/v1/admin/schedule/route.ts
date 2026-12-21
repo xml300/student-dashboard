@@ -1,12 +1,17 @@
 import { LectureSessions } from "@/data/models/lecture-sessions";
 import { getAdminScheduleApiRows } from "@/data/queries/schedule";
 import {
-  createApiHandler,
+  apiRoute,
+  validateBody,
+  requireString,
+  requireNumber,
+  optionalString,
+  optionalNumber,
   apiSuccess,
   BadRequestError,
 } from "@/lib/api/handler";
 
-export const GET = createApiHandler(async () => {
+export const GET = apiRoute().handle(async () => {
   const schedule = await getAdminScheduleApiRows();
 
   const formatted = schedule.map((event) => ({
@@ -20,41 +25,59 @@ export const GET = createApiHandler(async () => {
   return apiSuccess(formatted);
 });
 
-export const POST = createApiHandler(async (req) => {
-  const { courseId, sessionDatetime, duration } = await req.json();
-  if (!courseId || !sessionDatetime || !duration) {
-    throw new BadRequestError("Missing required fields");
-  }
+export const POST = apiRoute()
+  .use(
+    validateBody((raw) => {
+      if (!raw.courseId || !raw.sessionDatetime || !raw.duration) {
+        throw new BadRequestError("Missing required fields");
+      }
+      return {
+        courseId: requireString(raw, "courseId", "Missing required fields"),
+        sessionDatetime: requireString(
+          raw,
+          "sessionDatetime",
+          "Missing required fields"
+        ),
+        duration: requireNumber(raw, "duration", "Missing required fields"),
+        status: optionalString(raw, "status") ?? "scheduled",
+      };
+    })
+  )
+  .handle(async (_req, { body }) => {
+    const newSession = await LectureSessions.create({
+      courseCode: body.courseId,
+      startedAt: new Date(body.sessionDatetime),
+      duration: body.duration,
+      status: body.status,
+    });
 
-  const newSession = await LectureSessions.create({
-    courseCode: courseId,
-    startedAt: new Date(sessionDatetime),
-    duration,
+    return apiSuccess(newSession, { status: 201 });
   });
 
-  return apiSuccess(newSession, { status: 201 });
-});
+export const PUT = apiRoute()
+  .use(
+    validateBody((raw) => ({
+      sessionId: requireNumber(raw, "sessionId", "Missing sessionId"),
+      sessionDatetime: optionalString(raw, "sessionDatetime"),
+      duration: optionalNumber(raw, "duration"),
+    }))
+  )
+  .handle(async (_req, { body }) => {
+    const updatedSession = await LectureSessions.update(body.sessionId, {
+      startedAt: body.sessionDatetime ? new Date(body.sessionDatetime) : undefined,
+      duration: body.duration,
+    });
 
-export const PUT = createApiHandler(async (req) => {
-  const { sessionId, sessionDatetime, duration } = await req.json();
-  if (!sessionId) {
-    throw new BadRequestError("Missing sessionId");
-  }
-
-  const updatedSession = await LectureSessions.update(sessionId, {
-    startedAt: new Date(sessionDatetime),
-    duration,
+    return apiSuccess(updatedSession);
   });
 
-  return apiSuccess(updatedSession);
-});
-
-export const DELETE = createApiHandler(async (req) => {
-  const { sessionId } = await req.json();
-  if (!sessionId) {
-    throw new BadRequestError("Missing sessionId");
-  }
-
-  await LectureSessions.delete(sessionId);
-  return apiSuccess({ deleted: true });
-});
+export const DELETE = apiRoute()
+  .use(
+    validateBody((raw) => ({
+      sessionId: requireNumber(raw, "sessionId", "Missing sessionId"),
+    }))
+  )
+  .handle(async (_req, { body }) => {
+    await LectureSessions.delete(body.sessionId);
+    return apiSuccess({ deleted: true });
+  });

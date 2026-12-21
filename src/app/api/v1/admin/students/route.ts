@@ -1,7 +1,7 @@
-import { createApiHandler, apiSuccess } from "@/lib/api/handler";
+import { apiRoute, apiSuccess } from "@/lib/api/handler";
 import { getAllStudentsSummary } from "@/data/queries/student";
 
-export const GET = createApiHandler(async () => {
+export const GET = apiRoute().handle(async () => {
   const allStudents = await getAllStudentsSummary();
   return apiSuccess(allStudents);
 });

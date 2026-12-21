@@ -1,20 +1,10 @@
-import { getCurrentUser } from "@/lib/auth";
 import { Students } from "@/data/models/students";
 import { AuthorizedDevices } from "@/data/models/authorized-devices";
 import { getStudentDashboardSummary } from "@/data/queries/student";
-import {
-  createApiHandler,
-  apiSuccess,
-  ForbiddenError,
-  NotFoundError,
-} from "@/lib/api/handler";
+import { studentRoute, apiSuccess, NotFoundError } from "@/lib/api/handler";
 
-export const GET = createApiHandler(async () => {
-  const user = await getCurrentUser();
-  if (!user || !user.studentId) {
-    throw new ForbiddenError("Forbidden");
-  }
-  const studentId = user.studentId;
+export const GET = studentRoute().handle(async (_req, { user }) => {
+  const { studentId } = user;
 
   const student = await Students.getByUserId(user.id);
   if (!student) {
@@ -22,7 +12,12 @@ export const GET = createApiHandler(async () => {
   }
 
   const [
-    { totalClasses: total, attendedClasses: attended, upcomingSessions, attendanceHistory },
+    {
+      totalClasses: total,
+      attendedClasses: attended,
+      upcomingSessions,
+      attendanceHistory,
+    },
     authorizedDevices,
   ] = await Promise.all([
     getStudentDashboardSummary(studentId),

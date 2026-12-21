@@ -1,7 +1,7 @@
-import { createApiHandler, apiSuccess } from "@/lib/api/handler";
+import { apiRoute, apiSuccess } from "@/lib/api/handler";
 import { getAdminDashboardApiSummary } from "@/data/queries/admin-dashboard";
 
-export const GET = createApiHandler(async () => {
+export const GET = apiRoute().handle(async () => {
   const summary = await getAdminDashboardApiSummary();
 
   return apiSuccess({

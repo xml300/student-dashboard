@@ -1,5 +1,7 @@
 import {
-  createApiHandler,
+  apiRoute,
+  validateParams,
+  validateBody,
   apiSuccess,
   BadRequestError,
 } from "@/lib/api/handler";
@@ -8,17 +10,28 @@ const deviceResponses: {
   [deviceId: string]: { response: string[]; timestamp: number }[];
 } = {};
 
-export const POST = createApiHandler<{ deviceId: string }>(
-  async (req, { params }) => {
-    const { deviceId } = await params;
-    const { response } = await req.json();
+const requireDeviceId = validateParams((params: { deviceId: string }) => {
+  if (!params.deviceId) {
+    throw new BadRequestError("Device ID required");
+  }
+  return { deviceId: params.deviceId };
+});
 
-    if (!deviceId || !response) {
-      throw new BadRequestError("Device ID and response required");
-    }
+export const POST = apiRoute<{ deviceId: string }>()
+  .use(requireDeviceId)
+  .use(
+    validateBody((raw) => {
+      if (!Array.isArray(raw.response)) {
+        throw new BadRequestError("Device ID and response required");
+      }
+      return { response: raw.response as string[][] };
+    })
+  )
+  .handle(async (_req, { params, body }) => {
+    const { deviceId } = params;
 
     if (!deviceResponses[deviceId]) deviceResponses[deviceId] = [];
-    for (const res of response) {
+    for (const res of body.response) {
       deviceResponses[deviceId].push({
         response: res,
         timestamp: Date.now(),
@@ -26,16 +39,12 @@ export const POST = createApiHandler<{ deviceId: string }>(
     }
 
     return apiSuccess({ recorded: true });
-  }
-);
+  });
 
-export const GET = createApiHandler<{ deviceId: string }>(
-  async (_req, { params }) => {
-    const { deviceId } = await params;
-    if (!deviceId) {
-      throw new BadRequestError("Device ID required");
-    }
-
+export const GET = apiRoute<{ deviceId: string }>()
+  .use(requireDeviceId)
+  .handle(async (_req, { params }) => {
+    const { deviceId } = params;
     const now = Date.now();
     const allResponses = deviceResponses[deviceId] || [];
     const validResponses = allResponses.filter(
@@ -45,5 +54,4 @@ export const GET = createApiHandler<{ deviceId: string }>(
     deviceResponses[deviceId] = validResponses;
 
     return apiSuccess({ responses });
-  }
-);
+  });

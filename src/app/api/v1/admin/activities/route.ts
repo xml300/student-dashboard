@@ -1,7 +1,7 @@
 import { Activities } from "@/data/models/activities";
-import { createApiHandler, apiSuccess } from "@/lib/api/handler";
+import { apiRoute, apiSuccess } from "@/lib/api/handler";
 
-export const GET = createApiHandler(async () => {
+export const GET = apiRoute().handle(async () => {
   const activities = await Activities.get();
   return apiSuccess(activities);
 });

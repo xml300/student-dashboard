@@ -1,71 +1,76 @@
 import { Courses } from "@/data/models/courses";
-import { getCurrentUser } from "@/lib/auth";
 import { Activities } from "@/data/models/activities";
 import { Lecturers } from "@/data/models/lecturers";
 import {
-  createApiHandler,
+  lecturerRoute,
+  validateBody,
+  requireString,
+  requireNumber,
+  optionalString,
   apiSuccess,
-  UnauthorizedError,
   BadRequestError,
   ConflictError,
 } from "@/lib/api/handler";
 
-export const GET = createApiHandler(async () => {
-  const user = await getCurrentUser();
-  if (!user || !user.lecturerId) {
-    throw new UnauthorizedError("No Lecturer Assigned");
-  }
-
+export const GET = lecturerRoute().handle(async (_req, { user }) => {
   const coursesList = await Courses.getByLecturerId(user.lecturerId);
   return apiSuccess(coursesList);
 });
 
-export const POST = createApiHandler(async (req) => {
-  const user = await getCurrentUser();
-  if (!user || !user.lecturerId) {
-    throw new UnauthorizedError("No Lecturer Assigned");
-  }
+export const POST = lecturerRoute()
+  .use(
+    validateBody((raw) => {
+      if (!raw.name || !raw.code || !raw.desc) {
+        throw new BadRequestError("Missing required fields");
+      }
+      return {
+        name: requireString(raw, "name", "Missing required fields"),
+        code: requireString(raw, "code", "Missing required fields"),
+        desc: requireString(raw, "desc", "Missing required fields"),
+        unit: requireNumber(raw, "unit", "Invalid or missing unit"),
+        semester: requireNumber(raw, "semester", "Invalid or missing semester"),
+        status: optionalString(raw, "status") ?? "active",
+      };
+    })
+  )
+  .handle(async (_req, { user, body }) => {
+    const { name, code, desc, unit, semester, status } = body;
 
-  const { name, code, desc, unit, semester, status } = await req.json();
-  if (!name || !code || !desc) {
-    throw new BadRequestError("Missing required fields");
-  }
+    const existing = await Courses.getByCode(code);
+    if (existing) {
+      throw new ConflictError("Course already exists");
+    }
 
-  const existing = await Courses.getByCode(code);
-  if (existing) {
-    throw new ConflictError("Course already exists");
-  }
+    const course = await Courses.create({
+      name,
+      code,
+      desc,
+      unit,
+      status,
+      semester,
+    });
 
-  const course = await Courses.create({
-    name,
-    code,
-    desc,
-    unit,
-    status,
-    semester,
-  });
+    await Activities.create({
+      userId: user.id,
+      category: "Course Management",
+      action: "Created new course",
+      affectedItem: code,
+      details: `Course '${name}' created by lecturer ${user.lecturerId}`,
+    });
 
-  await Activities.create({
-    userId: user.id,
-    category: "Course Management",
-    action: "Created new course",
-    affectedItem: code,
-    details: `Course '${name}' created by lecturer ${user.lecturerId}`,
-  });
+    await Lecturers.assignCourse(user.lecturerId, course.code);
 
-  await Lecturers.assignCourse(user.lecturerId, course.code);
-
-  return apiSuccess(
-    {
-      course: {
-        name,
-        code,
-        description: desc,
-        credits: unit,
-        status,
-        semester,
+    return apiSuccess(
+      {
+        course: {
+          name,
+          code,
+          description: desc,
+          credits: unit,
+          status,
+          semester,
+        },
       },
-    },
-    { status: 201 }
-  );
-});
+      { status: 201 }
+    );
+  });
