@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Pagination from "@/components/admin/Pagination";
 import { api } from "@/lib/api";
+import { MODULES } from "@/lib/features";
 import { isSessionOpen } from "@/lib/sessions";
 import type {
   AdminLectureSessionClosePostResponse,
@@ -327,20 +328,32 @@ export default function AttendanceClient({
   return (
     <div className="space-y-6">
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Link
-          href="/admin/courses"
-          className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] hover:text-primary ledger-motion"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Courses
-        </Link>
-        <ChevronRight className="h-3.5 w-3.5" />
-        <Link
-          href={`/admin/courses/${courseCodeEncoded}`}
-          className="font-mono-tabular inline-flex items-center min-h-[44px] sm:min-h-[36px] hover:text-primary ledger-motion"
-        >
-          {course.code}
-        </Link>
+        {MODULES.courses ? (
+          <>
+            <Link
+              href="/admin/courses"
+              className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] hover:text-primary ledger-motion"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Courses
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5" />
+            <Link
+              href={`/admin/courses/${courseCodeEncoded}`}
+              className="font-mono-tabular inline-flex items-center min-h-[44px] sm:min-h-[36px] hover:text-primary ledger-motion"
+            >
+              {course.code}
+            </Link>
+          </>
+        ) : (
+          <Link
+            href="/admin"
+            className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] hover:text-primary ledger-motion"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Overview
+          </Link>
+        )}
         <ChevronRight className="h-3.5 w-3.5" />
         <span className="text-foreground font-medium">Attendance</span>
       </nav>
@@ -395,12 +408,14 @@ export default function AttendanceClient({
               Add an active authorized device before opening an attendance window for this course.
             </span>
           </div>
-          <Link
-            href="/admin/devices"
-            className="btn-secondary shrink-0 min-h-[40px] text-xs"
-          >
-            Manage Devices
-          </Link>
+          {MODULES.devices && (
+            <Link
+              href="/admin/devices"
+              className="btn-secondary shrink-0 min-h-[40px] text-xs"
+            >
+              Manage Devices
+            </Link>
+          )}
         </div>
       )}
 
@@ -559,12 +574,12 @@ export default function AttendanceClient({
                 <Radio className="h-4 w-4" />
                 {creating ? "Initiating..." : "Initiate Lecture Session"}
               </button>
-            ) : (
+            ) : MODULES.devices ? (
               <Link href="/admin/devices" className="btn-primary min-h-[44px]">
                 <Smartphone className="h-4 w-4" />
                 Add Authorized Device
               </Link>
-            )
+            ) : undefined
           }
         />
       ) : (

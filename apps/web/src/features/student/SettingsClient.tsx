@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "@/lib/theme";
 import { useAuth } from "@/lib/auth";
+import { MODULES } from "@/lib/features";
 import {
   Bell,
   Check,
@@ -162,87 +163,105 @@ export default function SettingsClient({
       </section>
 
       {/* Check-in & Notification Preferences */}
-      <section className="ledger-surface overflow-hidden">
-        <div className="px-5 py-4 border-b border-border bg-surface-muted">
-          <h2 className="font-display text-lg font-medium text-foreground">
-            Notifications &amp; Check-In
-          </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Local display preferences for reminders and Bluetooth guidance
-          </p>
-        </div>
+      {(() => {
+        const prefItems = [
+          ...(MODULES.schedule || MODULES.attendance
+            ? [
+                {
+                  key: "sessionReminders" as const,
+                  icon: Bell,
+                  title: "Session reminders",
+                  desc: "Highlight upcoming lecture windows on your dashboard and timetable.",
+                },
+              ]
+            : []),
+          ...(MODULES.attendance
+            ? [
+                {
+                  key: "lowAttendanceAlerts" as const,
+                  icon: Bell,
+                  title: "Threshold warnings",
+                  desc: "Flag courses dropping below the 75% attendance requirement.",
+                },
+              ]
+            : []),
+          ...(MODULES.attendance && MODULES.devices
+            ? [
+                {
+                  key: "bleCheckInTips" as const,
+                  icon: Radio,
+                  title: "BLE verification guidance",
+                  desc: "Display Bluetooth proximity instructions before scanning for beacons.",
+                },
+              ]
+            : []),
+        ];
 
-        <div className="divide-y divide-border">
-          {(
-            [
-              {
-                key: "sessionReminders" as const,
-                icon: Bell,
-                title: "Session reminders",
-                desc: "Highlight upcoming lecture windows on your dashboard and timetable.",
-              },
-              {
-                key: "lowAttendanceAlerts" as const,
-                icon: Bell,
-                title: "Threshold warnings",
-                desc: "Flag courses dropping below the 75% attendance requirement.",
-              },
-              {
-                key: "bleCheckInTips" as const,
-                icon: Radio,
-                title: "BLE verification guidance",
-                desc: "Display Bluetooth proximity instructions before scanning for beacons.",
-              },
-            ] as const
-          ).map((item) => {
-            const Icon = item.icon;
-            const checked = prefs[item.key];
-            return (
-              <label
-                key={item.key}
-                className="flex min-h-[64px] items-center justify-between gap-4 px-5 py-3.5 hover:bg-surface-muted/40 ledger-motion cursor-pointer"
+        if (prefItems.length === 0) return null;
+
+        return (
+          <section className="ledger-surface overflow-hidden">
+            <div className="px-5 py-4 border-b border-border bg-surface-muted">
+              <h2 className="font-display text-lg font-medium text-foreground">
+                Notifications &amp; Check-In
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Local display preferences for reminders and Bluetooth guidance
+              </p>
+            </div>
+
+            <div className="divide-y divide-border">
+              {prefItems.map((item) => {
+                const Icon = item.icon;
+                const checked = prefs[item.key];
+                return (
+                  <label
+                    key={item.key}
+                    className="flex min-h-[64px] items-center justify-between gap-4 px-5 py-3.5 hover:bg-surface-muted/40 ledger-motion cursor-pointer"
+                  >
+                    <div className="flex items-start gap-3 min-w-0">
+                      <Icon
+                        className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <span className="text-sm font-medium text-foreground block">
+                          {item.title}
+                        </span>
+                        <span className="text-xs text-muted-foreground block mt-0.5">
+                          {item.desc}
+                        </span>
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) =>
+                        setPrefs((prev) => ({
+                          ...prev,
+                          [item.key]: e.target.checked,
+                        }))
+                      }
+                      className="h-5 w-5 rounded-[4px] border-border-strong accent-primary shrink-0 cursor-pointer"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="px-5 py-4 border-t border-border bg-surface-muted/40 flex justify-end">
+              <button
+                type="button"
+                onClick={handleSave}
+                className="btn-primary inline-flex min-h-[44px] items-center justify-center gap-2 w-full sm:w-auto"
               >
-                <div className="flex items-start gap-3 min-w-0">
-                  <Icon
-                    className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5"
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0">
-                    <span className="text-sm font-medium text-foreground block">
-                      {item.title}
-                    </span>
-                    <span className="text-xs text-muted-foreground block mt-0.5">
-                      {item.desc}
-                    </span>
-                  </div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={(e) =>
-                    setPrefs((prev) => ({
-                      ...prev,
-                      [item.key]: e.target.checked,
-                    }))
-                  }
-                  className="h-5 w-5 rounded-[4px] border-border-strong accent-primary shrink-0 cursor-pointer"
-                />
-              </label>
-            );
-          })}
-        </div>
-
-        <div className="px-5 py-4 border-t border-border bg-surface-muted/40 flex justify-end">
-          <button
-            type="button"
-            onClick={handleSave}
-            className="btn-primary inline-flex min-h-[44px] items-center justify-center gap-2 w-full sm:w-auto"
-          >
-            <Check className="h-4 w-4" aria-hidden="true" />
-            <span>Save Preferences</span>
-          </button>
-        </div>
-      </section>
+                <Check className="h-4 w-4" aria-hidden="true" />
+                <span>Save Preferences</span>
+              </button>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Account Summary & Session */}
       <section className="ledger-surface overflow-hidden">

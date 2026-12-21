@@ -10,6 +10,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { MODULES } from "@/lib/features";
 import { ComplianceBar, StatusBadge } from "@/components/CivicPrimitives";
 import { cn } from "@/lib/utils";
 
@@ -111,13 +112,15 @@ export default function StaffCourseClaimPanel({
                   ? "Your account has authorized hardware ready for classroom check-ins."
                   : "Register a phone or laptop to host classroom verification sessions."}
               </p>
-              <Link
-                href="/admin/devices"
-                className="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1 text-xs font-medium text-primary hover:underline"
-              >
-                <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Manage devices</span>
-              </Link>
+              {MODULES.devices && (
+                <Link
+                  href="/admin/devices"
+                  className="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1 text-xs font-medium text-primary hover:underline"
+                >
+                  <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Manage devices</span>
+                </Link>
+              )}
             </div>
           </li>
 

@@ -4,6 +4,7 @@ import { ArrowRight, CalendarClock, Plus } from "lucide-react";
 import type { CourseDisplay } from "@attendiq/shared";
 import Pagination from "@/components/admin/Pagination";
 import { StatusBadge, EmptyState } from "@/components/CivicPrimitives";
+import { MODULES } from "@/lib/features";
 
 function formatDateSafe(value: unknown): string {
   if (!value) return "N/A";
@@ -40,13 +41,15 @@ const SessionsTab = ({ course }: { course: CourseDisplay }) => {
         <h2 className="font-display text-lg font-medium text-foreground">
           Course Sessions ({sessions.length})
         </h2>
-        <Link
-          href={`/admin/courses/${courseCode}/attendance`}
-          className="btn-primary min-h-[44px] self-start sm:self-auto"
-        >
-          <Plus className="h-4 w-4" />
-          Start / Manage Session
-        </Link>
+        {MODULES.attendance && (
+          <Link
+            href={`/admin/courses/${courseCode}/attendance`}
+            className="btn-primary min-h-[44px] self-start sm:self-auto"
+          >
+            <Plus className="h-4 w-4" />
+            Start / Manage Session
+          </Link>
+        )}
       </div>
 
       {sessions.length === 0 ? (
@@ -66,7 +69,9 @@ const SessionsTab = ({ course }: { course: CourseDisplay }) => {
                   <th scope="col" className="py-3 px-4 text-left">Date</th>
                   <th scope="col" className="py-3 px-4 text-center">Attendees</th>
                   <th scope="col" className="py-3 px-4 text-center">Attendance Rate</th>
-                  <th scope="col" className="py-3 px-4 text-right">Report</th>
+                  {MODULES.attendance && (
+                    <th scope="col" className="py-3 px-4 text-right">Report</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -87,15 +92,17 @@ const SessionsTab = ({ course }: { course: CourseDisplay }) => {
                     <td className="py-3 px-4 text-center">
                       {getRateBadge(session.rate)}
                     </td>
-                    <td className="py-3 px-4 text-right">
-                      <Link
-                        href={`/admin/courses/${courseCode}/sessions/${session.id}`}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                      >
-                        View report
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
-                    </td>
+                    {MODULES.attendance && (
+                      <td className="py-3 px-4 text-right">
+                        <Link
+                          href={`/admin/courses/${courseCode}/sessions/${session.id}`}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                        >
+                          View report
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -116,13 +123,15 @@ const SessionsTab = ({ course }: { course: CourseDisplay }) => {
                     {formatDateSafe(session.sessionDatetime ?? session.date)} ·{" "}
                     {session.attendees ?? 0}/{session.totalStudents ?? 0}
                   </span>
-                  <Link
-                    href={`/admin/courses/${courseCode}/sessions/${session.id}`}
-                    className="inline-flex items-center gap-1 min-h-[44px] px-2 font-medium text-primary hover:underline"
-                  >
-                    Report
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
+                  {MODULES.attendance && (
+                    <Link
+                      href={`/admin/courses/${courseCode}/sessions/${session.id}`}
+                      className="inline-flex items-center gap-1 min-h-[44px] px-2 font-medium text-primary hover:underline"
+                    >
+                      Report
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  )}
                 </div>
               </div>
             ))}

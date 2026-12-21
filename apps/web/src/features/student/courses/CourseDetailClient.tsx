@@ -2,6 +2,7 @@ import Link from "@/components/Link";
 import { ArrowLeft, ChevronRight, Radio } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge } from "@/components/CivicPrimitives";
+import { MODULES } from "@/lib/features";
 import OverviewTab, { type StudentCourseOverview } from "./tabs/OverviewTab";
 import AttendanceRecordsTab, {
   type StudentAttendanceRecordItem,
@@ -52,7 +53,7 @@ export default function CourseDetailClient({
               {course.courseCode}
             </span>
             <StatusBadge
-              status={liveSessionId ? "live" : course.status}
+              status={MODULES.attendance && liveSessionId ? "live" : course.status}
               size="sm"
             />
             <span className="font-mono-tabular text-xs text-muted-foreground">
@@ -66,7 +67,7 @@ export default function CourseDetailClient({
           </h1>
         </div>
 
-        {liveSessionId && (
+        {MODULES.attendance && liveSessionId && (
           <Link
             href={`/attendance/${liveSessionId}`}
             className="btn-primary inline-flex min-h-[44px] items-center justify-center gap-2 shrink-0"
@@ -83,9 +84,11 @@ export default function CourseDetailClient({
           <TabsTrigger value="overview" className="min-h-[44px] shrink-0">
             Overview
           </TabsTrigger>
-          <TabsTrigger value="attendance" className="min-h-[44px] shrink-0">
-            Attendance ({attendanceRecords.length})
-          </TabsTrigger>
+          {MODULES.attendance && (
+            <TabsTrigger value="attendance" className="min-h-[44px] shrink-0">
+              Attendance ({attendanceRecords.length})
+            </TabsTrigger>
+          )}
           <TabsTrigger value="sessions" className="min-h-[44px] shrink-0">
             Sessions ({sessions.length})
           </TabsTrigger>
@@ -97,9 +100,11 @@ export default function CourseDetailClient({
         <TabsContent value="overview">
           <OverviewTab course={course} />
         </TabsContent>
-        <TabsContent value="attendance">
-          <AttendanceRecordsTab attendanceRecords={attendanceRecords} />
-        </TabsContent>
+        {MODULES.attendance && (
+          <TabsContent value="attendance">
+            <AttendanceRecordsTab attendanceRecords={attendanceRecords} />
+          </TabsContent>
+        )}
         <TabsContent value="sessions">
           <SessionsTab sessions={sessions} />
         </TabsContent>

@@ -13,7 +13,9 @@ import type { CourseDisplay } from "@attendiq/shared";
 import {
   KpiStrip,
   StatusBadge,
+  type KpiStripItem,
 } from "@/components/CivicPrimitives";
+import { MODULES } from "@/lib/features";
 import OverviewTab from "./tabs/OverviewTab";
 import SessionsTab from "./tabs/SessionsTab";
 import StudentsTab from "./tabs/StudentsTab";
@@ -51,6 +53,40 @@ export default function CourseDetailClient({
   const students = Array.isArray(course.students) ? course.students : [];
   const recentSessions = Array.isArray(course.recentSessions) ? course.recentSessions : [];
   const ratePct = Math.round((Number(course.attendanceRate) || 0) * 100);
+
+  const kpiItems: KpiStripItem[] = [
+    {
+      label: "Enrolled Students",
+      value: students.length,
+      context: "Registered in this module",
+      icon: <Users />,
+    },
+    ...(MODULES.attendance
+      ? [
+          {
+            label: "Recorded Sessions",
+            value: recentSessions.length,
+            context: course.lastAttendance
+              ? `Last: ${course.lastAttendance}`
+              : "No sessions yet",
+            icon: <CalendarClock />,
+          },
+          {
+            label: "Average Attendance",
+            value: recentSessions.length > 0 ? `${ratePct}%` : "—",
+            tone: (recentSessions.length === 0
+              ? "default"
+              : ratePct >= 75
+                ? "present"
+                : ratePct >= 50
+                  ? "late"
+                  : "absent") as "default" | "present" | "late" | "absent",
+            context: "Across all course sessions",
+            icon: <CheckCircle2 />,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div className="space-y-6">
@@ -105,21 +141,27 @@ export default function CourseDetailClient({
             </div>
           </div>
 
-          <div className="hidden md:flex flex-wrap items-center gap-2 shrink-0">
-            <Link
-              href={`/admin/courses/${encodeURIComponent(course.courseCode)}/attendance`}
-              className="btn-primary min-h-[44px]"
-            >
-              <ClipboardCheck className="h-4 w-4" />
-              {course.isAdmin ? "Audit Attendance Roll" : "Take Attendance"}
-            </Link>
-            <Link
-              href={`/admin/attendance-reports?courseId=${encodeURIComponent(course.courseCode)}`}
-              className="btn-secondary min-h-[44px]"
-            >
-              Reports
-            </Link>
-          </div>
+          {(MODULES.attendance || MODULES.reports) && (
+            <div className="hidden md:flex flex-wrap items-center gap-2 shrink-0">
+              {MODULES.attendance && (
+                <Link
+                  href={`/admin/courses/${encodeURIComponent(course.courseCode)}/attendance`}
+                  className="btn-primary min-h-[44px]"
+                >
+                  <ClipboardCheck className="h-4 w-4" />
+                  {course.isAdmin ? "Audit Attendance Roll" : "Take Attendance"}
+                </Link>
+              )}
+              {MODULES.reports && (
+                <Link
+                  href={`/admin/attendance-reports?courseId=${encodeURIComponent(course.courseCode)}`}
+                  className="btn-secondary min-h-[44px]"
+                >
+                  Reports
+                </Link>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Navigation Tabs */}
@@ -163,37 +205,7 @@ export default function CourseDetailClient({
         </div>
       </section>
 
-      <KpiStrip
-        columns={3}
-        items={[
-          {
-            label: "Enrolled Students",
-            value: students.length,
-            context: "Registered in this module",
-            icon: <Users />,
-          },
-          {
-            label: "Recorded Sessions",
-            value: recentSessions.length,
-            context: course.lastAttendance ? `Last: ${course.lastAttendance}` : "No sessions yet",
-            icon: <CalendarClock />,
-          },
-          {
-            label: "Average Attendance",
-            value: recentSessions.length > 0 ? `${ratePct}%` : "—",
-            tone:
-              recentSessions.length === 0
-                ? "default"
-                : ratePct >= 75
-                  ? "present"
-                  : ratePct >= 50
-                    ? "late"
-                    : "absent",
-            context: "Across all course sessions",
-            icon: <CheckCircle2 />,
-          },
-        ]}
-      />
+      <KpiStrip items={kpiItems} />
 
       {/* Active Tab Content */}
       <div
@@ -209,23 +221,29 @@ export default function CourseDetailClient({
       </div>
 
       {/* Compact Sticky Mobile Action Pill docked above bottom tab bar */}
-      <div className="fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 md:hidden pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-2 rounded-[8px] border border-border-strong bg-surface/95 backdrop-blur-sm p-1.5 shadow-lg">
-          <Link
-            href={`/admin/courses/${encodeURIComponent(course.courseCode)}/attendance`}
-            className="btn-primary flex-1 min-h-[44px] text-xs"
-          >
-            <ClipboardCheck className="h-4 w-4" />
-            {course.isAdmin ? "Audit Attendance Roll" : "Take Attendance"}
-          </Link>
-          <Link
-            href={`/admin/attendance-reports?courseId=${encodeURIComponent(course.courseCode)}`}
-            className="btn-secondary min-h-[44px] px-3 text-xs shrink-0"
-          >
-            Reports
-          </Link>
+      {(MODULES.attendance || MODULES.reports) && (
+        <div className="fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 md:hidden pointer-events-none">
+          <div className="pointer-events-auto flex items-center gap-2 rounded-[8px] border border-border-strong bg-surface/95 backdrop-blur-sm p-1.5 shadow-lg">
+            {MODULES.attendance && (
+              <Link
+                href={`/admin/courses/${encodeURIComponent(course.courseCode)}/attendance`}
+                className="btn-primary flex-1 min-h-[44px] text-xs"
+              >
+                <ClipboardCheck className="h-4 w-4" />
+                {course.isAdmin ? "Audit Attendance Roll" : "Take Attendance"}
+              </Link>
+            )}
+            {MODULES.reports && (
+              <Link
+                href={`/admin/attendance-reports?courseId=${encodeURIComponent(course.courseCode)}`}
+                className="btn-secondary min-h-[44px] px-3 text-xs shrink-0"
+              >
+                Reports
+              </Link>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

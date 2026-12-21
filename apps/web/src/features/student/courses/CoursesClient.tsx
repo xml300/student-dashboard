@@ -20,6 +20,7 @@ import {
   type SessionStripCell,
 } from "@/components/CivicPrimitives";
 import { api } from "@/lib/api";
+import { MODULES } from "@/lib/features";
 
 export interface StudentCourseCardItem {
   id: string;
@@ -244,7 +245,8 @@ export default function CoursesClient({
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
           {filteredCourses.map((course) => {
             const isFavorite = Boolean(bookmarked[course.id]);
-            const hasLive = Boolean(course.activeSessionId);
+            const hasLive =
+              MODULES.attendance && Boolean(course.activeSessionId);
 
             return (
               <article

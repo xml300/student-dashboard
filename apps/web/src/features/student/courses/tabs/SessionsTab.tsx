@@ -2,6 +2,7 @@ import React from "react";
 import Link from "@/components/Link";
 import { ArrowRight, CalendarDays, Radio } from "lucide-react";
 import { EmptyState, StatusBadge } from "@/components/CivicPrimitives";
+import { MODULES } from "@/lib/features";
 
 export interface CourseSessionTabItem {
   id: number;
@@ -50,7 +51,7 @@ const SessionsTab: React.FC<SessionsTabProps> = ({ sessions }) => {
                   Session #{session.id}
                 </span>
                 <StatusBadge status={session.status} size="sm" />
-                {session.myRecord && (
+                {MODULES.attendance && session.myRecord && (
                   <StatusBadge status={session.myRecord} size="sm" />
                 )}
               </div>
@@ -59,7 +60,7 @@ const SessionsTab: React.FC<SessionsTabProps> = ({ sessions }) => {
               </p>
             </div>
 
-            {session.status === "live" && (
+            {MODULES.attendance && session.status === "live" && (
               <Link
                 href={`/attendance/${session.id}`}
                 className="btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 text-xs shrink-0"

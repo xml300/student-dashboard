@@ -17,6 +17,7 @@ import {
   StatusBadge,
   EmptyState,
 } from "@/components/CivicPrimitives";
+import { MODULES } from "@/lib/features";
 
 interface LecturerScheduleClientProps {
   initialEvents: ScheduleEvent[];
@@ -237,7 +238,7 @@ export default function LecturerScheduleClient({
                   </div>
                 </div>
 
-                {event.courseCode && (
+                {MODULES.attendance && event.courseCode && (
                   <Link
                     href={`/admin/courses/${encodeURIComponent(event.courseCode)}/sessions/${event.id}`}
                     className="btn-secondary min-h-[44px] self-start sm:self-center text-xs shrink-0"
@@ -335,20 +336,26 @@ export default function LecturerScheduleClient({
                         {dayNumber}
                       </span>
                       <div className="space-y-1">
-                        {eventsOnDay.slice(0, 2).map((event) => (
-                          <Link
-                            key={event.id}
-                            href={
-                              event.courseCode
-                                ? `/admin/courses/${encodeURIComponent(event.courseCode)}/sessions/${event.id}`
-                                : "#"
-                            }
-                            className="block text-[11px] font-mono-tabular bg-primary-soft text-primary border border-primary/20 px-1.5 py-0.5 rounded-[4px] truncate hover:bg-primary/15"
-                            title={`${event.courseCode} — ${event.title} (${event.startTime})`}
-                          >
-                            {event.courseCode || event.title}
-                          </Link>
-                        ))}
+                        {eventsOnDay.slice(0, 2).map((event) =>
+                          MODULES.attendance && event.courseCode ? (
+                            <Link
+                              key={event.id}
+                              href={`/admin/courses/${encodeURIComponent(event.courseCode)}/sessions/${event.id}`}
+                              className="block text-[11px] font-mono-tabular bg-primary-soft text-primary border border-primary/20 px-1.5 py-0.5 rounded-[4px] truncate hover:bg-primary/15"
+                              title={`${event.courseCode} — ${event.title} (${event.startTime})`}
+                            >
+                              {event.courseCode || event.title}
+                            </Link>
+                          ) : (
+                            <span
+                              key={event.id}
+                              className="block text-[11px] font-mono-tabular bg-primary-soft text-primary border border-primary/20 px-1.5 py-0.5 rounded-[4px] truncate"
+                              title={`${event.courseCode} — ${event.title} (${event.startTime})`}
+                            >
+                              {event.courseCode || event.title}
+                            </span>
+                          )
+                        )}
                         {eventsOnDay.length > 2 && (
                           <div className="text-[10px] font-mono-tabular text-muted-foreground pl-1">
                             +{eventsOnDay.length - 2} more

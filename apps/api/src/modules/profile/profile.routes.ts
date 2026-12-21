@@ -10,6 +10,7 @@ import {
 } from "@attendiq/db";
 import { NotFoundError, requireString } from "@attendiq/shared";
 import { recordAuditLog } from "../../core/audit";
+import { isModuleEnabled } from "../../core/features";
 import { sendSuccess } from "../../core/response";
 import {
   requireLecturer,
@@ -25,9 +26,15 @@ profileRouter.get("/", requireStudent, async (req, res) => {
   const studentId = user.studentId!;
   const [userRow, enrolledCourses, device, attendanceRows] = await Promise.all([
     Users.getById(user.id),
-    Students.getEnrolledCourses(studentId),
-    AuthorizedDevices.getLatestByUserId(user.id),
-    Students.getAttendanceHistory(studentId),
+    isModuleEnabled("courses")
+      ? Students.getEnrolledCourses(studentId)
+      : Promise.resolve([]),
+    isModuleEnabled("devices")
+      ? AuthorizedDevices.getLatestByUserId(user.id)
+      : Promise.resolve(null),
+    isModuleEnabled("attendance")
+      ? Students.getAttendanceHistory(studentId)
+      : Promise.resolve([]),
   ]);
 
   return sendSuccess(res, {
@@ -47,11 +54,22 @@ adminProfileRouter.get("/", requireLecturer, async (req, res) => {
   const lecturerId = userSession.lecturerId!;
   const userId = userSession.id;
 
+  const coursesEnabled = isModuleEnabled("courses");
+  const devicesEnabled = isModuleEnabled("devices");
+  const sessionsEnabled =
+    isModuleEnabled("attendance") || isModuleEnabled("schedule");
+
   const [user, courseStats, devices, recentSessionRows] = await Promise.all([
     Users.getById(userId),
-    getLecturerCoursesWithCounts(lecturerId),
-    AuthorizedDevices.getByUserId(userId),
-    getRecentSessionsForLecturer(lecturerId, 5),
+    coursesEnabled
+      ? getLecturerCoursesWithCounts(lecturerId)
+      : Promise.resolve([]),
+    devicesEnabled
+      ? AuthorizedDevices.getByUserId(userId)
+      : Promise.resolve([]),
+    sessionsEnabled
+      ? getRecentSessionsForLecturer(lecturerId, 5)
+      : Promise.resolve([]),
   ]);
 
   const coursesData = courseStats.map((course) => ({

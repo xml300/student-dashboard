@@ -15,6 +15,7 @@ import {
   StatusBadge,
   type KpiStripItem,
 } from "@/components/CivicPrimitives";
+import { MODULES } from "@/lib/features";
 
 export interface ScheduleSessionItem {
   id: number;
@@ -73,14 +74,18 @@ export default function ScheduleClient({
   }, [filtered]);
 
   const kpiItems: KpiStripItem[] = [
-    {
-      label: "Enrolled Modules",
-      value: enrolledCourseCount,
-      tone: "primary",
-      icon: <BookOpen className="h-4 w-4" />,
-      context: "Active courses on timetable",
-      href: "/courses",
-    },
+    ...(MODULES.courses
+      ? [
+          {
+            label: "Enrolled Modules",
+            value: enrolledCourseCount,
+            tone: "primary" as const,
+            icon: <BookOpen className="h-4 w-4" />,
+            context: "Active courses on timetable",
+            href: "/courses",
+          },
+        ]
+      : []),
     {
       label: "Live Now",
       value: counts.live,
@@ -117,17 +122,19 @@ export default function ScheduleClient({
         headingLevel="h1"
         bordered
         actions={
-          <Link
-            href="/courses"
-            className="btn-secondary inline-flex min-h-[44px] items-center gap-2"
-          >
-            <BookOpen className="h-4 w-4" aria-hidden="true" />
-            <span>My Courses</span>
-          </Link>
+          MODULES.courses ? (
+            <Link
+              href="/courses"
+              className="btn-secondary inline-flex min-h-[44px] items-center gap-2"
+            >
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
+              <span>My Courses</span>
+            </Link>
+          ) : undefined
         }
       />
 
-      <KpiStrip items={kpiItems} columns={4} />
+      <KpiStrip items={kpiItems} />
 
       {/* Filter Bar */}
       <div
@@ -179,11 +186,15 @@ export default function ScheduleClient({
               {/* Mobile Compact Pocket-Timetable LedgerRow (< md) */}
               <div className="md:hidden divide-y divide-border">
                 {items.map((session) => {
-                  const rowStatus = session.myRecord ?? session.status;
+                  const rowStatus =
+                    (MODULES.attendance ? session.myRecord : null) ??
+                    session.status;
                   const targetHref =
-                    session.status === "live"
+                    MODULES.attendance && session.status === "live"
                       ? `/attendance/${session.id}`
-                      : `/courses/${session.courseCode}`;
+                      : MODULES.courses
+                        ? `/courses/${session.courseCode}`
+                        : undefined;
                   return (
                     <LedgerRow
                       key={session.id}
@@ -192,7 +203,9 @@ export default function ScheduleClient({
                       meta={`${session.timeLabel} · ${session.durationLabel}`}
                       status={rowStatus}
                       statusLabel={
-                        session.status === "live" ? "Live · Check In" : undefined
+                        MODULES.attendance && session.status === "live"
+                          ? "Live · Check In"
+                          : undefined
                       }
                       href={targetHref}
                     />
@@ -221,23 +234,31 @@ export default function ScheduleClient({
                             {session.courseCode}
                           </span>
                           <StatusBadge status={session.status} size="sm" />
-                          {session.myRecord && (
+                          {MODULES.attendance && session.myRecord && (
                             <StatusBadge status={session.myRecord} size="sm" />
                           )}
                         </div>
-                        <Link
-                          href={`/courses/${session.courseCode}`}
-                          className="flex min-h-[44px] items-center font-display text-base font-medium text-foreground hover:text-primary ledger-motion"
-                        >
-                          <span className="line-clamp-1 leading-snug">
-                            {session.courseName}
-                          </span>
-                        </Link>
+                        {MODULES.courses ? (
+                          <Link
+                            href={`/courses/${session.courseCode}`}
+                            className="flex min-h-[44px] items-center font-display text-base font-medium text-foreground hover:text-primary ledger-motion"
+                          >
+                            <span className="line-clamp-1 leading-snug">
+                              {session.courseName}
+                            </span>
+                          </Link>
+                        ) : (
+                          <div className="flex min-h-[44px] items-center font-display text-base font-medium text-foreground">
+                            <span className="line-clamp-1 leading-snug">
+                              {session.courseName}
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      {session.status === "live" ? (
+                      {MODULES.attendance && session.status === "live" ? (
                         <Link
                           href={`/attendance/${session.id}`}
                           className="btn-primary inline-flex min-h-[44px] items-center justify-center gap-1.5 text-xs"
@@ -245,7 +266,7 @@ export default function ScheduleClient({
                           <Radio className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Check In</span>
                         </Link>
-                      ) : (
+                      ) : MODULES.courses ? (
                         <Link
                           href={`/courses/${session.courseCode}`}
                           className="btn-secondary inline-flex min-h-[44px] items-center justify-center gap-1.5 text-xs"
@@ -256,7 +277,7 @@ export default function ScheduleClient({
                             aria-hidden="true"
                           />
                         </Link>
-                      )}
+                      ) : null}
                     </div>
                   </li>
                 ))}
@@ -280,7 +301,7 @@ export default function ScheduleClient({
                 : "Try switching the filter to view other sessions."
           }
           action={
-            enrolledCourseCount === 0 ? (
+            MODULES.courses && enrolledCourseCount === 0 ? (
               <Link
                 href="/courses"
                 className="btn-primary inline-flex min-h-[44px] items-center gap-2"

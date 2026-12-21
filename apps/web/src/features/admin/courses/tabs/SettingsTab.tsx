@@ -3,6 +3,7 @@ import Link from "@/components/Link";
 import { ShieldCheck, Info, FileBarChart2, CalendarClock } from "lucide-react";
 import type { CourseDisplay } from "@attendiq/shared";
 import { StatusBadge } from "@/components/CivicPrimitives";
+import { MODULES } from "@/lib/features";
 
 const SettingsTab = ({ course }: { course: CourseDisplay }) => {
   const courseCode = encodeURIComponent(course.courseCode || "");
@@ -125,13 +126,15 @@ const SettingsTab = ({ course }: { course: CourseDisplay }) => {
             </p>
           </div>
           <div className="pt-2 border-t border-border flex flex-col gap-2">
-            <Link
-              href={`/admin/attendance-reports?courseId=${courseCode}`}
-              className="btn-secondary w-full min-h-[44px] text-xs"
-            >
-              <FileBarChart2 className="h-4 w-4" />
-              Open Attendance Reports
-            </Link>
+            {MODULES.reports && (
+              <Link
+                href={`/admin/attendance-reports?courseId=${courseCode}`}
+                className="btn-secondary w-full min-h-[44px] text-xs"
+              >
+                <FileBarChart2 className="h-4 w-4" />
+                Open Attendance Reports
+              </Link>
+            )}
             <Link
               href={`/admin/courses/${courseCode}/sessions`}
               className="btn-secondary w-full min-h-[44px] text-xs"

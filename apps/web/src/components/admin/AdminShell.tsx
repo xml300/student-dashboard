@@ -11,9 +11,10 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { UserRole } from "@attendiq/shared";
+import { UserRole, type AppModuleKey } from "@attendiq/shared";
 import Link from "@/components/Link";
 import { useAuth } from "@/lib/auth";
+import { isModuleEnabled } from "@/lib/features";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 import { AuthenticationCheck } from "@/components/AuthenticationCheck";
 import AdminSidebar, { getAdminNavGroups, NavItem } from "@/components/admin/AdminSidebar";
@@ -42,12 +43,22 @@ const ROUTE_TITLES: RouteMeta[] = [
   { prefix: "/admin", adminTitle: "Campus Overview", staffTitle: "Teaching Overview" },
 ];
 
-const BOTTOM_TABS = [
+const RAW_BOTTOM_TABS: Array<{
+  label: string;
+  href: string;
+  icon: typeof LayoutDashboard;
+  exact: boolean;
+  module?: AppModuleKey;
+}> = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard, exact: true },
-  { label: "Courses", href: "/admin/courses", icon: BookOpen, exact: false },
-  { label: "Reports", href: "/admin/attendance-reports", icon: BarChart3, exact: false },
-  { label: "Schedule", href: "/admin/schedule", icon: CalendarDays, exact: false },
+  { label: "Courses", href: "/admin/courses", icon: BookOpen, exact: false, module: "courses" },
+  { label: "Reports", href: "/admin/attendance-reports", icon: BarChart3, exact: false, module: "reports" },
+  { label: "Schedule", href: "/admin/schedule", icon: CalendarDays, exact: false, module: "schedule" },
 ];
+
+const BOTTOM_TABS = RAW_BOTTOM_TABS.filter(
+  (tab) => !tab.module || isModuleEnabled(tab.module)
+);
 
 function getMobileBackTarget(pathname: string): { href: string; label: string } | null {
   const parts = pathname.split("/").filter(Boolean);

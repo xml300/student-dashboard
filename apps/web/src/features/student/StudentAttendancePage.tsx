@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { MODULES } from "@/lib/features";
 import { logger } from "@/lib/logger";
 import { SectionHeader, StatusBadge } from "@/components/CivicPrimitives";
 
@@ -228,11 +229,11 @@ export default function AttendancePage() {
     <div className="max-w-xl mx-auto space-y-6">
       <div>
         <Link
-          href="/courses"
+          href={MODULES.courses ? "/courses" : "/dashboard"}
           className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground ledger-motion mb-1"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Back to Courses</span>
+          <span>{MODULES.courses ? "Back to Courses" : "Back to Dashboard"}</span>
         </Link>
 
         <SectionHeader

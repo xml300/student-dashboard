@@ -3,6 +3,7 @@ import Link from "@/components/Link";
 import { ArrowRight, CalendarClock, ClipboardCheck, FileBarChart2 } from "lucide-react";
 import type { Session, CourseDisplay } from "@attendiq/shared";
 import { StatusBadge, EmptyState } from "@/components/CivicPrimitives";
+import { MODULES } from "@/lib/features";
 
 function formatDateSafe(value: unknown): string {
   if (!value) return "Not scheduled";
@@ -73,12 +74,14 @@ const OverviewTab = ({
               title="No sessions recorded yet"
               description="Initiate a lecture session to start building this course ledger."
               action={
-                <Link
-                  href={`/admin/courses/${courseCode}/attendance`}
-                  className="btn-primary min-h-[44px]"
-                >
-                  {isAdmin ? "Audit Attendance Roll" : "Take Attendance"}
-                </Link>
+                MODULES.attendance ? (
+                  <Link
+                    href={`/admin/courses/${courseCode}/attendance`}
+                    className="btn-primary min-h-[44px]"
+                  >
+                    {isAdmin ? "Audit Attendance Roll" : "Take Attendance"}
+                  </Link>
+                ) : undefined
               }
             />
           ) : (
@@ -91,7 +94,9 @@ const OverviewTab = ({
                       <th scope="col" className="py-3 px-4 text-left">Session Date</th>
                       <th scope="col" className="py-3 px-4 text-center">Attendees</th>
                       <th scope="col" className="py-3 px-4 text-center">Rate</th>
-                      <th scope="col" className="py-3 px-4 text-right">Action</th>
+                      {MODULES.attendance && (
+                        <th scope="col" className="py-3 px-4 text-right">Action</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -109,15 +114,17 @@ const OverviewTab = ({
                         <td className="py-3 px-4 text-center">
                           {getRateBadge(session.rate)}
                         </td>
-                        <td className="py-3 px-4 text-right">
-                          <Link
-                            href={`/admin/courses/${courseCode}/sessions/${session.id}`}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                          >
-                            View details
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </Link>
-                        </td>
+                        {MODULES.attendance && (
+                          <td className="py-3 px-4 text-right">
+                            <Link
+                              href={`/admin/courses/${courseCode}/sessions/${session.id}`}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                            >
+                              View details
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </Link>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -138,13 +145,15 @@ const OverviewTab = ({
                       <span className="font-mono-tabular">
                         {session.attendees ?? 0} / {session.totalStudents ?? 0} present
                       </span>
-                      <Link
-                        href={`/admin/courses/${courseCode}/sessions/${session.id}`}
-                        className="inline-flex items-center gap-1 min-h-[44px] px-2 font-medium text-primary hover:underline"
-                      >
-                        Details
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
+                      {MODULES.attendance && (
+                        <Link
+                          href={`/admin/courses/${courseCode}/sessions/${session.id}`}
+                          className="inline-flex items-center gap-1 min-h-[44px] px-2 font-medium text-primary hover:underline"
+                        >
+                          Details
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -184,20 +193,24 @@ const OverviewTab = ({
             Quick Actions
           </h3>
           <div className="flex flex-col gap-2.5">
-            <Link
-              href={`/admin/courses/${courseCode}/attendance`}
-              className="btn-primary w-full min-h-[44px]"
-            >
-              <ClipboardCheck className="h-4 w-4" />
-              {isAdmin ? "Audit Attendance Roll" : "Take Attendance Now"}
-            </Link>
-            <Link
-              href={`/admin/attendance-reports?courseId=${courseCode}`}
-              className="btn-secondary w-full min-h-[44px]"
-            >
-              <FileBarChart2 className="h-4 w-4" />
-              Generate Report
-            </Link>
+            {MODULES.attendance && (
+              <Link
+                href={`/admin/courses/${courseCode}/attendance`}
+                className="btn-primary w-full min-h-[44px]"
+              >
+                <ClipboardCheck className="h-4 w-4" />
+                {isAdmin ? "Audit Attendance Roll" : "Take Attendance Now"}
+              </Link>
+            )}
+            {MODULES.reports && (
+              <Link
+                href={`/admin/attendance-reports?courseId=${courseCode}`}
+                className="btn-secondary w-full min-h-[44px]"
+              >
+                <FileBarChart2 className="h-4 w-4" />
+                Generate Report
+              </Link>
+            )}
             <Link
               href={`/admin/courses/${courseCode}/sessions`}
               className="btn-secondary w-full min-h-[44px]"
