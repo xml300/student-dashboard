@@ -2,26 +2,28 @@
   "name": "attendiq-sms",
   "version": "0.2.0",
   "private": true,
+  "packageManager": "npm@12.2.2",
   "workspaces": [
     "packages/*",
     "apps/*"
   ],
   "scripts": {
-    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev:api\" \"npm run dev:web\"",
-    "dev:api": "npm --workspace=@attendiq/api run dev",
-    "dev:web": "npm --workspace=@attendiq/web run dev",
-    "build": "npm run build:shared && npm run build:db && npm run build:api && npm run build:web",
-    "build:shared": "npm --workspace=@attendiq/shared run build",
-    "build:db": "npm --workspace=@attendiq/db run build",
-    "build:api": "npm --workspace=@attendiq/api run build",
-    "build:web": "npm --workspace=@attendiq/web run build",
-    "start": "npm --workspace=@attendiq/api run start",
-    "typecheck": "npm run build:shared && npm run build:db && npm --workspace=@attendiq/api run typecheck && npm --workspace=@attendiq/web run typecheck",
-    "db:migrate": "npm --workspace=@attendiq/db run db:migrate",
-    "db:seed": "npm --workspace=@attendiq/db run db:seed"
+    "dev": "turbo run dev",
+    "dev:api": "turbo run dev --filter=@attendiq/api",
+    "dev:web": "turbo run dev --filter=@attendiq/web",
+    "build": "turbo run build",
+    "build:shared": "turbo run build --filter=@attendiq/shared",
+    "build:db": "turbo run build --filter=@attendiq/db",
+    "build:api": "turbo run build --filter=@attendiq/api",
+    "build:web": "turbo run build --filter=@attendiq/web",
+    "start": "turbo run start --filter=@attendiq/api",
+    "typecheck": "turbo run typecheck",
+    "db:migrate": "turbo run db:migrate --filter=@attendiq/db",
+    "db:seed": "turbo run db:seed --filter=@attendiq/db"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
+    "turbo": "^2.11.17",
     "typescript": "^5.8.3"
   }
 }
