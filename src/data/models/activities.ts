@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "../db";
 import { activities, Activity} from "../db/schema";
 
@@ -12,7 +12,11 @@ export const Activities = {
         return activity;
     },
     getByUserId: async (userId: number) => {
-        const userActivities = await db.select().from(activities).where(eq(activities.userId, userId)).limit(1);
+        const userActivities = await db
+            .select()
+            .from(activities)
+            .where(eq(activities.userId, userId))
+            .orderBy(desc(activities.createdAt));
         return userActivities;
     },
     create: async (data: typeof activities.$inferInsert) => {

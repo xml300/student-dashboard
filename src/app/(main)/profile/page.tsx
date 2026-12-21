@@ -11,17 +11,10 @@ import {
   Smartphone,
   User as UserIcon,
 } from "lucide-react";
-import { desc, eq } from "drizzle-orm";
-import { db } from "@/data/db";
-import {
-  attendanceRecords,
-  authorizedDevices,
-  courses,
-  studentEnrollments,
-  students,
-  users,
-} from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
+import { Users } from "@/data/models/users";
+import { Students } from "@/data/models/students";
+import { AuthorizedDevices } from "@/data/models/authorized-devices";
 import {
   AvatarMonogram,
   EmptyState,
@@ -53,61 +46,23 @@ export default async function StudentProfilePage() {
     );
   }
 
-  const [userRow] = await db
-    .select({
-      id: users.id,
-      username: users.username,
-      createdAt: users.createdAt,
-    })
-    .from(users)
-    .where(eq(users.id, sessionUser.id))
-    .limit(1);
+  const [userRow, studentJoin, deviceRow] = await Promise.all([
+    Users.getById(sessionUser.id),
+    Students.getByUserId(sessionUser.id),
+    AuthorizedDevices.getLatestByUserId(sessionUser.id),
+  ]);
 
-  const [studentRow] = await db
-    .select({
-      id: students.id,
-      matricNo: students.matricNo,
-      createdAt: students.createdAt,
-    })
-    .from(students)
-    .where(eq(students.userId, sessionUser.id))
-    .limit(1);
-
+  const studentRow = studentJoin?.students;
   const studentId = studentRow?.id ?? sessionUser.studentId;
   const displayName = userRow?.username ?? sessionUser.name ?? "Student";
   const matricNo = studentRow?.matricNo ?? sessionUser.matricNo ?? "Not assigned";
 
-  const enrolledCourses = studentId
-    ? await db
-        .select({
-          code: courses.code,
-          name: courses.name,
-          unit: courses.unit,
-          semester: courses.semester,
-          status: courses.status,
-          enrollmentStatus: studentEnrollments.enrollmentStatus,
-          enrollmentDate: studentEnrollments.enrollmentDate,
-        })
-        .from(studentEnrollments)
-        .innerJoin(courses, eq(studentEnrollments.courseCode, courses.code))
-        .where(eq(studentEnrollments.studentId, studentId))
-    : [];
-
-  const attendanceRows = studentId
-    ? await db
-        .select({
-          record: attendanceRecords.record,
-        })
-        .from(attendanceRecords)
-        .where(eq(attendanceRecords.studentId, studentId))
-    : [];
-
-  const [deviceRow] = await db
-    .select()
-    .from(authorizedDevices)
-    .where(eq(authorizedDevices.userId, sessionUser.id))
-    .orderBy(desc(authorizedDevices.updatedAt))
-    .limit(1);
+  const [enrolledCourses, attendanceRows] = studentId
+    ? await Promise.all([
+        Students.getEnrolledCourses(studentId),
+        Students.getAttendanceRecords(studentId),
+      ])
+    : [[], []];
 
   const totalCredits = enrolledCourses.reduce(
     (sum, c) => sum + (c.unit ?? 0),

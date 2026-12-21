@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "../db";
 import { Student, students, users, attendanceRecords, lectureSessions, courses, studentEnrollments } from "../db/schema";
 import bcrypt from "bcrypt";
@@ -46,6 +46,24 @@ export const Students = {
         const [student] = await db.select().from(students).innerJoin(users, eq(students.userId, users.id)).where(eq(students.matricNo, regNo)).limit(1);
         return student;
     },
+    getEnrolledCourses: async (studentId: number) => {
+        const sCourses = await db
+            .select({
+              code: courses.code,
+              name: courses.name,
+              desc: courses.desc,
+              unit: courses.unit,
+              semester: courses.semester,
+              status: courses.status,
+              enrollmentStatus: studentEnrollments.enrollmentStatus,
+              enrollmentDate: studentEnrollments.enrollmentDate,
+            })
+            .from(studentEnrollments)
+            .innerJoin(courses, eq(studentEnrollments.courseCode, courses.code))
+            .where(eq(studentEnrollments.studentId, studentId))
+            .orderBy(courses.code);
+        return sCourses;
+    },
     getAttendanceRecords: async (studentId: number) => {
         const records = await db
             .select({
@@ -54,6 +72,51 @@ export const Students = {
             })
             .from(attendanceRecords)
             .where(eq(attendanceRecords.studentId, studentId))
+        return records;
+    },
+    getAttendanceHistory: async (studentId: number) => {
+        const rows = await db
+            .select({
+                id: attendanceRecords.id,
+                sessionId: attendanceRecords.sessionId,
+                record: attendanceRecords.record,
+                recordedAt: attendanceRecords.recordedAt,
+                courseCode: lectureSessions.courseCode,
+                courseName: courses.name,
+                startedAt: lectureSessions.startedAt,
+                duration: lectureSessions.duration,
+            })
+            .from(attendanceRecords)
+            .leftJoin(
+                lectureSessions,
+                eq(attendanceRecords.sessionId, lectureSessions.id)
+            )
+            .leftJoin(courses, eq(lectureSessions.courseCode, courses.code))
+            .where(eq(attendanceRecords.studentId, studentId))
+            .orderBy(desc(lectureSessions.startedAt), desc(attendanceRecords.recordedAt));
+        return rows;
+    },
+    getAttendanceRecordsByCourse: async (studentId: number, courseCode: string) => {
+        const records = await db
+            .select({
+                id: attendanceRecords.id,
+                sessionId: attendanceRecords.sessionId,
+                record: attendanceRecords.record,
+                recordedAt: attendanceRecords.recordedAt,
+                startedAt: lectureSessions.startedAt,
+                duration: lectureSessions.duration,
+            })
+            .from(attendanceRecords)
+            .innerJoin(
+                lectureSessions,
+                eq(attendanceRecords.sessionId, lectureSessions.id)
+            )
+            .where(
+                and(
+                    eq(attendanceRecords.studentId, studentId),
+                    eq(lectureSessions.courseCode, courseCode)
+                )
+            )
         return records;
     },
     getLectureSessions: async (id: number) => {

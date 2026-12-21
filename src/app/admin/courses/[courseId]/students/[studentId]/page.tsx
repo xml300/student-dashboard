@@ -1,13 +1,6 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, Users, CheckCircle2, CalendarClock, ShieldAlert } from "lucide-react";
-import { and, desc, eq } from "drizzle-orm";
-import { db } from "@/data/db";
-import {
-  courseAssignments,
-  lectureSessions,
-  attendanceRecords,
-} from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { UserRole } from "@/types/auth";
 import {
@@ -19,6 +12,11 @@ import {
 } from "@/components/CivicPrimitives";
 import { Students } from "@/data/models/students";
 import { Courses } from "@/data/models/courses";
+import { Lecturers } from "@/data/models/lecturers";
+import {
+  getAttendanceRecordsByStudentId,
+  getCourseSessionsDesc,
+} from "@/data/queries/course";
 
 export default async function StudentDetailsPage({
   params,
@@ -71,12 +69,9 @@ export default async function StudentDetailsPage({
 
   const isAdmin = user.roleId === UserRole.ADMIN;
   if (!isAdmin) {
-    const assignments = await db
-      .select({ assigneeId: courseAssignments.assigneeId })
-      .from(courseAssignments)
-      .where(eq(courseAssignments.courseCode, course.code));
-    const isAssigned = assignments.some(
-      (a) => a.assigneeId === (user.lecturerId ?? user.id)
+    const isAssigned = await Lecturers.isAssignedCourse(
+      user.lecturerId ?? user.id,
+      course.code
     );
     if (!isAssigned) {
       return (
@@ -95,16 +90,10 @@ export default async function StudentDetailsPage({
     }
   }
 
-  const sessionRows = await db
-    .select()
-    .from(lectureSessions)
-    .where(eq(lectureSessions.courseCode, course.code))
-    .orderBy(desc(lectureSessions.startedAt));
-
-  const studentRecords = await db
-    .select()
-    .from(attendanceRecords)
-    .where(and(eq(attendanceRecords.studentId, student.students.id)));
+  const [sessionRows, studentRecords] = await Promise.all([
+    getCourseSessionsDesc(course.code),
+    getAttendanceRecordsByStudentId(student.students.id),
+  ]);
 
   const recBySession = new Map<number, (typeof studentRecords)[number]>();
   for (const r of studentRecords) {

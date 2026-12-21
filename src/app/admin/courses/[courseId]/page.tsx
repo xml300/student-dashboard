@@ -1,18 +1,14 @@
 import Link from "next/link";
 import { BookOpen, ShieldAlert, ArrowLeft } from "lucide-react";
-import { and, desc, eq, inArray } from "drizzle-orm";
-import { db } from "@/data/db";
-import {
-  courses,
-  courseAssignments,
-  users,
-  students,
-  studentEnrollments,
-  lectureSessions,
-  attendanceRecords,
-} from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { UserRole } from "@/types/auth";
+import { Courses } from "@/data/models/courses";
+import {
+  getAttendanceRecordsBySessionIds,
+  getCourseEnrolledStudents,
+  getCourseLecturers,
+  getCourseSessionsDesc,
+} from "@/data/queries/course";
 import { EmptyState } from "@/components/CivicPrimitives";
 import CourseDetailClient, {
   CourseDetailPayload,
@@ -44,11 +40,7 @@ export default async function CourseManagementPage({
   const courseCode = decodeURIComponent(rawCourseId);
   const isAdmin = user.roleId === UserRole.ADMIN;
 
-  const [course] = await db
-    .select()
-    .from(courses)
-    .where(eq(courses.code, courseCode))
-    .limit(1);
+  const course = await Courses.getByCode(courseCode);
 
   if (!course) {
     return (
@@ -67,14 +59,7 @@ export default async function CourseManagementPage({
   }
 
   // Scope check: Admin can view any course; Lecturer must be assigned
-  const assignmentRows = await db
-    .select({
-      assigneeId: courseAssignments.assigneeId,
-      username: users.username,
-    })
-    .from(courseAssignments)
-    .leftJoin(users, eq(courseAssignments.assigneeId, users.id))
-    .where(eq(courseAssignments.courseCode, course.code));
+  const assignmentRows = await getCourseLecturers(course.code);
 
   if (!isAdmin) {
     const lecturerAssigneeId = user.lecturerId ?? user.id;
@@ -99,34 +84,12 @@ export default async function CourseManagementPage({
   }
 
   const [enrollmentRows, sessionRows] = await Promise.all([
-    db
-      .select({
-        studentId: students.id,
-        matricNo: students.matricNo,
-        username: users.username,
-      })
-      .from(studentEnrollments)
-      .innerJoin(students, eq(studentEnrollments.studentId, students.id))
-      .innerJoin(users, eq(students.userId, users.id))
-      .where(eq(studentEnrollments.courseCode, course.code)),
-    db
-      .select()
-      .from(lectureSessions)
-      .where(eq(lectureSessions.courseCode, course.code))
-      .orderBy(desc(lectureSessions.startedAt)),
+    getCourseEnrolledStudents(course.code),
+    getCourseSessionsDesc(course.code),
   ]);
 
   const sessionIds = sessionRows.map((s) => s.id);
-  const recordRows =
-    sessionIds.length > 0
-      ? await db
-          .select()
-          .from(attendanceRecords)
-          .where(inArray(attendanceRecords.sessionId, sessionIds))
-      : [];
-
-  // Keep lint happy if `and` is unused
-  void and;
+  const recordRows = await getAttendanceRecordsBySessionIds(sessionIds);
 
   const totalStudents = enrollmentRows.length;
   const attendeesBySession = new Map<number, number>();

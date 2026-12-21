@@ -1,21 +1,17 @@
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
-import { eq } from "drizzle-orm";
-import { db } from "@/data/db";
-import {
-  courseAssignments,
-  users,
-  studentEnrollments,
-  lectureSessions,
-  attendanceRecords,
-  Course,
-} from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { UserRole } from "@/types/auth";
 import { EmptyState } from "@/components/CivicPrimitives";
 import CourseClient, { ManagedCourseItem } from "./CourseClient";
 import type { Coursex } from "@/types/data";
 import { Courses } from "@/data/models/courses";
+import { getCoursesEnrollmentCount } from "@/data/queries";
+import {
+  getCourseAssignmentsByCodes,
+  getCourseAttendanceAggregates,
+  getCourseSessionCounts,
+} from "@/data/queries/course";
 
 export default async function CoursesPage() {
   const user = await getCurrentUser();
@@ -35,42 +31,19 @@ export default async function CoursesPage() {
   }
 
   const isAdmin = user.roleId === UserRole.ADMIN;
-  const lecturerAssigneeId = user.lecturerId ?? user.id;
   const allCourses = await (isAdmin ? Courses.get() : Courses.getByLecturerId(user.id));
+  const courseCodes = allCourses.map((c) => c.code);
 
-  const [assignmentRows, enrollmentRows, sessionRows, recordRows] =
+  const [assignmentRows, enrollmentCounts, sessionCounts, attendanceAggs] =
     await Promise.all([
-      db
-        .select({
-          courseCode: courseAssignments.courseCode,
-          assigneeId: courseAssignments.assigneeId,
-          lecturerName: users.username,
-        })
-        .from(courseAssignments)
-        .leftJoin(users, eq(courseAssignments.assigneeId, users.id)),
-      db
-        .select({
-          courseCode: studentEnrollments.courseCode,
-          studentId: studentEnrollments.studentId,
-        })
-        .from(studentEnrollments),
-      db
-        .select({
-          id: lectureSessions.id,
-          courseCode: lectureSessions.courseCode,
-        })
-        .from(lectureSessions),
-      db
-        .select({
-          sessionId: attendanceRecords.sessionId,
-          record: attendanceRecords.record,
-        })
-        .from(attendanceRecords),
+      getCourseAssignmentsByCodes(courseCodes),
+      getCoursesEnrollmentCount(courseCodes),
+      getCourseSessionCounts(courseCodes),
+      getCourseAttendanceAggregates(courseCodes),
     ]);
 
   // Build lookup maps
   const lecturersByCourse = new Map<string, string[]>();
-  const assignedCourseCodesForLecturer = new Set<string>();
   for (const row of assignmentRows) {
     if (!row.courseCode) continue;
     const list = lecturersByCourse.get(row.courseCode) ?? [];
@@ -78,44 +51,32 @@ export default async function CoursesPage() {
       list.push(row.lecturerName);
     }
     lecturersByCourse.set(row.courseCode, list);
-    if (!isAdmin && row.assigneeId === lecturerAssigneeId) {
-      assignedCourseCodesForLecturer.add(row.courseCode);
-    }
   }
 
   const enrollmentCountByCourse = new Map<string, number>();
-  for (const row of enrollmentRows) {
+  for (const row of enrollmentCounts) {
     if (!row.courseCode) continue;
-    enrollmentCountByCourse.set(
-      row.courseCode,
-      (enrollmentCountByCourse.get(row.courseCode) ?? 0) + 1
-    );
+    enrollmentCountByCourse.set(row.courseCode, Number(row.students));
   }
 
-  const sessionIdsByCourse = new Map<string, Set<number>>();
-  const courseBySessionId = new Map<number, string>();
-  for (const row of sessionRows) {
+  const sessionCountByCourse = new Map<string, number>();
+  for (const row of sessionCounts) {
     if (!row.courseCode) continue;
-    const set = sessionIdsByCourse.get(row.courseCode) ?? new Set<number>();
-    set.add(row.id);
-    sessionIdsByCourse.set(row.courseCode, set);
-    courseBySessionId.set(row.id, row.courseCode);
+    sessionCountByCourse.set(row.courseCode, Number(row.sessions));
   }
 
   const attendanceAggByCourse = new Map<string, { present: number; total: number }>();
-  for (const row of recordRows) {
-    if (row.sessionId == null) continue;
-    const code = courseBySessionId.get(row.sessionId);
-    if (!code) continue;
-    const agg = attendanceAggByCourse.get(code) ?? { present: 0, total: 0 };
-    agg.total += 1;
-    if (row.record === 1) agg.present += 1;
-    attendanceAggByCourse.set(code, agg);
+  for (const row of attendanceAggs) {
+    if (!row.courseCode) continue;
+    attendanceAggByCourse.set(row.courseCode, {
+      present: Number(row.present),
+      total: Number(row.total),
+    });
   }
 
-  const formatCourse = (c: Course): ManagedCourseItem => {
+  const formatCourse = (c: (typeof allCourses)[number]): ManagedCourseItem => {
     const studentsCount = enrollmentCountByCourse.get(c.code) ?? 0;
-    const sessionsCount = sessionIdsByCourse.get(c.code)?.size ?? 0;
+    const sessionsCount = sessionCountByCourse.get(c.code) ?? 0;
     const agg = attendanceAggByCourse.get(c.code);
     const rate = agg && agg.total > 0 ? Math.round((agg.present / agg.total) * 100) : null;
     const lecturers = lecturersByCourse.get(c.code) ?? [];

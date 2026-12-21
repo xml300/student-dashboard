@@ -1,10 +1,8 @@
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
-import { eq } from "drizzle-orm";
-import { db } from "@/data/db";
-import { authorizedDevices, users, roles } from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { UserRole } from "@/types/auth";
+import { getAuthorizedDevicesWithOwner } from "@/data/queries/device";
 import { EmptyState } from "@/components/CivicPrimitives";
 import DevicesManagementClient, { ManagedDeviceItem } from "./DevicesManagementClient";
 
@@ -27,38 +25,9 @@ export default async function DevicesManagementPage() {
 
   const isAdmin = user.roleId === UserRole.ADMIN;
 
-  const rows = isAdmin
-    ? await db
-        .select({
-          id: authorizedDevices.id,
-          uuid: authorizedDevices.uuid,
-          type: authorizedDevices.type,
-          status: authorizedDevices.status,
-          authorizedAt: authorizedDevices.authorizedAt,
-          updatedAt: authorizedDevices.updatedAt,
-          ownerName: users.username,
-          ownerRoleId: users.roleId,
-          ownerRoleName: roles.name,
-        })
-        .from(authorizedDevices)
-        .leftJoin(users, eq(authorizedDevices.userId, users.id))
-        .leftJoin(roles, eq(users.roleId, roles.id))
-    : await db
-        .select({
-          id: authorizedDevices.id,
-          uuid: authorizedDevices.uuid,
-          type: authorizedDevices.type,
-          status: authorizedDevices.status,
-          authorizedAt: authorizedDevices.authorizedAt,
-          updatedAt: authorizedDevices.updatedAt,
-          ownerName: users.username,
-          ownerRoleId: users.roleId,
-          ownerRoleName: roles.name,
-        })
-        .from(authorizedDevices)
-        .leftJoin(users, eq(authorizedDevices.userId, users.id))
-        .leftJoin(roles, eq(users.roleId, roles.id))
-        .where(eq(authorizedDevices.userId, user.id));
+  const rows = await getAuthorizedDevicesWithOwner(
+    isAdmin ? undefined : user.id
+  );
 
   const devices: ManagedDeviceItem[] = rows.map((row) => ({
     id: row.id,

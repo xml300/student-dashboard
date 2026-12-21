@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
-import { desc, eq } from "drizzle-orm";
-import { db } from "@/data/db";
-import { activities, courseAssignments } from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { UserRole } from "@/types/auth";
+import {
+  getAllActivitiesOrdered,
+  getAssignedCourseCodes,
+} from "@/data/queries/activity";
 import { EmptyState } from "@/components/CivicPrimitives";
 import LecturerAdminActivitiesClient, {
   ExtenActivity,
@@ -28,22 +29,14 @@ export default async function LecturerAdminActivitiesPage() {
   }
 
   const isAdmin = user.roleId === UserRole.ADMIN;
-  const allActivities = await db
-    .select()
-    .from(activities)
-    .orderBy(desc(activities.timestamp));
+  const allActivities = await getAllActivitiesOrdered();
 
   let scopedRows = allActivities;
   if (!isAdmin) {
-    const assignments = await db
-      .select({ courseCode: courseAssignments.courseCode })
-      .from(courseAssignments)
-      .where(eq(courseAssignments.assigneeId, user.lecturerId ?? user.id));
-    const codes = new Set(
-      assignments
-        .map((a) => a.courseCode?.toLowerCase())
-        .filter((c): c is string => Boolean(c))
+    const assignedCodes = await getAssignedCourseCodes(
+      user.lecturerId ?? user.id
     );
+    const codes = new Set(assignedCodes.map((c) => c.toLowerCase()));
     const uname = (user.name || "").toLowerCase();
 
     scopedRows = allActivities.filter((a) => {

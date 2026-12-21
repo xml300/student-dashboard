@@ -1,21 +1,13 @@
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
-import { desc, eq, inArray } from "drizzle-orm";
-import { db } from "@/data/db";
-import {
-  courses,
-  courseAssignments,
-  lectureSessions,
-  studentEnrollments,
-  students,
-  authorizedDevices,
-  attendanceRecords,
-} from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { UserRole } from "@/types/auth";
 import { EmptyState } from "@/components/CivicPrimitives";
 import LecturerProfileClient, { ProfilePayload } from "./LecturerProfileClient";
-import { Courses } from "@/data/models/courses";
+import {
+  getAdminProfileStats,
+  getLecturerProfileStats,
+} from "@/data/queries/profile";
 
 export default async function ProfilePage() {
   const sessionUser = await getCurrentUser();
@@ -44,25 +36,14 @@ export default async function ProfilePage() {
   });
 
   if (isAdmin) {
-    const [allCourses, allStudents, allDevices, recentSessionRows, allRecords, allEnrollments] =
-      await Promise.all([
-        Courses.get(),
-        db.select({ id: students.id }).from(students),
-        db.select({ id: authorizedDevices.id }).from(authorizedDevices),
-        db
-          .select({
-            id: lectureSessions.id,
-            courseCode: lectureSessions.courseCode,
-            startedAt: lectureSessions.startedAt,
-            courseName: courses.name,
-          })
-          .from(lectureSessions)
-          .leftJoin(courses, eq(lectureSessions.courseCode, courses.code))
-          .orderBy(desc(lectureSessions.startedAt))
-          .limit(6),
-        db.select({ sessionId: attendanceRecords.sessionId, record: attendanceRecords.record }).from(attendanceRecords),
-        db.select({ courseCode: studentEnrollments.courseCode }).from(studentEnrollments),
-      ]);
+    const {
+      allCourses,
+      allStudents,
+      allDevices,
+      recentSessionRows,
+      allRecords,
+      allEnrollments,
+    } = await getAdminProfileStats();
 
     const enrolledByCourse = new Map<string, number>();
     for (const e of allEnrollments) {
@@ -119,50 +100,13 @@ export default async function ProfilePage() {
 
     // Lecturer / Staff profile scoped to their assigned courses & devices
     const lecturerAssigneeId = sessionUser.lecturerId ?? sessionUser.id;
-    const assignedRows = await db
-      .select({
-        code: courses.code,
-        name: courses.name,
-        status: courses.status,
-      })
-      .from(courses)
-      .innerJoin(courseAssignments, eq(courseAssignments.courseCode, courses.code))
-      .where(eq(courseAssignments.assigneeId, lecturerAssigneeId));
-
-    const courseCodes = assignedRows.map((c) => c.code);
-    const [myDevices, sessionRows, enrollmentRows] = await Promise.all([
-      db
-        .select({ id: authorizedDevices.id })
-        .from(authorizedDevices)
-        .where(eq(authorizedDevices.userId, sessionUser.id)),
-      courseCodes.length > 0
-        ? db
-          .select({
-            id: lectureSessions.id,
-            courseCode: lectureSessions.courseCode,
-            startedAt: lectureSessions.startedAt,
-          })
-          .from(lectureSessions)
-          .where(inArray(lectureSessions.courseCode, courseCodes))
-          .orderBy(desc(lectureSessions.startedAt))
-          .limit(6)
-        : Promise.resolve([]),
-      courseCodes.length > 0
-        ? db
-          .select({ courseCode: studentEnrollments.courseCode })
-          .from(studentEnrollments)
-          .where(inArray(studentEnrollments.courseCode, courseCodes))
-        : Promise.resolve([]),
-    ]);
-
-    const sessionIds = sessionRows.map((s) => s.id);
-    const recordRows =
-      sessionIds.length > 0
-        ? await db
-          .select({ sessionId: attendanceRecords.sessionId, record: attendanceRecords.record })
-          .from(attendanceRecords)
-          .where(inArray(attendanceRecords.sessionId, sessionIds))
-        : [];
+    const {
+      assignedRows,
+      myDevices,
+      sessionRows,
+      enrollmentRows,
+      recordRows,
+    } = await getLecturerProfileStats(sessionUser.id, lecturerAssigneeId);
 
     const enrolledByCourse = new Map<string, number>();
     for (const e of enrollmentRows) {

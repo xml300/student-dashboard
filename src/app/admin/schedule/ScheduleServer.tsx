@@ -1,11 +1,10 @@
 import React from "react";
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
-import { eq, inArray } from "drizzle-orm";
-import { db } from "@/data/db";
-import { lectureSessions, courses, courseAssignments } from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { UserRole } from "@/types/auth";
+import { getAssignedCourseCodes } from "@/data/queries/activity";
+import { getAdminScheduleSessions } from "@/data/queries/schedule";
 import { EmptyState } from "@/components/CivicPrimitives";
 import LecturerScheduleClient from "./LecturerScheduleClient";
 
@@ -29,54 +28,11 @@ const ScheduleServer = async () => {
   const isAdmin = user.roleId === UserRole.ADMIN;
   const lecturerAssigneeId = user.lecturerId ?? user.id;
 
-  let scheduleRows: Array<{
-    id: number;
-    title: string | null;
-    startedAt: Date | null;
-    endedAt: Date | null;
-    duration: number;
-    status: string | null;
-    courseCode: string | null;
-  }> = [];
-
-  if (isAdmin) {
-    scheduleRows = await db
-      .select({
-        id: lectureSessions.id,
-        title: courses.name,
-        startedAt: lectureSessions.startedAt,
-        endedAt: lectureSessions.endedAt,
-        duration: lectureSessions.duration,
-        status: lectureSessions.status,
-        courseCode: lectureSessions.courseCode,
-      })
-      .from(lectureSessions)
-      .leftJoin(courses, eq(lectureSessions.courseCode, courses.code));
-  } else {
-    const assignments = await db
-      .select({ courseCode: courseAssignments.courseCode })
-      .from(courseAssignments)
-      .where(eq(courseAssignments.assigneeId, lecturerAssigneeId));
-    const codes = assignments
-      .map((a) => a.courseCode)
-      .filter((c): c is string => Boolean(c));
-
-    if (codes.length > 0) {
-      scheduleRows = await db
-        .select({
-          id: lectureSessions.id,
-          title: courses.name,
-          startedAt: lectureSessions.startedAt,
-          endedAt: lectureSessions.endedAt,
-          duration: lectureSessions.duration,
-          status: lectureSessions.status,
-          courseCode: lectureSessions.courseCode,
-        })
-        .from(lectureSessions)
-        .leftJoin(courses, eq(lectureSessions.courseCode, courses.code))
-        .where(inArray(lectureSessions.courseCode, codes));
-    }
-  }
+  const scheduleRows = isAdmin
+    ? await getAdminScheduleSessions()
+    : await getAdminScheduleSessions(
+        await getAssignedCourseCodes(lecturerAssigneeId)
+      );
 
   const nowMs = Date.now();
   const formatted = scheduleRows.map((event) => {

@@ -10,15 +10,6 @@ import {
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
-import { desc, eq, inArray } from "drizzle-orm";
-import { db } from "@/data/db";
-import {
-  attendanceRecords,
-  authorizedDevices,
-  courses,
-  lectureSessions,
-  studentEnrollments,
-} from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import {
   EmptyState,
@@ -37,6 +28,9 @@ import {
   formatLedgerTime,
   formatSemester,
 } from "../_lib/format";
+import { Students } from "@/data/models/students";
+import { AuthorizedDevices } from "@/data/models/authorized-devices";
+import { getLectureSessions } from "@/data/queries";
 
 export default async function StudentDashboardPage() {
   const user = await getCurrentUser();
@@ -64,68 +58,15 @@ export default async function StudentDashboardPage() {
     );
   }
 
-  // Fetch enrolled courses
-  const enrolledRows = await db
-    .select({
-      code: courses.code,
-      name: courses.name,
-      desc: courses.desc,
-      unit: courses.unit,
-      semester: courses.semester,
-      status: courses.status,
-      enrollmentStatus: studentEnrollments.enrollmentStatus,
-    })
-    .from(studentEnrollments)
-    .innerJoin(courses, eq(studentEnrollments.courseCode, courses.code))
-    .where(eq(studentEnrollments.studentId, studentId))
-    .orderBy(courses.code);
-
+  // Fetch enrolled courses, device, and attendance history in parallel
+  const [enrolledRows, device, attendanceRows] = await Promise.all([
+    Students.getEnrolledCourses(studentId),
+    AuthorizedDevices.getLatestByUserId(userId),
+    Students.getAttendanceHistory(studentId),
+  ]);
   const enrolledCodes = enrolledRows.map((c) => c.code);
 
-  const [deviceRow] = await db
-    .select()
-    .from(authorizedDevices)
-    .where(eq(authorizedDevices.userId, userId))
-    .orderBy(desc(authorizedDevices.updatedAt))
-    .limit(1);
-
-  const sessionRows =
-    enrolledCodes.length > 0
-      ? await db
-          .select({
-            id: lectureSessions.id,
-            courseCode: lectureSessions.courseCode,
-            startedAt: lectureSessions.startedAt,
-            endedAt: lectureSessions.endedAt,
-            duration: lectureSessions.duration,
-            status: lectureSessions.status,
-            courseName: courses.name,
-          })
-          .from(lectureSessions)
-          .leftJoin(courses, eq(lectureSessions.courseCode, courses.code))
-          .where(inArray(lectureSessions.courseCode, enrolledCodes))
-          .orderBy(desc(lectureSessions.startedAt))
-      : [];
-
-  const attendanceRows = await db
-    .select({
-      id: attendanceRecords.id,
-      sessionId: attendanceRecords.sessionId,
-      record: attendanceRecords.record,
-      recordedAt: attendanceRecords.recordedAt,
-      courseCode: lectureSessions.courseCode,
-      courseName: courses.name,
-      startedAt: lectureSessions.startedAt,
-      duration: lectureSessions.duration,
-    })
-    .from(attendanceRecords)
-    .leftJoin(
-      lectureSessions,
-      eq(attendanceRecords.sessionId, lectureSessions.id)
-    )
-    .leftJoin(courses, eq(lectureSessions.courseCode, courses.code))
-    .where(eq(attendanceRecords.studentId, studentId))
-    .orderBy(desc(lectureSessions.startedAt), desc(attendanceRecords.recordedAt));
+  const sessions = await getLectureSessions(enrolledCodes);
 
   // Index records by sessionId for SessionStrip construction
   const recordBySession = new Map<number, number>();
@@ -136,12 +77,12 @@ export default async function StudentDashboardPage() {
   }
 
   const nowMs = Date.now();
-  const activeSessions = sessionRows.filter(
+  const activeSessions = sessions.filter(
     (s) =>
       deriveSessionStatus(s.startedAt, s.endedAt, s.duration, s.status, nowMs) ===
       "live"
   );
-  const upcomingSessions = sessionRows
+  const upcomingSessions = sessions
     .filter(
       (s) =>
         deriveSessionStatus(
@@ -166,8 +107,8 @@ export default async function StudentDashboardPage() {
   }
 
   // Group sessions chronologically per course for SessionStrip
-  const sessionsByCourse = new Map<string, typeof sessionRows>();
-  for (const s of [...sessionRows].reverse()) {
+  const sessionsByCourse = new Map<string, typeof sessions>();
+  for (const s of [...sessions].reverse()) {
     if (!s.courseCode) continue;
     const list = sessionsByCourse.get(s.courseCode) ?? [];
     list.push(s);
@@ -179,7 +120,7 @@ export default async function StudentDashboardPage() {
   const attendanceRate =
     totalMarked > 0 ? Math.round((verifiedCheckIns / totalMarked) * 100) : 0;
 
-  const heroSession = activeSessions[0] ?? upcomingSessions[0] ?? sessionRows[0] ?? null;
+  const heroSession = activeSessions[0] ?? upcomingSessions[0] ?? sessions[0] ?? null;
   const heroStatus = heroSession
     ? deriveSessionStatus(
         heroSession.startedAt,
@@ -236,7 +177,7 @@ export default async function StudentDashboardPage() {
       context:
         activeSessions.length > 0
           ? "Open for check-in"
-          : `${sessionRows.length} logged sessions`,
+          : `${sessions.length} logged sessions`,
       icon: <Radio className="h-4 w-4" />,
       href: "/schedule",
     },
@@ -279,7 +220,7 @@ export default async function StudentDashboardPage() {
               </span>
               {heroStatus === "live" ? (
                 <StatusBadge status="live" label="Live Now" size="sm" />
-              ) : !deviceRow ? (
+              ) : !device ? (
                 <StatusBadge status="pending" label="Device Unpaired" size="sm" />
               ) : heroStatus === "scheduled" ? (
                 <StatusBadge status="verified" label="BLE Device Ready" size="sm" />
@@ -335,7 +276,7 @@ export default async function StudentDashboardPage() {
                 <span>Mark Attendance</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-            ) : !deviceRow ? (
+            ) : !device ? (
               <Link
                 href="/device"
                 className="btn-primary inline-flex min-h-[48px] items-center justify-center gap-2 px-5 text-sm font-medium"
@@ -585,13 +526,13 @@ export default async function StudentDashboardPage() {
                 Registered Device
               </h2>
               <StatusBadge
-                status={deviceRow ? deviceRow.status : "pending"}
-                label={deviceRow ? undefined : "Unpaired"}
+                status={device ? device.status : "pending"}
+                label={device ? undefined : "Unpaired"}
                 size="sm"
               />
             </div>
 
-            {deviceRow ? (
+            {device ? (
               <div className="space-y-4">
                 <div className="flex items-center gap-3">
                   <div className="h-11 w-11 rounded-[6px] border border-primary/20 bg-primary-soft text-primary flex items-center justify-center shrink-0">
@@ -599,12 +540,12 @@ export default async function StudentDashboardPage() {
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-foreground truncate">
-                      {deviceRow.type || "Authorized Device"}
+                      {device.type || "Authorized Device"}
                     </p>
                     <p className="font-mono-tabular text-xs text-muted-foreground mt-0.5">
                       Updated{" "}
                       {formatLedgerDate(
-                        deviceRow.updatedAt ?? deviceRow.authorizedAt
+                        device.updatedAt
                       )}
                     </p>
                   </div>
@@ -615,7 +556,7 @@ export default async function StudentDashboardPage() {
                     Device UUID
                   </p>
                   <p className="font-mono-tabular text-xs text-foreground break-all">
-                    {deviceRow.uuid}
+                    {device.uuid}
                   </p>
                 </div>
 
@@ -641,10 +582,10 @@ export default async function StudentDashboardPage() {
             <Link
               href="/device"
               className={`w-full inline-flex min-h-[44px] items-center justify-center gap-2 ${
-                deviceRow ? "btn-secondary" : "btn-primary"
+                device ? "btn-secondary" : "btn-primary"
               }`}
             >
-              <span>{deviceRow ? "Manage Device" : "Authorize Device"}</span>
+              <span>{device ? "Manage Device" : "Authorize Device"}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </section>

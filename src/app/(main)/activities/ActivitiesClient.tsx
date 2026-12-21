@@ -13,7 +13,7 @@ import {
   LedgerRow,
   SectionHeader,
 } from "@/components/CivicPrimitives";
-import type { Activity } from "@/data/db/schema";
+import type { Activity } from "@/types/data";
 import { formatLedgerDate, formatLedgerTime } from "../_lib/format";
 
 interface ActivitiesClientProps {

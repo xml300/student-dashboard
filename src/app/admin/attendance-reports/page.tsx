@@ -1,14 +1,5 @@
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
-import { desc, eq, inArray } from "drizzle-orm";
-import { db } from "@/data/db";
-import {
-  lectureSessions,
-  studentEnrollments,
-  students,
-  users,
-  attendanceRecords,
-} from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { UserRole } from "@/types/auth";
 import { SectionHeader, EmptyState } from "@/components/CivicPrimitives";
@@ -18,6 +9,11 @@ import LecturerReportContainer, {
 } from "@/components/admin/reports/lecturer/LecturerReportContainer";
 import type { Course } from "@/types/data";
 import { Courses } from "@/data/models/courses";
+import {
+  getAttendanceRecordsBySessionIds,
+  getCourseEnrolledStudents,
+  getCourseSessionsDesc,
+} from "@/data/queries/course";
 
 export default async function AttendanceReportsPage({
   searchParams,
@@ -81,31 +77,12 @@ export default async function AttendanceReportsPage({
 
   if (selectedCourseCode) {
     const [enrollmentRows, sessionRows] = await Promise.all([
-      db
-        .select({
-          studentId: students.id,
-          matricNo: students.matricNo,
-          username: users.username,
-        })
-        .from(studentEnrollments)
-        .innerJoin(students, eq(studentEnrollments.studentId, students.id))
-        .innerJoin(users, eq(students.userId, users.id))
-        .where(eq(studentEnrollments.courseCode, selectedCourseCode)),
-      db
-        .select()
-        .from(lectureSessions)
-        .where(eq(lectureSessions.courseCode, selectedCourseCode))
-        .orderBy(desc(lectureSessions.startedAt)),
+      getCourseEnrolledStudents(selectedCourseCode),
+      getCourseSessionsDesc(selectedCourseCode),
     ]);
 
     const sessionIds = sessionRows.map((s) => s.id);
-    const recordRows =
-      sessionIds.length > 0
-        ? await db
-            .select()
-            .from(attendanceRecords)
-            .where(inArray(attendanceRecords.sessionId, sessionIds))
-        : [];
+    const recordRows = await getAttendanceRecordsBySessionIds(sessionIds);
 
     const recordMap = new Map<string, (typeof recordRows)[number]>();
     for (const r of recordRows) {

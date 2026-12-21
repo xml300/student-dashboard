@@ -1,34 +1,26 @@
-import { desc, eq } from "drizzle-orm";
-import { db } from "@/data/db";
-import { authorizedDevices } from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { formatLedgerDateTime } from "../_lib/format";
-import DeviceClient, { type StudentDeviceData } from "./DeviceClient";
+import DeviceClient from "./DeviceClient";
+import { AuthorizedDevices } from "@/data/models/authorized-devices";
+import { redirect } from "next/navigation";
+
 
 export default async function DevicePage() {
   const user = await getCurrentUser();
-
-  let initialDevice: StudentDeviceData | null = null;
-
-  if (user) {
-    const [row] = await db
-      .select()
-      .from(authorizedDevices)
-      .where(eq(authorizedDevices.userId, user.id))
-      .orderBy(desc(authorizedDevices.updatedAt))
-      .limit(1);
-
-    if (row) {
-      initialDevice = {
-        id: row.id,
-        uuid: row.uuid,
-        type: row.type ?? "Authorized Device",
-        status: row.status,
-        authorizedAtLabel: formatLedgerDateTime(row.authorizedAt),
-        updatedAtLabel: formatLedgerDateTime(row.updatedAt),
-      };
-    }
+  if (!user) {
+    redirect("/auth/login");
   }
+
+  const [device] = await AuthorizedDevices.getByUserId(user.id);
+
+  const initialDevice = !device ? null : {
+    id: device.id,
+    uuid: device.uuid,
+    type: device.type ?? "Authorized Device",
+    status: device.status,
+    authorizedAtLabel: formatLedgerDateTime(device.authorizedAt),
+    updatedAtLabel: formatLedgerDateTime(device.updatedAt),
+  };
 
   return <DeviceClient initialDevice={initialDevice} />;
 }

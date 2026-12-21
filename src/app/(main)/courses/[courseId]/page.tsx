@@ -1,15 +1,5 @@
 import Link from "next/link";
 import { ArrowLeft, BookOpen } from "lucide-react";
-import { and, desc, eq } from "drizzle-orm";
-import { db } from "@/data/db";
-import {
-  attendanceRecords,
-  courses,
-  lectureSessions,
-  studentEnrollments,
-  students,
-  users,
-} from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { EmptyState, SectionHeader } from "@/components/CivicPrimitives";
 import {
@@ -24,6 +14,10 @@ import type { StudentCourseOverview } from "./tabs/OverviewTab";
 import type { StudentAttendanceRecordItem } from "./tabs/AttendanceRecordsTab";
 import type { EnrolledStudentItem } from "./tabs/StudentsTab";
 import type { CourseSessionTabItem } from "./tabs/SessionsTab";
+import { Courses } from "@/data/models/courses";
+import { Students } from "@/data/models/students";
+import { LectureSessions } from "@/data/models/lecture-sessions";
+import { getClassRoster } from "@/data/queries";
 
 export default async function CourseDetailPage({
   params,
@@ -34,14 +28,36 @@ export default async function CourseDetailPage({
   const decodedCode = decodeURIComponent(courseId);
   const user = await getCurrentUser();
   const studentId = user?.studentId;
+  const course = await  Courses.getByCode(decodedCode);
 
-  const [courseRow] = await db
-    .select()
-    .from(courses)
-    .where(eq(courses.code, decodedCode))
-    .limit(1);
+  if (!user || !studentId) {
+    return (
+      <div className="space-y-6">
+        <SectionHeader
+          eyebrow="Courses"
+          title="Student Access Required"
+          headingLevel="h1"
+          bordered
+        />
+        <EmptyState
+          icon={<BookOpen className="h-5 w-5" />}
+          title="No student record linked"
+          description="Your account is missing an active student profile. Please sign in with a student account or contact your department administrator."
+          action={
+            <Link
+              href="/courses"
+              className="btn-secondary inline-flex min-h-[44px] items-center gap-2"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Back to Courses</span>
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
 
-  if (!courseRow) {
+  if (!course) {
     return (
       <div className="space-y-6">
         <SectionHeader
@@ -69,45 +85,9 @@ export default async function CourseDetailPage({
   }
 
   const [rosterRows, sessionRows, myRecordRows] = await Promise.all([
-    db
-      .select({
-        id: students.id,
-        matricNo: students.matricNo,
-        username: users.username,
-      })
-      .from(studentEnrollments)
-      .innerJoin(students, eq(studentEnrollments.studentId, students.id))
-      .innerJoin(users, eq(students.userId, users.id))
-      .where(eq(studentEnrollments.courseCode, courseRow.code))
-      .orderBy(students.matricNo),
-    db
-      .select()
-      .from(lectureSessions)
-      .where(eq(lectureSessions.courseCode, courseRow.code))
-      .orderBy(desc(lectureSessions.startedAt)),
-    studentId
-      ? db
-          .select({
-            id: attendanceRecords.id,
-            sessionId: attendanceRecords.sessionId,
-            record: attendanceRecords.record,
-            recordedAt: attendanceRecords.recordedAt,
-            startedAt: lectureSessions.startedAt,
-            duration: lectureSessions.duration,
-          })
-          .from(attendanceRecords)
-          .innerJoin(
-            lectureSessions,
-            eq(attendanceRecords.sessionId, lectureSessions.id)
-          )
-          .where(
-            and(
-              eq(attendanceRecords.studentId, studentId),
-              eq(lectureSessions.courseCode, courseRow.code)
-            )
-          )
-          .orderBy(desc(lectureSessions.startedAt))
-      : Promise.resolve([]),
+      getClassRoster(course.code),
+      LectureSessions.getByCourseId(course.code),
+      Students.getAttendanceRecordsByCourse(studentId, course.code)
   ]);
 
   const nowMs = Date.now();
@@ -163,12 +143,12 @@ export default async function CourseDetailPage({
     totalRecords > 0 ? Math.round((attended / totalRecords) * 100) : 0;
 
   const overview: StudentCourseOverview = {
-    courseCode: courseRow.code,
-    courseName: courseRow.name,
-    courseDesc: courseRow.desc,
-    courseUnit: courseRow.unit,
-    semesterLabel: formatSemester(courseRow.semester),
-    status: courseRow.status,
+    courseCode: course.code,
+    courseName: course.name,
+    courseDesc: course.desc,
+    courseUnit: course.unit,
+    semesterLabel: formatSemester(course.semester),
+    status: course.status,
     students: enrolledStudents.length,
     attended,
     totalRecords,

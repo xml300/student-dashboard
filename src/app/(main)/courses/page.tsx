@@ -1,11 +1,3 @@
-import { and, countDistinct, desc, eq, inArray } from "drizzle-orm";
-import { db } from "@/data/db";
-import {
-  attendanceRecords,
-  courses,
-  lectureSessions,
-  studentEnrollments,
-} from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import type { SessionStripCell } from "@/components/CivicPrimitives";
 import { deriveSessionStatus, formatLedgerDate } from "../_lib/format";
@@ -15,6 +7,7 @@ import CoursesClient, {
 } from "./CoursesClient";
 import { Courses } from "@/data/models/courses";
 import { Students } from "@/data/models/students";
+import { getCoursesEnrollmentCount } from "@/data/queries";
 
 export default async function CoursesPage() {
   const user = await getCurrentUser();
@@ -40,22 +33,11 @@ export default async function CoursesPage() {
   const enrolledCourses = await Courses.getByStudentId(studentId);
   const enrolledCodes = enrolledCourses.map((c) => c.code);
 
-  const [studentCounts, sessions, myRecords] =
-    enrolledCodes.length > 0
-      ? await Promise.all([
-        db
-          .select({
-            courseCode: studentEnrollments.courseCode,
-            students: countDistinct(studentEnrollments.studentId),
-          })
-          .from(studentEnrollments)
-          .where(inArray(studentEnrollments.courseCode, enrolledCodes))
-          .groupBy(studentEnrollments.courseCode),
-        Students.getLectureSessions(studentId),
-        Students.getAttendanceRecords(studentId)
-
-      ])
-      : [[], [], []];
+  const [studentCounts, sessionsRows, myRecords] = await Promise.all([
+    getCoursesEnrollmentCount(enrolledCodes),
+    Students.getLectureSessions(studentId),
+    Students.getAttendanceRecords(studentId)
+  ]);
 
   const countMap = new Map(studentCounts.map((r) => [r.courseCode, r.students]));
   const recordBySession = new Map<number, number>();
@@ -65,14 +47,14 @@ export default async function CoursesPage() {
 
   const nowMs = Date.now();
   const activeSessionMap = new Map<string, number>();
-  const sessionsByCourse = new Map<string, typeof sessions>();
+  const sessionsByCourse = new Map<string, typeof sessionsRows>();
 
-  for (const s of sessions) {
+  for (const s of sessionsRows) {
     if (!s.courseCode) continue;
     const list = sessionsByCourse.get(s.courseCode) ?? [];
     list.push(s);
     sessionsByCourse.set(s.courseCode, list);
-
+   
     if (activeSessionMap.has(s.courseCode)) continue;
     if (
       deriveSessionStatus(s.startedAt, s.endedAt, s.duration, s.status, nowMs) ===
@@ -137,3 +119,4 @@ export default async function CoursesPage() {
     />
   );
 }
+

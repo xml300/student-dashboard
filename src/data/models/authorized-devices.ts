@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "../db";
 import { AuthorizedDevice, authorizedDevices } from "../db/schema";
 
@@ -15,6 +15,15 @@ export const AuthorizedDevices = {
     getByUserId: async (userId: number) => {
         const devices = await db.select().from(authorizedDevices).where(eq(authorizedDevices.userId, userId)).limit(1);
         return devices;
+    },
+    getLatestByUserId: async (userId: number) => {
+        const [device] = await db
+            .select()
+            .from(authorizedDevices)
+            .where(eq(authorizedDevices.userId, userId))
+            .orderBy(desc(authorizedDevices.updatedAt))
+            .limit(1);
+        return device ?? null;
     },
     create: async (data: typeof authorizedDevices.$inferInsert) => {
         const [newDevice] = await db.insert(authorizedDevices).values(data).returning();

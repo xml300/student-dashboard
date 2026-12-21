@@ -1,17 +1,15 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft, CalendarClock, ChevronRight, Plus, ShieldAlert } from "lucide-react";
-import { desc, eq, inArray } from "drizzle-orm";
-import { db } from "@/data/db";
-import {
-  courses,
-  courseAssignments,
-  lectureSessions,
-  studentEnrollments,
-  attendanceRecords,
-} from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { UserRole } from "@/types/auth";
+import { Courses } from "@/data/models/courses";
+import { Lecturers } from "@/data/models/lecturers";
+import {
+  getAttendanceRecordsBySessionIds,
+  getCourseEnrollmentIds,
+  getCourseSessionsDesc,
+} from "@/data/queries/course";
 import { SectionHeader, StatusBadge, EmptyState } from "@/components/CivicPrimitives";
 
 export default async function CourseSessionsPage({
@@ -36,11 +34,7 @@ export default async function CourseSessionsPage({
   }
 
   const courseCode = decodeURIComponent((await params).courseId);
-  const [course] = await db
-    .select()
-    .from(courses)
-    .where(eq(courses.code, courseCode))
-    .limit(1);
+  const course = await Courses.getByCode(courseCode);
 
   if (!course) {
     return (
@@ -60,12 +54,9 @@ export default async function CourseSessionsPage({
 
   const isAdmin = user.roleId === UserRole.ADMIN;
   if (!isAdmin) {
-    const assignments = await db
-      .select({ assigneeId: courseAssignments.assigneeId })
-      .from(courseAssignments)
-      .where(eq(courseAssignments.courseCode, course.code));
-    const isAssigned = assignments.some(
-      (a) => a.assigneeId === (user.lecturerId ?? user.id)
+    const isAssigned = await Lecturers.isAssignedCourse(
+      user.lecturerId ?? user.id,
+      course.code
     );
     if (!isAssigned) {
       return (
@@ -85,25 +76,12 @@ export default async function CourseSessionsPage({
   }
 
   const [sessionRows, enrollmentRows] = await Promise.all([
-    db
-      .select()
-      .from(lectureSessions)
-      .where(eq(lectureSessions.courseCode, course.code))
-      .orderBy(desc(lectureSessions.startedAt)),
-    db
-      .select({ studentId: studentEnrollments.studentId })
-      .from(studentEnrollments)
-      .where(eq(studentEnrollments.courseCode, course.code)),
+    getCourseSessionsDesc(course.code),
+    getCourseEnrollmentIds(course.code),
   ]);
 
   const sessionIds = sessionRows.map((s) => s.id);
-  const recordRows =
-    sessionIds.length > 0
-      ? await db
-          .select()
-          .from(attendanceRecords)
-          .where(inArray(attendanceRecords.sessionId, sessionIds))
-      : [];
+  const recordRows = await getAttendanceRecordsBySessionIds(sessionIds);
 
   const totalStudents = enrollmentRows.length;
   const presentBySession = new Map<number, number>();

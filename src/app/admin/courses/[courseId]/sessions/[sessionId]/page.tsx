@@ -1,15 +1,6 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft, CalendarClock, ChevronRight, Users, CheckCircle2, ShieldAlert } from "lucide-react";
-import { eq } from "drizzle-orm";
-import { db } from "@/data/db";
-import {
-  courseAssignments,
-  students,
-  users,
-  studentEnrollments,
-  attendanceRecords,
-} from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { UserRole } from "@/types/auth";
 import {
@@ -21,6 +12,8 @@ import {
 } from "@/components/CivicPrimitives";
 import { Courses } from "@/data/models/courses";
 import { LectureSessions } from "@/data/models/lecture-sessions";
+import { Lecturers } from "@/data/models/lecturers";
+import { getCourseEnrolledStudents } from "@/data/queries/course";
 
 export default async function SessionDetailsPage({
   params,
@@ -72,12 +65,9 @@ export default async function SessionDetailsPage({
 
   const isAdmin = user.roleId === UserRole.ADMIN;
   if (!isAdmin) {
-    const assignments = await db
-      .select({ assigneeId: courseAssignments.assigneeId })
-      .from(courseAssignments)
-      .where(eq(courseAssignments.courseCode, course.code));
-    const isAssigned = assignments.some(
-      (a) => a.assigneeId === (user.lecturerId ?? user.id)
+    const isAssigned = await Lecturers.isAssignedCourse(
+      user.lecturerId ?? user.id,
+      course.code
     );
     if (!isAssigned) {
       return (
@@ -98,20 +88,8 @@ export default async function SessionDetailsPage({
 
   const effectiveCourseCode = course.code;
   const [enrolledRows, recordRows] = await Promise.all([
-    db
-      .select({
-        studentId: students.id,
-        matricNo: students.matricNo,
-        username: users.username,
-      })
-      .from(studentEnrollments)
-      .innerJoin(students, eq(studentEnrollments.studentId, students.id))
-      .innerJoin(users, eq(students.userId, users.id))
-      .where(eq(studentEnrollments.courseCode, effectiveCourseCode)),
-    db
-      .select()
-      .from(attendanceRecords)
-      .where(eq(attendanceRecords.sessionId, session.id)),
+    getCourseEnrolledStudents(effectiveCourseCode),
+    LectureSessions.getRecords(session.id),
   ]);
 
   const recByStudent = new Map<number, (typeof recordRows)[number]>();

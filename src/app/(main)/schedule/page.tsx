@@ -1,12 +1,6 @@
-import { desc, eq, inArray } from "drizzle-orm";
-import { db } from "@/data/db";
-import {
-  attendanceRecords,
-  courses,
-  lectureSessions,
-  studentEnrollments,
-} from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
+import { Students } from "@/data/models/students";
+import { getLectureSessions } from "@/data/queries";
 import {
   deriveSessionStatus,
   formatDuration,
@@ -24,13 +18,7 @@ export default async function SchedulePage() {
     return <ScheduleClient sessions={[]} enrolledCourseCount={0} />;
   }
 
-  const enrolledRows = await db
-    .select({
-      code: studentEnrollments.courseCode,
-    })
-    .from(studentEnrollments)
-    .where(eq(studentEnrollments.studentId, studentId));
-
+  const enrolledRows = await Students.getEnrolledCourses(studentId);
   const enrolledCodes = enrolledRows
     .map((r) => r.code)
     .filter((c): c is string => Boolean(c));
@@ -40,27 +28,8 @@ export default async function SchedulePage() {
   }
 
   const [sessionRows, myRecords] = await Promise.all([
-    db
-      .select({
-        id: lectureSessions.id,
-        courseCode: lectureSessions.courseCode,
-        courseName: courses.name,
-        startedAt: lectureSessions.startedAt,
-        endedAt: lectureSessions.endedAt,
-        duration: lectureSessions.duration,
-        status: lectureSessions.status,
-      })
-      .from(lectureSessions)
-      .leftJoin(courses, eq(lectureSessions.courseCode, courses.code))
-      .where(inArray(lectureSessions.courseCode, enrolledCodes))
-      .orderBy(desc(lectureSessions.startedAt)),
-    db
-      .select({
-        sessionId: attendanceRecords.sessionId,
-        record: attendanceRecords.record,
-      })
-      .from(attendanceRecords)
-      .where(eq(attendanceRecords.studentId, studentId)),
+    getLectureSessions(enrolledCodes),
+    Students.getAttendanceRecords(studentId),
   ]);
 
   const recordMap = new Map<number, "present" | "absent">();

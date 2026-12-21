@@ -1,10 +1,8 @@
 import Link from "next/link";
 import { ArrowLeft, ShieldAlert, Smartphone } from "lucide-react";
-import { eq } from "drizzle-orm";
-import { db } from "@/data/db";
-import { authorizedDevices, users, roles } from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { UserRole } from "@/types/auth";
+import { getAuthorizedDeviceWithOwnerById } from "@/data/queries/device";
 import { EmptyState } from "@/components/CivicPrimitives";
 import DeviceDetailClient from "./DeviceDetailClient";
 
@@ -46,24 +44,7 @@ export default async function DeviceDetailsPage({
     );
   }
 
-  const [row] = await db
-    .select({
-      id: authorizedDevices.id,
-      userId: authorizedDevices.userId,
-      uuid: authorizedDevices.uuid,
-      type: authorizedDevices.type,
-      status: authorizedDevices.status,
-      authorizedAt: authorizedDevices.authorizedAt,
-      updatedAt: authorizedDevices.updatedAt,
-      ownerName: users.username,
-      ownerRoleId: users.roleId,
-      ownerRoleName: roles.name,
-    })
-    .from(authorizedDevices)
-    .leftJoin(users, eq(authorizedDevices.userId, users.id))
-    .leftJoin(roles, eq(users.roleId, roles.id))
-    .where(eq(authorizedDevices.id, parsedId))
-    .limit(1);
+  const row = await getAuthorizedDeviceWithOwnerById(parsedId);
 
   if (!row) {
     return (
