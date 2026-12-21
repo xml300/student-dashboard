@@ -1,12 +1,10 @@
 import { db } from "@/data/db";
 import {
-  attendanceRecords,
-  attendanceRooms,
   courses,
   studentEnrollments,
 } from "@/data/db/schema";
 import { eq } from "drizzle-orm";
-import { getCurrentUserRequired } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { Courses } from "@/data/models/courses";
 import { Activities } from "@/data/models/activities";
 import { LectureSessions } from "@/data/models/lecture-sessions";
@@ -17,9 +15,14 @@ import {
   BadRequestError,
   NotFoundError,
 } from "@/lib/api/handler";
+import { AttendanceRecords } from "@/data/models/attendace-records";
+import { AttendanceRooms } from "@/data/models/attendance-rooms";
 
 export const POST = createApiHandler(async (req) => {
-  const user = await getCurrentUserRequired();
+  const user = await getCurrentUser();
+  if(!user){
+    throw new UnauthorizedError("Unauthorized");
+  }
   const userId = user.id;
 
   const { courseId } = await req.json();
@@ -35,6 +38,8 @@ export const POST = createApiHandler(async (req) => {
   const newSession = await LectureSessions.create({
     courseCode: course.code,
     duration: 2,
+    status: 'Pending',
+    startedAt: new Date(),
   });
 
   await Activities.create({
@@ -57,17 +62,17 @@ export const POST = createApiHandler(async (req) => {
   }));
 
   if (attendRecords.length > 0) {
-    await db.insert(attendanceRecords).values(attendRecords);
+    await AttendanceRecords.create(attendRecords);
   }
 
   const devices = await AuthorizedDevices.getByUserId(userId);
   const attendRooms = devices.map((device) => ({
     sessionId: newSession.id,
-    deviceUUID: device.uuid,
+    deviceUUID: device.uuid
   }));
 
   if (attendRooms.length > 0) {
-    await db.insert(attendanceRooms).values(attendRooms);
+    await AttendanceRooms.create(attendRooms);
   }
 
   return apiSuccess(

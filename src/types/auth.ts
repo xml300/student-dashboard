@@ -16,6 +16,7 @@ export interface SessionUser {
     studentId?: number;
     matricNo?: string;
     lecturerId?: number;
+    createdAt: Date;
 }
 
 export enum UserRole {

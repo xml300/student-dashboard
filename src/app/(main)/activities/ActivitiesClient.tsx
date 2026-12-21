@@ -12,23 +12,53 @@ import {
   EmptyState,
   LedgerRow,
   SectionHeader,
-  StatusBadge,
 } from "@/components/CivicPrimitives";
-
-export interface StudentActivityItem {
-  id: string;
-  category: "Attendance" | "Enrollment" | "Device";
-  action: string;
-  details: string;
-  affectedItem: string;
-  status: string;
-  timestampMs: number;
-  dateLabel: string;
-  timeLabel: string;
-}
+import type { Activity } from "@/data/db/schema";
+import { formatLedgerDate, formatLedgerTime } from "../_lib/format";
 
 interface ActivitiesClientProps {
-  initialActivities: StudentActivityItem[];
+  initialActivities: Activity[];
+}
+
+function getActivityDate(activity: Activity): Date | string | null {
+  return activity.timestamp ?? activity.createdAt ?? null;
+}
+
+function getActivityTimeMs(activity: Activity): number {
+  const value = getActivityDate(activity);
+  if (!value) return 0;
+  const ms =
+    value instanceof Date ? value.getTime() : new Date(value).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function getCategoryClass(category: string): string {
+  const c = (category || "").toLowerCase();
+  if (c.includes("device")) {
+    return "bg-status-verified-soft text-status-verified border-status-verified/25";
+  }
+  if (c.includes("attendance") || c.includes("user") || c.includes("auth")) {
+    return "bg-status-present-soft text-status-present border-status-present/25";
+  }
+  if (c.includes("course") || c.includes("enrollment") || c.includes("session")) {
+    return "bg-primary-soft text-primary border-primary/25";
+  }
+  if (c.includes("report")) {
+    return "bg-status-late-soft text-status-late border-status-late/25";
+  }
+  return "bg-surface-muted text-muted-foreground border-border";
+}
+
+function getAccentTone(
+  category: string
+): "present" | "late" | "absent" | "verified" | "neutral" {
+  const c = (category || "").toLowerCase();
+  if (c.includes("device")) return "verified";
+  if (c.includes("attendance") || c.includes("user") || c.includes("auth")) {
+    return "present";
+  }
+  if (c.includes("report")) return "late";
+  return "neutral";
 }
 
 export default function ActivitiesClient({
@@ -42,7 +72,15 @@ export default function ActivitiesClient({
   );
   const [refreshing, setRefreshing] = useState(false);
 
-  const categories = ["all", "Attendance", "Enrollment", "Device"];
+  const categories = useMemo(
+    () => [
+      "all",
+      ...Array.from(
+        new Set(initialActivities.map((a) => a.category).filter(Boolean))
+      ).sort(),
+    ],
+    [initialActivities]
+  );
 
   const sortedActivities = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -51,7 +89,7 @@ export default function ActivitiesClient({
         !query ||
         item.action.toLowerCase().includes(query) ||
         item.details.toLowerCase().includes(query) ||
-        item.affectedItem.toLowerCase().includes(query) ||
+        (item.affectedItem?.toLowerCase() ?? "").includes(query) ||
         item.category.toLowerCase().includes(query);
       const matchesCategory =
         filterCategory === "all" || item.category === filterCategory;
@@ -59,9 +97,16 @@ export default function ActivitiesClient({
     });
 
     return [...filtered].sort((a, b) => {
-      if (sortBy === "newest") return b.timestampMs - a.timestampMs;
-      if (sortBy === "oldest") return a.timestampMs - b.timestampMs;
-      return a.category.localeCompare(b.category);
+      if (sortBy === "newest") {
+        return getActivityTimeMs(b) - getActivityTimeMs(a);
+      }
+      if (sortBy === "oldest") {
+        return getActivityTimeMs(a) - getActivityTimeMs(b);
+      }
+      const catCompare = a.category.localeCompare(b.category);
+      return catCompare !== 0
+        ? catCompare
+        : getActivityTimeMs(b) - getActivityTimeMs(a);
     });
   }, [initialActivities, searchQuery, filterCategory, sortBy]);
 
@@ -75,7 +120,7 @@ export default function ActivitiesClient({
     <div className="space-y-5 md:space-y-6">
       <SectionHeader
         eyebrow="Activity Log"
-        folio="TERM 2026 · AUDIT TRAIL"
+        folio={`${sortedActivities.length} ${sortedActivities.length === 1 ? "EVENT" : "EVENTS"}`}
         title="Activities"
         subtitle="Chronological audit trail of your attendance check-ins, course enrollments, and device bindings."
         headingLevel="h1"
@@ -104,7 +149,7 @@ export default function ActivitiesClient({
           />
           <input
             type="text"
-            placeholder="Search course code, action, or detail..."
+            placeholder="Search action, reference, or detail..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="admin-input pl-10"
@@ -179,12 +224,6 @@ export default function ActivitiesClient({
                 </th>
                 <th
                   scope="col"
-                  className="py-3 px-4 font-sans text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground"
-                >
-                  Status
-                </th>
-                <th
-                  scope="col"
                   className="py-3 px-4 font-sans text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground text-right"
                 >
                   Timestamp
@@ -193,48 +232,56 @@ export default function ActivitiesClient({
             </thead>
             <tbody className="divide-y divide-border">
               {sortedActivities.length > 0 ? (
-                sortedActivities.map((activity) => (
-                  <tr
-                    key={activity.id}
-                    className="hover:bg-surface-muted/45 ledger-motion"
-                  >
-                    <td className="py-3 px-4 align-top">
-                      <p className="font-medium text-foreground">
-                        {activity.action}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-0.5 max-w-md">
-                        {activity.details}
-                      </p>
-                    </td>
-                    <td className="py-3 px-4 align-top">
-                      <span className="font-mono-tabular text-xs text-foreground">
-                        {activity.affectedItem}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 align-top text-xs text-muted-foreground">
-                      {activity.category}
-                    </td>
-                    <td className="py-3 px-4 align-top">
-                      <StatusBadge status={activity.status} size="sm" />
-                    </td>
-                    <td className="py-3 px-4 align-top text-right whitespace-nowrap">
-                      <span className="font-mono-tabular text-xs text-foreground block">
-                        {activity.dateLabel}
-                      </span>
-                      <span className="font-mono-tabular text-[11px] text-muted-foreground block mt-0.5">
-                        {activity.timeLabel}
-                      </span>
-                    </td>
-                  </tr>
-                ))
+                sortedActivities.map((activity) => {
+                  const dateValue = getActivityDate(activity);
+                  return (
+                    <tr
+                      key={activity.id}
+                      className="hover:bg-surface-muted/45 ledger-motion"
+                    >
+                      <td className="py-3 px-4 align-top">
+                        <p className="font-medium text-foreground">
+                          {activity.action}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5 max-w-md">
+                          {activity.details}
+                        </p>
+                      </td>
+                      <td className="py-3 px-4 align-top">
+                        <span className="font-mono-tabular text-xs text-foreground">
+                          {activity.affectedItem || "—"}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 align-top whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center px-2 py-1 rounded-[4px] border text-[11px] font-medium leading-none ${getCategoryClass(
+                            activity.category
+                          )}`}
+                        >
+                          {activity.category}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 align-top text-right whitespace-nowrap">
+                        <span className="font-mono-tabular text-xs text-foreground block">
+                          {formatLedgerDate(dateValue)}
+                        </span>
+                        <span className="font-mono-tabular text-[11px] text-muted-foreground block mt-0.5">
+                          {formatLedgerTime(dateValue)}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
               ) : (
                 <tr>
-                  <td colSpan={5} className="py-12 px-4 text-center">
+                  <td colSpan={4} className="py-12 px-4 text-center">
                     <p className="font-display text-base font-medium text-foreground">
                       No matching activity records
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      Adjust your search query or category filter.
+                      {initialActivities.length === 0
+                        ? "Your attendance check-ins, enrollments, and device bindings will appear here."
+                        : "Adjust your search query or category filter."}
                     </p>
                   </td>
                 </tr>
@@ -248,29 +295,39 @@ export default function ActivitiesClient({
       <div className="md:hidden">
         {sortedActivities.length > 0 ? (
           <div className="ledger-surface divide-y divide-border overflow-hidden">
-            {sortedActivities.map((activity) => (
-              <LedgerRow
-                key={activity.id}
-                code={activity.affectedItem}
-                title={activity.action}
-                subtitle={activity.category}
-                meta={`${activity.dateLabel} · ${activity.timeLabel}`}
-                status={activity.status}
-                href={
-                  activity.category === "Device"
-                    ? "/device"
-                    : activity.affectedItem
-                      ? `/courses/${activity.affectedItem}`
-                      : undefined
-                }
-              />
-            ))}
+            {sortedActivities.map((activity) => {
+              const dateValue = getActivityDate(activity);
+              const meta = `${formatLedgerDate(dateValue)} · ${formatLedgerTime(dateValue)}`;
+              return (
+                <LedgerRow
+                  key={activity.id}
+                  code={activity.affectedItem || activity.category}
+                  title={activity.action}
+                  subtitle={activity.details}
+                  meta={meta}
+                  accentTone={getAccentTone(activity.category)}
+                  rightSlot={
+                    <span
+                      className={`shrink-0 inline-flex items-center px-2 py-1 rounded-[4px] border text-[10px] font-medium leading-none ${getCategoryClass(
+                        activity.category
+                      )}`}
+                    >
+                      {activity.category.split(" ")[0]}
+                    </span>
+                  }
+                />
+              );
+            })}
           </div>
         ) : (
           <EmptyState
             icon={<ActivityIcon className="h-5 w-5" />}
             title="No matching activity records"
-            description="Your attendance check-ins, enrollments, and device bindings will appear here."
+            description={
+              initialActivities.length === 0
+                ? "Your attendance check-ins, enrollments, and device bindings will appear here."
+                : "Adjust your search query or category filter."
+            }
           />
         )}
       </div>

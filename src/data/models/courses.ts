@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, getTableColumns } from "drizzle-orm";
 import { db } from "../db";
 import { Course, courseAssignments, courses, studentEnrollments } from "../db/schema";
 
@@ -9,11 +9,15 @@ export const Courses = {
         return allCourses;
     },
     getById: async (id: string) => {
-        const [course] = await db.select().from(courses).where(eq(courses.code, id)).limit(1);
+        const [course] = await db.select().from(courses)
+        .where(eq(courses.code, id))
+        .limit(1);
         return course;
     },
     getByStudentId: async (studentId: number) => {
-        const sCourses = await db.select().from(studentEnrollments).innerJoin(courses, eq(studentEnrollments.courseCode, courses.code)).where(eq(studentEnrollments.studentId, studentId));
+        const sCourses = await db.select().from(studentEnrollments)
+        .innerJoin(courses, eq(studentEnrollments.courseCode, courses.code))
+        .where(eq(studentEnrollments.studentId, studentId));
         return sCourses.map(c => c.courses);
     },
     create: async (data: typeof courses.$inferInsert) => {
@@ -21,11 +25,17 @@ export const Courses = {
         return newCourse;
     },
     getByLecturerId: async (lecturerId: number) => {
-        const lCourses = await db.select().from(courses).innerJoin(courseAssignments, eq(courseAssignments.courseCode, courses.code)).where(eq(courseAssignments.assigneeId, lecturerId));
+        const lCourses = await db.select({
+            ...getTableColumns(courses)
+        }).from(courses)
+        .innerJoin(courseAssignments, eq(courseAssignments.courseCode, courses.code))
+        .where(eq(courseAssignments.assigneeId, lecturerId));
         return lCourses
     },
     getByCode: async (code: string) => {
-        const [course] = await db.select().from(courses).where(eq(courses.code, code)).limit(1);
+        const [course] = await db.select().from(courses)
+        .where(eq(courses.code, code))
+        .limit(1);
         return course;
     },
     enrollStudent: async (code: string, studentId: number) => {

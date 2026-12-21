@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "../db";
-import { attendanceRecords, AttendanceRecord } from "../db/schema";
+import { attendanceRecords, AttendanceRecord, NewAttendanceRecord } from "../db/schema";
 
 
 
@@ -13,9 +13,9 @@ export const AttendanceRecords = {
         const [record] = await db.select().from(attendanceRecords).where(eq(attendanceRecords.id, id)).limit(1);
         return record;
     },
-    create: async (data: typeof attendanceRecords.$inferInsert) => {
-        const [newRecord] = await db.insert(attendanceRecords).values(data).returning();
-        return newRecord;
+    create: async (data: NewAttendanceRecord[]) => {
+        const newRecords = await db.insert(attendanceRecords).values(data).returning();
+        return newRecords;
     },
     update: async (id: number, data: Partial<AttendanceRecord>) => {
         const [updatedRecord] = await db.update(attendanceRecords).set(data).where(eq(attendanceRecords.id, id)).returning();

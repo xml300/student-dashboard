@@ -4,9 +4,7 @@ import { ArrowLeft, CalendarClock, ChevronRight, Users, CheckCircle2, ShieldAler
 import { eq } from "drizzle-orm";
 import { db } from "@/data/db";
 import {
-  courses,
   courseAssignments,
-  lectureSessions,
   students,
   users,
   studentEnrollments,
@@ -21,6 +19,8 @@ import {
   EmptyState,
   AvatarMonogram,
 } from "@/components/CivicPrimitives";
+import { Courses } from "@/data/models/courses";
+import { LectureSessions } from "@/data/models/lecture-sessions";
 
 export const dynamic = "force-dynamic";
 
@@ -49,15 +49,11 @@ export default async function SessionDetailsPage({
   const courseCode = decodeURIComponent(courseId);
   const parsedSessionId = Number(sessionId);
 
-  const [[course], [session]] = await Promise.all([
-    db.select().from(courses).where(eq(courses.code, courseCode)).limit(1),
+  const [course, session] = await Promise.all([
+    Courses.getByCode(courseId),
     Number.isFinite(parsedSessionId)
-      ? db
-          .select()
-          .from(lectureSessions)
-          .where(eq(lectureSessions.id, parsedSessionId))
-          .limit(1)
-      : Promise.resolve([]),
+      ?  LectureSessions.getById(parsedSessionId)
+      : Promise.resolve(null),
   ]);
 
   if (!course || !session || session.courseCode !== course.code) {

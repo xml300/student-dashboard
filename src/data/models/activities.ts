@@ -11,6 +11,10 @@ export const Activities = {
         const [activity] = await db.select().from(activities).where(eq(activities.id, id)).limit(1);
         return activity;
     },
+    getByUserId: async (userId: number) => {
+        const userActivities = await db.select().from(activities).where(eq(activities.userId, userId)).limit(1);
+        return userActivities;
+    },
     create: async (data: typeof activities.$inferInsert) => {
         const [newActivity] = await db.insert(activities).values(data).returning();
         return newActivity;

@@ -80,7 +80,17 @@ class APIService {
       });
     }
 
-    return (payload?.data ?? payload) as T;
+    if(payload === null) {
+      throw new ApiClientError('No payload received', response.status, {
+        code: 'NO_PAYLOAD',
+        details: {
+          url,
+          method: options.method,
+        },
+      })
+    }
+
+    return (payload.data) as T;
   }
 
   async get<T>(

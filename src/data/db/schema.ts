@@ -8,8 +8,8 @@ import {
 } from "drizzle-orm/pg-core"
 
 const timestamps = {
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow().$onUpdate(() => new Date())
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull().$onUpdate(() => new Date())
 };
 
 export const users = pgTable("users", {
@@ -62,16 +62,16 @@ export const courses = pgTable('courses', {
 export const lectureSessions = pgTable('lecture_sessions', {
   id: serial("id").primaryKey(),
   courseCode: varchar("course_code").references(() => courses.code),
-  startedAt: timestamp('started_at'),
+  startedAt: timestamp('started_at').notNull(),
   endedAt: timestamp('ended_at'),
   duration: integer('duration').notNull(),
-  status: text('status'),
+  status: text('status').notNull(),
   ...timestamps
 });
 
 export const attendanceRecords = pgTable('attendance_records', {
   id: serial('id').primaryKey(),
-  sessionId: integer('session_id').references(() => lectureSessions.id),
+  sessionId: integer('session_id').notNull().references(() => lectureSessions.id),
   studentId: integer('student_id').references(() => students.id),
   record: integer('record').notNull(),
   recordedAt: timestamp('recorded_at').defaultNow(),
@@ -80,15 +80,15 @@ export const attendanceRecords = pgTable('attendance_records', {
 
 export const courseAssignments = pgTable('course_assignments', {
   id: serial('id').primaryKey(),
-  assigneeId: integer('assignee_id').references(() => users.id),
-  courseCode: varchar('course_code').references(() => courses.code),
+  assigneeId: integer('assignee_id').notNull().references(() => users.id),
+  courseCode: varchar('course_code').notNull().references(() => courses.code),
   ...timestamps
 });
 
 export const studentEnrollments = pgTable('student_enrollments', {
   id: serial('id').primaryKey(),
-  studentId: integer('student_id').references(() => students.id),
-  courseCode: varchar('course_code').references(() => courses.code),
+  studentId: integer('student_id').notNull().references(() => students.id),
+  courseCode: varchar('course_code').notNull().references(() => courses.code),
   enrollmentDate: timestamp('enrollment_date').defaultNow(),
   enrollmentStatus: varchar('enrollment_status', { length: 30, enum: ["Ongoing", "Completed"] }),
   ...timestamps
@@ -96,7 +96,7 @@ export const studentEnrollments = pgTable('student_enrollments', {
 
 export const authorizedDevices = pgTable('authorized_devices', {
   id: serial('id').primaryKey(),
-  userId: integer('user_id').references(() => users.id),
+  userId: integer('user_id').notNull().references(() => users.id),
   uuid: varchar('uuid', { length: 100 }).unique().notNull(),
   type: varchar('type', { length: 50, enum: ["Laptop", "Phone"] }),
   status: varchar('status', { length: 30 }).notNull(),
@@ -106,6 +106,7 @@ export const authorizedDevices = pgTable('authorized_devices', {
 
 export const activities = pgTable('activities', {
   id: serial('id').primaryKey(),
+  userId: integer('user_id').references(() => users.id),
   category: varchar('category', { length: 50 }).notNull(),
   action: text('action').notNull(),
   affectedItem: varchar('affected_item', { length: 100 }),
@@ -116,7 +117,7 @@ export const activities = pgTable('activities', {
 
 export const attendanceRooms = pgTable('attendance_rooms', {
   id: serial('id').primaryKey(),
-  sessionId: integer('session_id').references(() => lectureSessions.id),
+  sessionId: integer('session_id').notNull().references(() => lectureSessions.id),
   deviceUUID: varchar('device_uuid', { length: 100 }).notNull(),
   ...timestamps
 });

@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "../db";
-import { lectureSessions, LectureSession, attendanceRecords, attendanceRooms } from "../db/schema";
+import { lectureSessions, LectureSession, attendanceRecords, attendanceRooms, NewLectureSession } from "../db/schema";
 
 
 export const LectureSessions = {
@@ -12,7 +12,7 @@ export const LectureSessions = {
         const [session] = await db.select().from(lectureSessions).where(eq(lectureSessions.id, id)).limit(1);
         return session;
     },
-    create: async (data: typeof lectureSessions.$inferInsert) => {
+    create: async (data: NewLectureSession) => {
         const [newSession] = await db.insert(lectureSessions).values(data).returning();
         return newSession;
     },

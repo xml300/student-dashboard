@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, countDistinct, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/data/db";
 import {
   attendanceRecords,
@@ -7,13 +7,13 @@ import {
   studentEnrollments,
 } from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
-import { sql } from "drizzle-orm";
 import type { SessionStripCell } from "@/components/CivicPrimitives";
 import { deriveSessionStatus, formatLedgerDate } from "../_lib/format";
 import CoursesClient, {
   type CatalogCourseItem,
   type StudentCourseCardItem,
 } from "./CoursesClient";
+import { Courses } from "@/data/models/courses";
 
 export const dynamic = "force-dynamic";
 
@@ -21,19 +21,9 @@ export default async function CoursesPage() {
   const user = await getCurrentUser();
   const studentId = user?.studentId;
 
-  const allCourseRows = await db
-    .select({
-      code: courses.code,
-      name: courses.name,
-      desc: courses.desc,
-      unit: courses.unit,
-      semester: courses.semester,
-      status: courses.status,
-    })
-    .from(courses)
-    .orderBy(courses.code);
+  const allCourses = await Courses.get();
 
-  const catalogCourses: CatalogCourseItem[] = allCourseRows.map((c) => ({
+  const catalogCourses: CatalogCourseItem[] = allCourses.map((c) => ({
     id: c.code,
     name: c.name,
     semester: c.semester,
@@ -48,21 +38,8 @@ export default async function CoursesPage() {
     );
   }
 
-  const enrolledRows = await db
-    .select({
-      code: courses.code,
-      name: courses.name,
-      desc: courses.desc,
-      unit: courses.unit,
-      semester: courses.semester,
-      status: courses.status,
-    })
-    .from(studentEnrollments)
-    .innerJoin(courses, eq(studentEnrollments.courseCode, courses.code))
-    .where(eq(studentEnrollments.studentId, studentId))
-    .orderBy(courses.code);
-
-  const enrolledCodes = enrolledRows.map((c) => c.code);
+  const enrolledCourses = await Courses.getByStudentId(studentId);
+  const enrolledCodes = enrolledCourses.map((c) => c.code);
 
   const [studentCounts, sessionsRows, myRecords] =
     enrolledCodes.length > 0
@@ -70,7 +47,7 @@ export default async function CoursesPage() {
           db
             .select({
               courseCode: studentEnrollments.courseCode,
-              students: sql<number>`count(distinct ${studentEnrollments.studentId})::int`,
+              students: countDistinct(studentEnrollments.studentId),
             })
             .from(studentEnrollments)
             .where(inArray(studentEnrollments.courseCode, enrolledCodes))
@@ -106,19 +83,17 @@ export default async function CoursesPage() {
         ])
       : [[], [], []];
 
-  const countMap = new Map(
-    studentCounts.map((r) => [r.courseCode ?? "", Number(r.students ?? 0)])
-  );
+  const countMap = new Map(studentCounts.map((r) => [r.courseCode, r.students]));
   const recordBySession = new Map<number, number>();
   for (const r of myRecords) {
-    if (r.sessionId !== null) recordBySession.set(r.sessionId, r.record);
+    recordBySession.set(r.sessionId, r.record);
   }
 
   const nowMs = Date.now();
   const activeSessionMap = new Map<string, number>();
   const sessionsByCourse = new Map<string, typeof sessionsRows>();
 
-  for (const s of [...sessionsRows].reverse()) {
+  for (const s of sessionsRows) {
     if (!s.courseCode) continue;
     const list = sessionsByCourse.get(s.courseCode) ?? [];
     list.push(s);
@@ -135,7 +110,7 @@ export default async function CoursesPage() {
     }
   }
 
-  const initialEnrolled: StudentCourseCardItem[] = enrolledRows.map((c) => {
+  const initialEnrolled: StudentCourseCardItem[] = enrolledCourses.map((c) => {
     const cSessions = sessionsByCourse.get(c.code) ?? [];
     const sessionCells: SessionStripCell[] = cSessions.map((s) => {
       const rec = recordBySession.get(s.id);

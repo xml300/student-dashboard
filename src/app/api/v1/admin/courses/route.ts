@@ -1,5 +1,5 @@
 import { Courses } from "@/data/models/courses";
-import { getCurrentUserRequired } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { Activities } from "@/data/models/activities";
 import { Lecturers } from "@/data/models/lecturers";
 import {
@@ -11,8 +11,8 @@ import {
 } from "@/lib/api/handler";
 
 export const GET = createApiHandler(async () => {
-  const user = await getCurrentUserRequired();
-  if (!user.lecturerId) {
+  const user = await getCurrentUser();
+  if (!user || !user.lecturerId) {
     throw new UnauthorizedError("No Lecturer Assigned");
   }
 
@@ -21,8 +21,8 @@ export const GET = createApiHandler(async () => {
 });
 
 export const POST = createApiHandler(async (req) => {
-  const user = await getCurrentUserRequired();
-  if (!user.lecturerId) {
+  const user = await getCurrentUser();
+  if (!user || !user.lecturerId) {
     throw new UnauthorizedError("No Lecturer Assigned");
   }
 

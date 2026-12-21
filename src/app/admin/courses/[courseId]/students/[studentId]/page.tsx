@@ -4,10 +4,7 @@ import { ArrowLeft, ChevronRight, Users, CheckCircle2, CalendarClock, ShieldAler
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/data/db";
 import {
-  courses,
   courseAssignments,
-  students,
-  users,
   lectureSessions,
   attendanceRecords,
 } from "@/data/db/schema";
@@ -20,6 +17,8 @@ import {
   EmptyState,
   AvatarMonogram,
 } from "@/components/CivicPrimitives";
+import { Students } from "@/data/models/students";
+import { Courses } from "@/data/models/courses";
 
 export const dynamic = "force-dynamic";
 
@@ -49,20 +48,11 @@ export default async function StudentDetailsPage({
   const parsedStudentId = Number(studentId);
   const encodedCode = encodeURIComponent(courseCode);
 
-  const [[course], [student]] = await Promise.all([
-    db.select().from(courses).where(eq(courses.code, courseCode)).limit(1),
+  const [course, student] = await Promise.all([
+    Courses.getByCode(courseCode), 
     Number.isFinite(parsedStudentId)
-      ? db
-          .select({
-            id: students.id,
-            matricNo: students.matricNo,
-            username: users.username,
-          })
-          .from(students)
-          .innerJoin(users, eq(students.userId, users.id))
-          .where(eq(students.id, parsedStudentId))
-          .limit(1)
-      : Promise.resolve([]),
+      ? Students.getById(parsedStudentId)
+      : Promise.resolve(null),
   ]);
 
   if (!course || !student) {
@@ -116,7 +106,7 @@ export default async function StudentDetailsPage({
   const studentRecords = await db
     .select()
     .from(attendanceRecords)
-    .where(and(eq(attendanceRecords.studentId, student.id)));
+    .where(and(eq(attendanceRecords.studentId, student.students.id)));
 
   const recBySession = new Map<number, (typeof studentRecords)[number]>();
   for (const r of studentRecords) {
@@ -152,21 +142,21 @@ export default async function StudentDetailsPage({
         </Link>
         <ChevronRight className="h-3.5 w-3.5" />
         <span className="font-mono-tabular text-foreground font-medium truncate">
-          {student.matricNo}
+          {student.students.matricNo}
         </span>
       </nav>
 
       <div className="ledger-surface p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4">
-        <AvatarMonogram name={student.username} size="lg" tone="primary" />
+        <AvatarMonogram name={student.users.username} size="lg" tone="primary" />
         <div className="min-w-0">
           <p className="font-mono-tabular text-xs uppercase tracking-[0.06em] text-muted-foreground">
             {course.code} · {course.name}
           </p>
           <h1 className="font-display text-2xl font-medium text-foreground truncate">
-            {student.username}
+            {student.users.username}
           </h1>
           <p className="font-mono-tabular text-xs text-muted-foreground mt-0.5">
-            Matric No: {student.matricNo}
+            Matric No: {student.students.matricNo}
           </p>
         </div>
       </div>

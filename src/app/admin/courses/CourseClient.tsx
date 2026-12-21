@@ -26,6 +26,7 @@ import {
   EmptyState,
   ComplianceBar,
 } from "@/components/CivicPrimitives";
+import { AdminCoursePostResponse } from "@/types/api";
 
 export interface ManagedCourseItem {
   id: string;
@@ -38,7 +39,7 @@ export interface ManagedCourseItem {
   students: number;
   sessions: number;
   attendanceRate: number | null;
-  lecturerName: string;
+  lecturers: string[];
 }
 
 interface CourseClientProps {
@@ -81,7 +82,7 @@ export default function CourseClient({
     const rows = courseList.map((c) => [
       c.id,
       c.name,
-      c.lecturerName,
+      c.lecturers.join("---.---"),
       String(c.credits),
       String(c.semester),
       c.status,
@@ -115,22 +116,21 @@ export default function CourseClient({
         semester: Number(course.semester),
         status: course.status || "Active",
       };
-      const saved = await api.post<
-        Partial<Coursex> & { code?: string; desc?: string; unit?: number }
-      >("/admin/courses", payload);
-      const id = saved.id || saved.code || course.courseCode;
+      
+      const saved = await api.post<AdminCoursePostResponse>("/admin/courses", payload);
+      const id = saved.course.code;
       const newItem: ManagedCourseItem = {
         id,
         title: id,
-        name: saved.name || course.courseName,
-        description: saved.description || saved.desc || course.courseDesc,
-        credits: saved.credits ?? saved.unit ?? course.courseUnit,
-        semester: saved.semester ?? course.semester,
-        status: saved.status || course.status || "Active",
+        name: saved.course.name,
+        description: saved.course.description,
+        credits: saved.course.credits,
+        semester: saved.course.semester,
+        status: saved.course.status,
         students: 0,
         sessions: 0,
         attendanceRate: null,
-        lecturerName: isAdmin ? "Unassigned" : "Assigned to you",
+        lecturers: isAdmin ? [] : ["Assigned to you"],
       };
       setCourseList((prev) => [newItem, ...prev]);
       setModalOpen(false);
@@ -163,7 +163,7 @@ export default function CourseClient({
             students: matched.students ?? 0,
             sessions: 0,
             attendanceRate: null,
-            lecturerName: isAdmin ? "Unassigned" : "Assigned to you",
+            lecturers: isAdmin ? [] : ["Assigned to you"],
           },
           ...prev,
         ]);
@@ -250,7 +250,7 @@ export default function CourseClient({
         course.name?.toLowerCase().includes(q) ||
         course.id?.toLowerCase().includes(q) ||
         course.description?.toLowerCase().includes(q) ||
-        course.lecturerName?.toLowerCase().includes(q);
+        course.lecturers.join(', ')?.toLowerCase().includes(q);
       return tabMatch && queryMatch;
     });
   }, [courseList, activeTab, searchQuery]);
@@ -474,12 +474,12 @@ export default function CourseClient({
                       </td>
                       {isAdmin && (
                         <td className="py-3 px-4 text-muted-foreground">
-                          {course.lecturerName === "Unassigned" ? (
+                          {course.lecturers.length === 0 ? (
                             <span className="text-xs text-muted-foreground">
                               Unassigned
                             </span>
                           ) : (
-                            course.lecturerName
+                            course.lecturers.join(', ')
                           )}
                         </td>
                       )}
@@ -555,14 +555,14 @@ export default function CourseClient({
                   {isAdmin && (
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-0.5">
                       <UserCheck className="h-3.5 w-3.5 shrink-0 opacity-70" />
-                      {course.lecturerName === "Unassigned" ? (
+                      {course.lecturers.length === 0 ? (
                         <span className="inline-flex items-center rounded-[4px] border border-status-late/25 bg-status-late-soft px-2 py-0.5 text-[11px] font-medium text-status-late">
                           Unassigned
                         </span>
                       ) : (
                         <span className="truncate">
                           Lecturer:{" "}
-                          <span className="text-foreground/90">{course.lecturerName}</span>
+                          <span className="text-foreground/90">{course.lecturers.join(', ')}</span>
                         </span>
                       )}
                     </div>

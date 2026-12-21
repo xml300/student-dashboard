@@ -22,6 +22,7 @@ async function register(credentials: Credentials) {
       roleId: newUser.roleId,
       studentId: newStudent.id,
       matricNo: newStudent.matricNo,
+      createdAt: newUser.createdAt
     };
   } else if (credentials.accountType === "staff") {
     const  newLecturer  = await Lecturers.create({
@@ -35,6 +36,7 @@ async function register(credentials: Credentials) {
       email: newLecturer.username,
       roleId: newLecturer.roleId,
       lecturerId: newLecturer.id,
+      createdAt: newLecturer.createdAt
     };
   }
   return null;

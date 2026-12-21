@@ -472,11 +472,6 @@ function AdminShellInner({
             <span className="text-sm font-medium text-foreground truncate">
               {pageTitle}
             </span>
-            <span className="hidden xl:inline-flex items-center ml-2 rounded-[4px] border border-border bg-surface-muted px-2 py-0.5 font-mono-tabular text-[10px] uppercase text-muted-foreground whitespace-nowrap">
-              {isAdmin
-                ? "SCOPE: ALL DEPARTMENTS · ACADEMIC REGISTRY"
-                : "SCOPED: ASSIGNED MODULES ONLY"}
-            </span>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">

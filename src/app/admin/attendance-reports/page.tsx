@@ -3,8 +3,6 @@ import { ShieldAlert } from "lucide-react";
 import { desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/data/db";
 import {
-  courses,
-  courseAssignments,
   lectureSessions,
   studentEnrollments,
   students,
@@ -19,6 +17,7 @@ import LecturerReportContainer, {
   Summary,
 } from "@/components/admin/reports/lecturer/LecturerReportContainer";
 import type { Course } from "@/types/data";
+import { Courses } from "@/data/models/courses";
 
 export const dynamic = "force-dynamic";
 
@@ -53,21 +52,8 @@ export default async function AttendanceReportsPage({
   const lecturerAssigneeId = user.lecturerId ?? user.id;
 
   const courseRows = isAdmin
-    ? await db.select().from(courses)
-    : await db
-        .select({
-          code: courses.code,
-          name: courses.name,
-          desc: courses.desc,
-          unit: courses.unit,
-          semester: courses.semester,
-          status: courses.status,
-          createdAt: courses.createdAt,
-          updatedAt: courses.updatedAt,
-        })
-        .from(courses)
-        .innerJoin(courseAssignments, eq(courseAssignments.courseCode, courses.code))
-        .where(eq(courseAssignments.assigneeId, lecturerAssigneeId));
+    ? await Courses.get()
+    : await Courses.getByLecturerId(lecturerAssigneeId);
 
   const formattedCourses: Course[] = courseRows
     .map((c) => ({

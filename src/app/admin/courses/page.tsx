@@ -1,20 +1,21 @@
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "@/data/db";
 import {
-  courses,
   courseAssignments,
   users,
   studentEnrollments,
   lectureSessions,
   attendanceRecords,
+  Course,
 } from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { UserRole } from "@/types/auth";
 import { EmptyState } from "@/components/CivicPrimitives";
 import CourseClient, { ManagedCourseItem } from "./CourseClient";
 import type { Coursex } from "@/types/data";
+import { Courses } from "@/data/models/courses";
 
 export const dynamic = "force-dynamic";
 
@@ -37,10 +38,10 @@ export default async function CoursesPage() {
 
   const isAdmin = user.roleId === UserRole.ADMIN;
   const lecturerAssigneeId = user.lecturerId ?? user.id;
+  const allCourses = await (isAdmin ? Courses.get() : Courses.getByLecturerId(user.id));
 
-  const [allCourseRows, assignmentRows, enrollmentRows, sessionRows, recordRows] =
+  const [assignmentRows, enrollmentRows, sessionRows, recordRows] =
     await Promise.all([
-      db.select().from(courses),
       db
         .select({
           courseCode: courseAssignments.courseCode,
@@ -114,7 +115,7 @@ export default async function CoursesPage() {
     attendanceAggByCourse.set(code, agg);
   }
 
-  const formatCourse = (c: (typeof allCourseRows)[number]): ManagedCourseItem => {
+  const formatCourse = (c: Course): ManagedCourseItem => {
     const studentsCount = enrollmentCountByCourse.get(c.code) ?? 0;
     const sessionsCount = sessionIdsByCourse.get(c.code)?.size ?? 0;
     const agg = attendanceAggByCourse.get(c.code);
@@ -132,22 +133,15 @@ export default async function CoursesPage() {
       students: studentsCount,
       sessions: sessionsCount,
       attendanceRate: rate,
-      lecturerName: lecturers.length > 0 ? lecturers.join(", ") : "Unassigned",
+      lecturers: lecturers.length > 0 ? lecturers : [],
     };
   };
 
-  // Avoid unused import lint warning if Drizzle inArray is not needed directly
-  void inArray;
-
-  const visibleCourses = (
-    isAdmin
-      ? allCourseRows
-      : allCourseRows.filter((c) => assignedCourseCodesForLecturer.has(c.code))
-  )
+  const visibleCourses = allCourses
     .map(formatCourse)
     .sort((a, b) => a.id.localeCompare(b.id));
 
-  const availableCourses: Coursex[] = allCourseRows
+  const availableCourses: Coursex[] = allCourses
     .map((c) => ({
       id: c.code,
       title: c.code,
