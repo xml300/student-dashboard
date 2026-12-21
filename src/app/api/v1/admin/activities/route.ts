@@ -1,8 +1,7 @@
 import { Activities } from "@/data/models/activities";
 import {
   getAllActivitiesOrdered,
-  getAssignedCourseCodes,
-  getScopedLecturerActivities,
+  getScopedLecturerActivitiesByLecturerId,
 } from "@/data/queries/activity";
 import { authRoute, apiSuccess } from "@/lib/api/handler";
 import { UserRole } from "@/types/auth";
@@ -14,12 +13,9 @@ export const GET = authRoute().handle(async (_req, { user }) => {
   }
 
   if (user.roleId === UserRole.LECTURER) {
-    const assignedCodes = await getAssignedCourseCodes(
-      user.lecturerId ?? user.id
-    );
-    const activities = await getScopedLecturerActivities(
+    const activities = await getScopedLecturerActivitiesByLecturerId(
       user.id,
-      assignedCodes
+      user.lecturerId ?? user.id
     );
     return apiSuccess(activities);
   }

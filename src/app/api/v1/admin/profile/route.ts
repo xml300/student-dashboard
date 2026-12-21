@@ -3,9 +3,10 @@ import { Lecturers } from "@/data/models/lecturers";
 import { Users } from "@/data/models/users";
 import { recordAuditLog } from "@/lib/audit";
 import { AuthorizedDevices } from "@/data/models/authorized-devices";
-import { LectureSessions } from "@/data/models/lecture-sessions";
-import { getCourseEnrollmentIds } from "@/data/queries/course";
-import { getRecentSessionsForCourses } from "@/data/queries/profile";
+import {
+  getLecturerCoursesWithCounts,
+  getRecentSessionsForLecturer,
+} from "@/data/queries/profile";
 import {
   lecturerRoute,
   validateBody,
@@ -16,27 +17,22 @@ import {
 
 export const GET = lecturerRoute().handle(async (_req, { user: userSession }) => {
   const { lecturerId, id: userId } = userSession;
-  const user = await Users.getById(userId);
-  const courseRows = await Lecturers.getCourses(lecturerId);
 
-  const coursesData = await Promise.all(
-    courseRows.map(async ({ courses: course }) => {
-      const [enrollments, sessions] = await Promise.all([
-        getCourseEnrollmentIds(course.code),
-        LectureSessions.getByCourseId(course.code),
-      ]);
+  const [user, courseStats, devices, recentSessionRows] = await Promise.all([
+    Users.getById(userId),
+    getLecturerCoursesWithCounts(lecturerId),
+    AuthorizedDevices.getByUserId(userId),
+    getRecentSessionsForLecturer(lecturerId, 5),
+  ]);
 
-      return {
-        code: course.code,
-        name: course.name,
-        students: enrollments.length,
-        sessions: sessions.length,
-        attendanceRate: 0,
-      };
-    })
-  );
+  const coursesData = courseStats.map((course) => ({
+    code: course.code,
+    name: course.name,
+    students: Number(course.students ?? 0),
+    sessions: Number(course.sessions ?? 0),
+    attendanceRate: 0,
+  }));
 
-  const devices = await AuthorizedDevices.getByUserId(userId);
   const devicesData = devices.map((device) => ({
     id: device.id,
     name: device.uuid,
@@ -46,8 +42,6 @@ export const GET = lecturerRoute().handle(async (_req, { user: userSession }) =>
     location: "",
   }));
 
-  const courseIds = courseRows.map(({ courses: course }) => course.code);
-  const recentSessionRows = await getRecentSessionsForCourses(courseIds, 5);
   const recentSessions = recentSessionRows.map((s) => ({
     ...s,
     attendance: 0,

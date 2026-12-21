@@ -3,10 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
 import { LectureSessions } from "@/data/models/lecture-sessions";
 import { AttendanceRecords } from "@/data/models/attendace-records";
-import {
-  getCourseAttendanceWithStudents,
-  getLatestCourseSessionByCreatedAt,
-} from "@/data/queries/course";
+import { getLatestCourseAttendanceWithStudents } from "@/data/queries/course";
 import {
   apiRoute,
   validateBody,
@@ -26,17 +23,11 @@ interface AttendanceRecord {
 export const GET = apiRoute<{ courseId: string }>().handle(
   async (_req, { params }) => {
     const { courseId } = params;
-    const latestSession = await getLatestCourseSessionByCreatedAt(courseId);
+    const attendance = await getLatestCourseAttendanceWithStudents(courseId);
 
-    if (!latestSession) {
+    if (attendance.length === 0) {
       return apiSuccess([]);
     }
-    const latestSessionId = latestSession.sessionId;
-
-    const attendance = await getCourseAttendanceWithStudents(
-      courseId,
-      latestSessionId
-    );
 
     const uniqueAttendance = Object.values(
       attendance.reduce(

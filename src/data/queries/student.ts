@@ -1,4 +1,4 @@
-import { and, count, eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../db";
 import {
   attendanceRecords,
@@ -9,22 +9,12 @@ import {
 } from "../db/schema";
 
 export async function getStudentDashboardSummary(studentId: number) {
-  const [
-    [totalClassesResult],
-    [attendedClassesResult],
-    upcomingSessions,
-    attendanceHistory,
-  ] = await Promise.all([
-    db.select({ value: count() }).from(lectureSessions),
-    db
-      .select({ value: count() })
-      .from(attendanceRecords)
-      .where(
-        and(
-          eq(attendanceRecords.studentId, studentId),
-          eq(attendanceRecords.record, 1)
-        )
-      ),
+  const [countsResult, upcomingSessions, attendanceHistory] = await Promise.all([
+    db.execute<{ total_classes: number; attended_classes: number }>(sql`
+      SELECT
+        (SELECT count(*)::int FROM ${lectureSessions}) AS total_classes,
+        (SELECT count(*)::int FROM ${attendanceRecords} WHERE ${attendanceRecords.studentId} = ${studentId} AND ${attendanceRecords.record} = 1) AS attended_classes
+    `),
     db
       .select()
       .from(lectureSessions)
@@ -44,9 +34,10 @@ export async function getStudentDashboardSummary(studentId: number) {
       .limit(4),
   ]);
 
+  const counts = countsResult.rows[0];
   return {
-    totalClasses: totalClassesResult.value,
-    attendedClasses: attendedClassesResult.value,
+    totalClasses: Number(counts?.total_classes ?? 0),
+    attendedClasses: Number(counts?.attended_classes ?? 0),
     upcomingSessions,
     attendanceHistory,
   };

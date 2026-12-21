@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db";
 import {
   courses,
@@ -133,6 +133,40 @@ export async function getRecentSessionsForCourses(
     })
     .from(lectureSessions)
     .where(inArray(lectureSessions.courseCode, courseCodes))
+    .orderBy(desc(lectureSessions.startedAt))
+    .limit(limit);
+}
+
+export async function getLecturerCoursesWithCounts(lecturerId: number) {
+  return await db
+    .select({
+      code: courses.code,
+      name: courses.name,
+      students: sql<number>`(SELECT count(*)::int FROM ${studentEnrollments} WHERE ${studentEnrollments.courseCode} = ${courses.code})`,
+      sessions: sql<number>`(SELECT count(*)::int FROM ${lectureSessions} WHERE ${lectureSessions.courseCode} = ${courses.code})`,
+    })
+    .from(courseAssignments)
+    .innerJoin(courses, eq(courseAssignments.courseCode, courses.code))
+    .where(eq(courseAssignments.assigneeId, lecturerId));
+}
+
+export async function getRecentSessionsForLecturer(
+  lecturerId: number,
+  limit = 5
+) {
+  return await db
+    .select({
+      id: lectureSessions.id,
+      course: lectureSessions.courseCode,
+      date: lectureSessions.startedAt,
+      time: lectureSessions.startedAt,
+    })
+    .from(lectureSessions)
+    .innerJoin(
+      courseAssignments,
+      eq(courseAssignments.courseCode, lectureSessions.courseCode)
+    )
+    .where(eq(courseAssignments.assigneeId, lecturerId))
     .orderBy(desc(lectureSessions.startedAt))
     .limit(limit);
 }

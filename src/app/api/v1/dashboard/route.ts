@@ -6,12 +6,8 @@ import { studentRoute, apiSuccess, NotFoundError } from "@/lib/api/handler";
 export const GET = studentRoute().handle(async (_req, { user }) => {
   const { studentId } = user;
 
-  const student = await Students.getByUserId(user.id);
-  if (!student) {
-    throw new NotFoundError("Student not found");
-  }
-
   const [
+    student,
     {
       totalClasses: total,
       attendedClasses: attended,
@@ -20,9 +16,14 @@ export const GET = studentRoute().handle(async (_req, { user }) => {
     },
     authorizedDevices,
   ] = await Promise.all([
+    Students.getByUserId(user.id),
     getStudentDashboardSummary(studentId),
     AuthorizedDevices.getByUserId(user.id),
   ]);
+
+  if (!student) {
+    throw new NotFoundError("Student not found");
+  }
 
   const missed = total - attended;
   const attendanceRate = total > 0 ? (attended / total) * 100 : 0;

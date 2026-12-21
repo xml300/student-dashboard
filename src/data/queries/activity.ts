@@ -38,3 +38,25 @@ export async function getScopedLecturerActivities(
     .where(condition)
     .orderBy(desc(activities.timestamp), desc(activities.createdAt));
 }
+
+export async function getScopedLecturerActivitiesByLecturerId(
+  userId: number,
+  lecturerId: number
+) {
+  const assignedSubquery = db
+    .select({ courseCode: courseAssignments.courseCode })
+    .from(courseAssignments)
+    .where(eq(courseAssignments.assigneeId, lecturerId));
+
+  return await db
+    .select()
+    .from(activities)
+    .where(
+      or(
+        eq(activities.userId, userId),
+        inArray(activities.courseCode, assignedSubquery),
+        inArray(activities.affectedItem, assignedSubquery)
+      )
+    )
+    .orderBy(desc(activities.timestamp), desc(activities.createdAt));
+}

@@ -10,7 +10,7 @@ import LecturerReportContainer, {
 import type { Course } from "@/types/data";
 import { Courses } from "@/data/models/courses";
 import {
-  getAttendanceRecordsBySessionIds,
+  getAttendanceRecordsByCourseCode,
   getCourseEnrolledStudents,
   getCourseSessionsDesc,
 } from "@/data/queries/course";
@@ -76,13 +76,11 @@ export default async function AttendanceReportsPage({
   };
 
   if (selectedCourseCode) {
-    const [enrollmentRows, sessionRows] = await Promise.all([
+    const [enrollmentRows, sessionRows, recordRows] = await Promise.all([
       getCourseEnrolledStudents(selectedCourseCode),
       getCourseSessionsDesc(selectedCourseCode),
+      getAttendanceRecordsByCourseCode(selectedCourseCode),
     ]);
-
-    const sessionIds = sessionRows.map((s) => s.id);
-    const recordRows = await getAttendanceRecordsBySessionIds(sessionIds);
 
     const recordMap = new Map<string, (typeof recordRows)[number]>();
     for (const r of recordRows) {

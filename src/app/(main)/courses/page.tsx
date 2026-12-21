@@ -7,13 +7,35 @@ import CoursesClient, {
 } from "./CoursesClient";
 import { Courses } from "@/data/models/courses";
 import { Students } from "@/data/models/students";
-import { getCoursesEnrollmentCount } from "@/data/queries";
+import { getStudentEnrolledCoursesEnrollmentCount } from "@/data/queries/course";
 
 export default async function CoursesPage() {
   const user = await getCurrentUser();
   const studentId = user?.studentId;
 
-  const allCourses = await Courses.get();
+  if (!studentId) {
+    const allCourses = await Courses.get();
+    const catalogCourses: CatalogCourseItem[] = allCourses.map((c) => ({
+      id: c.code,
+      name: c.name,
+      semester: c.semester,
+      credits: c.unit,
+      description: c.desc,
+      status: c.status,
+    }));
+    return (
+      <CoursesClient initialEnrolled={[]} catalogCourses={catalogCourses} />
+    );
+  }
+
+  const [allCourses, enrolledCourses, studentCounts, sessionsRows, myRecords] =
+    await Promise.all([
+      Courses.get(),
+      Courses.getByStudentId(studentId),
+      getStudentEnrolledCoursesEnrollmentCount(studentId),
+      Students.getLectureSessions(studentId),
+      Students.getAttendanceRecords(studentId),
+    ]);
 
   const catalogCourses: CatalogCourseItem[] = allCourses.map((c) => ({
     id: c.code,
@@ -23,21 +45,6 @@ export default async function CoursesPage() {
     description: c.desc,
     status: c.status,
   }));
-
-  if (!studentId) {
-    return (
-      <CoursesClient initialEnrolled={[]} catalogCourses={catalogCourses} />
-    );
-  }
-
-  const enrolledCourses = await Courses.getByStudentId(studentId);
-  const enrolledCodes = enrolledCourses.map((c) => c.code);
-
-  const [studentCounts, sessionsRows, myRecords] = await Promise.all([
-    getCoursesEnrollmentCount(enrolledCodes),
-    Students.getLectureSessions(studentId),
-    Students.getAttendanceRecords(studentId)
-  ]);
 
   const countMap = new Map(studentCounts.map((r) => [r.courseCode, r.students]));
   const recordBySession = new Map<number, number>();

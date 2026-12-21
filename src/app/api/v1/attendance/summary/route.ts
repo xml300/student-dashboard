@@ -1,5 +1,10 @@
-import { LectureSessions } from "@/data/models/lecture-sessions";
-import { Courses } from "@/data/models/courses";
+import { eq } from "drizzle-orm";
+import { db } from "@/data/db";
+import {
+  attendanceRooms,
+  courses,
+  lectureSessions,
+} from "@/data/db/schema";
 import { isSessionClosed } from "@/lib/sessions";
 import {
   apiRoute,
@@ -25,17 +30,31 @@ export const GET = apiRoute()
   .handle(async (_req, { query }) => {
     const { sessionId } = query;
 
-    const rooms = await LectureSessions.getAttendanceRooms(sessionId);
-    if (rooms.length === 0) {
+    const [row] = await db
+      .select({
+        room: attendanceRooms,
+        session: lectureSessions,
+        course: courses,
+      })
+      .from(attendanceRooms)
+      .leftJoin(
+        lectureSessions,
+        eq(lectureSessions.id, attendanceRooms.sessionId)
+      )
+      .leftJoin(courses, eq(courses.code, lectureSessions.courseCode))
+      .where(eq(attendanceRooms.sessionId, sessionId))
+      .limit(1);
+
+    if (!row) {
       throw new NotFoundError("Room not found");
     }
-    const room = rooms[0];
+
+    const { room, session, course } = row;
 
     if (!room.sessionId) {
       throw new NotFoundError("Room is not associated with a session");
     }
 
-    const session = await LectureSessions.getById(sessionId);
     if (!session) {
       throw new NotFoundError("Session not found");
     }
@@ -44,7 +63,6 @@ export const GET = apiRoute()
       throw new NotFoundError("Session is not associated with a course");
     }
 
-    const course = await Courses.getById(session.courseCode);
     if (!course) {
       throw new NotFoundError("Course not found");
     }

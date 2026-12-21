@@ -1,4 +1,4 @@
-import { and, count, countDistinct, desc, eq, inArray, max, sql } from "drizzle-orm";
+import { and, count, countDistinct, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db";
 import {
   attendanceRecords,
@@ -146,6 +146,73 @@ export async function getCourseAttendanceWithStudents(
     .where(whereClause);
 }
 
+export async function getLatestCourseAttendanceWithStudents(courseCode: string) {
+  return await db
+    .select({
+      recordId: attendanceRecords.id,
+      sessionId: attendanceRecords.sessionId,
+      studentId: attendanceRecords.studentId,
+      record: attendanceRecords.record,
+      recordedAt: attendanceRecords.recordedAt,
+      sessionCreatedAt: lectureSessions.createdAt,
+      username: users.username,
+      matricNo: students.matricNo,
+    })
+    .from(attendanceRecords)
+    .innerJoin(
+      lectureSessions,
+      eq(attendanceRecords.sessionId, lectureSessions.id)
+    )
+    .innerJoin(students, eq(attendanceRecords.studentId, students.id))
+    .innerJoin(users, eq(students.userId, users.id))
+    .where(
+      and(
+        eq(lectureSessions.courseCode, courseCode),
+        eq(
+          attendanceRecords.sessionId,
+          sql`(SELECT ${lectureSessions.id} FROM ${lectureSessions} WHERE ${lectureSessions.courseCode} = ${courseCode} ORDER BY ${lectureSessions.createdAt} DESC LIMIT 1)`
+        )
+      )
+    );
+}
+
+export async function getAttendanceRecordsByCourseCode(courseCode: string) {
+  return await db
+    .select({
+      id: attendanceRecords.id,
+      sessionId: attendanceRecords.sessionId,
+      studentId: attendanceRecords.studentId,
+      record: attendanceRecords.record,
+      recordedAt: attendanceRecords.recordedAt,
+      createdAt: attendanceRecords.createdAt,
+      updatedAt: attendanceRecords.updatedAt,
+    })
+    .from(attendanceRecords)
+    .innerJoin(
+      lectureSessions,
+      eq(attendanceRecords.sessionId, lectureSessions.id)
+    )
+    .where(eq(lectureSessions.courseCode, courseCode));
+}
+
+export async function getStudentEnrolledCoursesEnrollmentCount(
+  studentId: number
+) {
+  const enrolledSubquery = db
+    .select({ courseCode: studentEnrollments.courseCode })
+    .from(studentEnrollments)
+    .where(eq(studentEnrollments.studentId, studentId));
+
+  return await db
+    .select({
+      courseCode: studentEnrollments.courseCode,
+      students: countDistinct(studentEnrollments.studentId),
+    })
+    .from(studentEnrollments)
+    .where(inArray(studentEnrollments.courseCode, enrolledSubquery))
+    .groupBy(studentEnrollments.courseCode);
+}
+
 export async function getAttendanceRecordsBySessionIds(sessionIds: number[]) {
   if (sessionIds.length === 0) return [];
   return await db
@@ -162,87 +229,91 @@ export async function getAttendanceRecordsByStudentId(studentId: number) {
 }
 
 export async function getCourseApiOverview(courseCode: string) {
-  const courseDetails = await db
-    .select({
-      courseId: courses.code,
-      courseName: courses.name,
-      courseCode: courses.code,
-      courseDesc: courses.desc,
-      courseUnit: courses.unit,
-      semester: courses.semester,
-      students: countDistinct(studentEnrollments.studentId),
-    })
-    .from(courses)
-    .leftJoin(
-      studentEnrollments,
-      eq(studentEnrollments.courseCode, courses.code)
-    )
-    .where(eq(courses.code, courseCode))
-    .groupBy(courses.code);
-
-  if (courseDetails.length === 0) {
-    return null;
-  }
-
-  const code = courseDetails[0].courseId;
-  const [
-    attendanceRateResult,
-    lastAttendanceResult,
-    nextSessionResult,
-    recentSessionsResult,
-  ] = await Promise.all([
+  const [courseDetails, summaryRes, recentSessionsRaw] = await Promise.all([
     db
       .select({
-        attendanceRate: sql<number>`avg(${attendanceRecords.record}) * 100`,
+        courseId: courses.code,
+        courseName: courses.name,
+        courseCode: courses.code,
+        courseDesc: courses.desc,
+        courseUnit: courses.unit,
+        semester: courses.semester,
+        students: countDistinct(studentEnrollments.studentId),
       })
-      .from(attendanceRecords)
+      .from(courses)
       .leftJoin(
-        lectureSessions,
-        eq(attendanceRecords.sessionId, lectureSessions.id)
+        studentEnrollments,
+        eq(studentEnrollments.courseCode, courses.code)
       )
-      .where(eq(lectureSessions.courseCode, code)),
-    db
-      .select({
-        lastAttendance: max(lectureSessions.startedAt),
-      })
-      .from(lectureSessions)
-      .where(eq(lectureSessions.courseCode, code)),
-    db
-      .select({
-        nextSession: lectureSessions.startedAt,
-      })
-      .from(lectureSessions)
-      .where(
-        and(
-          eq(lectureSessions.courseCode, code),
-          sql`${lectureSessions.startedAt} > NOW()`
-        )
-      )
-      .orderBy(lectureSessions.startedAt)
-      .limit(1),
+      .where(eq(courses.code, courseCode))
+      .groupBy(courses.code),
+    db.execute<{
+      attendance_rate: number | null;
+      last_attendance: Date | null;
+      next_session: Date | null;
+    }>(sql`
+      SELECT
+        (
+          SELECT avg(ar.record) * 100
+          FROM ${attendanceRecords} ar
+          LEFT JOIN ${lectureSessions} ls ON ar.session_id = ls.id
+          WHERE ls.course_code = ${courseCode}
+        ) AS attendance_rate,
+        (
+          SELECT max(started_at)
+          FROM ${lectureSessions}
+          WHERE course_code = ${courseCode}
+        ) AS last_attendance,
+        (
+          SELECT started_at
+          FROM ${lectureSessions}
+          WHERE course_code = ${courseCode} AND started_at > NOW()
+          ORDER BY started_at
+          LIMIT 1
+        ) AS next_session
+    `),
     db
       .select({
         date: lectureSessions.startedAt,
         attendees: countDistinct(attendanceRecords.studentId),
-        totalStudents: sql<number>`(SELECT count(*) FROM ${studentEnrollments} WHERE ${studentEnrollments.courseCode} = ${code})`,
-        rate: sql<string>`(CAST(count(DISTINCT ${attendanceRecords.studentId}) AS REAL) / (SELECT count(*) FROM ${studentEnrollments} WHERE ${studentEnrollments.courseCode} = ${code}) * 100) || '%'`,
       })
       .from(lectureSessions)
       .leftJoin(
         attendanceRecords,
         eq(lectureSessions.id, attendanceRecords.sessionId)
       )
-      .where(eq(lectureSessions.courseCode, code))
+      .where(eq(lectureSessions.courseCode, courseCode))
       .groupBy(lectureSessions.id)
       .orderBy(desc(lectureSessions.startedAt))
       .limit(3),
   ]);
 
+  if (courseDetails.length === 0) {
+    return null;
+  }
+
+  const course = courseDetails[0];
+  const totalStudents = Number(course.students ?? 0);
+  const summary = summaryRes.rows[0];
+  const recentSessionsResult = recentSessionsRaw.map((s) => {
+    const attendees = Number(s.attendees ?? 0);
+    const rate =
+      totalStudents > 0 ? `${(attendees / totalStudents) * 100}%` : null;
+    return {
+      date: s.date,
+      attendees,
+      totalStudents,
+      rate: rate as string,
+    };
+  });
+
   return {
-    course: courseDetails[0],
-    attendanceRate: attendanceRateResult[0]?.attendanceRate,
-    lastAttendance: lastAttendanceResult[0]?.lastAttendance ?? null,
-    nextSession: nextSessionResult[0]?.nextSession ?? null,
+    course,
+    attendanceRate: summary?.attendance_rate ?? undefined,
+    lastAttendance: summary?.last_attendance
+      ? new Date(summary.last_attendance)
+      : null,
+    nextSession: summary?.next_session ? new Date(summary.next_session) : null,
     recentSessions: recentSessionsResult,
   };
 }
