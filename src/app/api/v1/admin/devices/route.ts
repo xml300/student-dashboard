@@ -1,9 +1,12 @@
-import { db } from "@/data/db";
-import { authorizedDevices, users } from "@/data/db/schema";
-import { eq } from "drizzle-orm";
 import { getCurrentUser } from "@/lib/auth";
 import { Activities } from "@/data/models/activities";
-import { createApiHandler, apiSuccess, UnauthorizedError } from "@/lib/api/handler";
+import { AuthorizedDevices } from "@/data/models/authorized-devices";
+import { getStaffDevicesApi } from "@/data/queries/device";
+import {
+  createApiHandler,
+  apiSuccess,
+  UnauthorizedError,
+} from "@/lib/api/handler";
 
 export const GET = createApiHandler(async () => {
   const user = await getCurrentUser();
@@ -11,19 +14,7 @@ export const GET = createApiHandler(async () => {
     throw new UnauthorizedError("Unauthorized");
   }
 
-  const staffDevices = await db
-    .select({
-      id: authorizedDevices.id,
-      name: users.username,
-      type: authorizedDevices.type,
-      model: authorizedDevices.uuid,
-      status: authorizedDevices.status,
-      owner: users.username,
-    })
-    .from(authorizedDevices)
-    .leftJoin(users, eq(authorizedDevices.userId, users.id))
-    .where(eq(authorizedDevices.userId, user.id));
-
+  const staffDevices = await getStaffDevicesApi(user.id);
   return apiSuccess(staffDevices);
 });
 
@@ -34,15 +25,13 @@ export const POST = createApiHandler(async (req) => {
   }
   const { type, status } = await req.json();
 
-  const [newDevice] = await db
-    .insert(authorizedDevices)
-    .values({
-      userId: user.id,
-      uuid: crypto.randomUUID(),
-      type,
-      status,
-    })
-    .returning({ deviceId: authorizedDevices.id, uuid: authorizedDevices.uuid});
+  const created = await AuthorizedDevices.create({
+    userId: user.id,
+    uuid: crypto.randomUUID(),
+    type,
+    status,
+  });
+  const newDevice = { deviceId: created.id, uuid: created.uuid };
 
   await Activities.create({
     userId: user.id,

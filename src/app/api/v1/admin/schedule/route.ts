@@ -1,7 +1,5 @@
-import { db } from "@/data/db";
-import { lectureSessions, courses } from "@/data/db/schema";
-import { eq } from "drizzle-orm";
 import { LectureSessions } from "@/data/models/lecture-sessions";
+import { getAdminScheduleApiRows } from "@/data/queries/schedule";
 import {
   createApiHandler,
   apiSuccess,
@@ -9,19 +7,7 @@ import {
 } from "@/lib/api/handler";
 
 export const GET = createApiHandler(async () => {
-  const schedule = await db
-    .select({
-      id: lectureSessions.id,
-      title: courses.name,
-      date: lectureSessions.createdAt,
-      startTime: lectureSessions.startedAt,
-      endTime: lectureSessions.endedAt,
-      location: courses.name,
-      type: courses.code,
-      courseCode: courses.code,
-    })
-    .from(lectureSessions)
-    .leftJoin(courses, eq(lectureSessions.courseCode, courses.code));
+  const schedule = await getAdminScheduleApiRows();
 
   const formatted = schedule.map((event) => ({
     ...event,

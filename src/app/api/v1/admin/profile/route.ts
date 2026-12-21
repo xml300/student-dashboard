@@ -1,16 +1,11 @@
-import { db } from "@/data/db";
-import {
-  courses,
-  courseAssignments,
-  lectureSessions,
-  studentEnrollments,
-} from "@/data/db/schema";
-import { eq, inArray, desc, sql } from "drizzle-orm";
 import { getCurrentUserRequired } from "@/lib/auth";
 import { Activities } from "@/data/models/activities";
 import { Lecturers } from "@/data/models/lecturers";
 import { Users } from "@/data/models/users";
 import { AuthorizedDevices } from "@/data/models/authorized-devices";
+import { LectureSessions } from "@/data/models/lecture-sessions";
+import { getCourseEnrollmentIds } from "@/data/queries/course";
+import { getRecentSessionsForCourses } from "@/data/queries/profile";
 import {
   createApiHandler,
   apiSuccess,
@@ -27,38 +22,21 @@ export const GET = createApiHandler(async () => {
   }
   const user = await Users.getById(userId);
 
-  const courseRows = await db
-    .select({
-      course: courses,
-      assignment: courseAssignments,
-    })
-    .from(courses)
-    .innerJoin(
-      courseAssignments,
-      eq(courses.code, courseAssignments.courseCode)
-    )
-    .where(eq(courseAssignments.assigneeId, lecturerId));
+  const courseRows = await Lecturers.getCourses(lecturerId);
 
   const coursesData = await Promise.all(
-    courseRows.map(async ({ course }) => {
-      const enrollments = await db
-        .select()
-        .from(studentEnrollments)
-        .where(eq(studentEnrollments.courseCode, course.code));
-      const students = enrollments.length;
+    courseRows.map(async ({ courses: course }) => {
+      const [enrollments, sessions] = await Promise.all([
+        getCourseEnrollmentIds(course.code),
+        LectureSessions.getByCourseId(course.code),
+      ]);
 
-      const sessions = await db
-        .select()
-        .from(lectureSessions)
-        .where(eq(lectureSessions.courseCode, course.code));
-
-      const attendanceRate = 0;
       return {
         code: course.code,
         name: course.name,
-        students,
+        students: enrollments.length,
         sessions: sessions.length,
-        attendanceRate,
+        attendanceRate: 0,
       };
     })
   );
@@ -73,23 +51,13 @@ export const GET = createApiHandler(async () => {
     location: "",
   }));
 
-  const courseIds = courseRows.map(({ course }) => course.code);
-  const recentSessions =
-    courseIds.length > 0
-      ? await db
-          .select({
-            id: lectureSessions.id,
-            course: lectureSessions.courseCode,
-            date: lectureSessions.startedAt,
-            time: lectureSessions.startedAt,
-            attendance: sql`0`,
-            rate: sql`0`,
-          })
-          .from(lectureSessions)
-          .where(inArray(lectureSessions.courseCode, courseIds))
-          .orderBy(desc(lectureSessions.startedAt))
-          .limit(5)
-      : [];
+  const courseIds = courseRows.map(({ courses: course }) => course.code);
+  const recentSessionRows = await getRecentSessionsForCourses(courseIds, 5);
+  const recentSessions = recentSessionRows.map((s) => ({
+    ...s,
+    attendance: 0,
+    rate: 0,
+  }));
 
   return apiSuccess({
     id: lecturerId,

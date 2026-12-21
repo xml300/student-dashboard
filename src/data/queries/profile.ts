@@ -118,3 +118,21 @@ export async function getLecturerProfileStats(
     recordRows,
   };
 }
+
+export async function getRecentSessionsForCourses(
+  courseCodes: string[],
+  limit = 5
+) {
+  if (courseCodes.length === 0) return [];
+  return await db
+    .select({
+      id: lectureSessions.id,
+      course: lectureSessions.courseCode,
+      date: lectureSessions.startedAt,
+      time: lectureSessions.startedAt,
+    })
+    .from(lectureSessions)
+    .where(inArray(lectureSessions.courseCode, courseCodes))
+    .orderBy(desc(lectureSessions.startedAt))
+    .limit(limit);
+}

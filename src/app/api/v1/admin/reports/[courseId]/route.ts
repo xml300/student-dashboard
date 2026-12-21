@@ -1,52 +1,20 @@
-import { db } from "@/data/db";
-import { eq, desc } from "drizzle-orm";
-import {
-  attendanceRecords,
-  courses,
-  lectureSessions,
-  students,
-  users,
-} from "@/data/db/schema";
 import { createApiHandler, apiSuccess } from "@/lib/api/handler";
+import {
+  getCourseAttendanceWithStudents,
+  getCourseSessionsDesc,
+} from "@/data/queries/course";
 
 export const GET = createApiHandler<{ courseId: string }>(
   async (_req, { params }) => {
     const { courseId } = await params;
 
-    const sessions = await db
-      .select({
-        sessionId: lectureSessions.id,
-        sessionDatetime: lectureSessions.startedAt,
-      })
-      .from(lectureSessions)
-      .innerJoin(courses, eq(lectureSessions.courseCode, courses.code))
-      .where(eq(courses.code, courseId))
-      .orderBy(desc(lectureSessions.startedAt));
+    const sessions = await getCourseSessionsDesc(courseId);
 
     if (sessions.length === 0) {
       return apiSuccess({ records: [], summary: {} });
     }
 
-    const attendance = await db
-      .select({
-        recordId: attendanceRecords.id,
-        sessionId: attendanceRecords.sessionId,
-        studentId: attendanceRecords.studentId,
-        record: attendanceRecords.record,
-        recordedAt: attendanceRecords.recordedAt,
-        sessionCreatedAt: lectureSessions.createdAt,
-        username: users.username,
-        matricNo: students.matricNo,
-      })
-      .from(attendanceRecords)
-      .innerJoin(
-        lectureSessions,
-        eq(attendanceRecords.sessionId, lectureSessions.id)
-      )
-      .innerJoin(students, eq(attendanceRecords.studentId, students.id))
-      .innerJoin(users, eq(students.userId, users.id))
-      .innerJoin(courses, eq(lectureSessions.courseCode, courses.code))
-      .where(eq(courses.code, courseId));
+    const attendance = await getCourseAttendanceWithStudents(courseId);
 
     const uniqueAttendance = Object.values(
       attendance.reduce(

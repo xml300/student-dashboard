@@ -1,9 +1,7 @@
-import { eq } from "drizzle-orm";
-import { db } from "@/data/db";
-import { courseAssignments } from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { Activities } from "@/data/models/activities";
 import { LectureSessions } from "@/data/models/lecture-sessions";
+import { Lecturers } from "@/data/models/lecturers";
 import { UserRole } from "@/types/auth";
 import {
   createApiHandler,
@@ -37,12 +35,9 @@ export const POST = createApiHandler<{ sessionId: string }>(
       if (user.roleId !== UserRole.LECTURER || !session.courseCode) {
         throw new ForbiddenError("Forbidden");
       }
-      const assignments = await db
-        .select({ assigneeId: courseAssignments.assigneeId })
-        .from(courseAssignments)
-        .where(eq(courseAssignments.courseCode, session.courseCode));
-      const isAssigned = assignments.some(
-        (a) => a.assigneeId === (user.lecturerId ?? user.id)
+      const isAssigned = await Lecturers.isAssignedCourse(
+        user.lecturerId ?? user.id,
+        session.courseCode
       );
       if (!isAssigned) {
         throw new ForbiddenError(

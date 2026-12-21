@@ -1,15 +1,12 @@
-import { db } from "@/data/db";
-import {
-  courses,
-  lectureSessions,
-  studentEnrollments,
-} from "@/data/db/schema";
-import { desc, eq } from "drizzle-orm";
 import { getCurrentUser } from "@/lib/auth";
 import { Courses } from "@/data/models/courses";
 import { Activities } from "@/data/models/activities";
 import { LectureSessions } from "@/data/models/lecture-sessions";
 import { AuthorizedDevices } from "@/data/models/authorized-devices";
+import {
+  getCourseEnrollmentIds,
+  getLatestCourseSession,
+} from "@/data/queries/course";
 import {
   createApiHandler,
   apiSuccess,
@@ -54,12 +51,7 @@ export const POST = createApiHandler(async (req) => {
   }
 
   // Prevent opening a second active window if one is already open for this course
-  const [latestSession] = await db
-    .select()
-    .from(lectureSessions)
-    .where(eq(lectureSessions.courseCode, course.code))
-    .orderBy(desc(lectureSessions.startedAt))
-    .limit(1);
+  const latestSession = await getLatestCourseSession(course.code);
 
   if (latestSession && isSessionOpen(latestSession)) {
     throw new ConflictError(
@@ -87,15 +79,11 @@ export const POST = createApiHandler(async (req) => {
     details: `Session ${newSession.id} opened for course ${courseId}`,
   });
 
-  const students = await db
-    .select()
-    .from(studentEnrollments)
-    .innerJoin(courses, eq(courses.code, studentEnrollments.courseCode))
-    .where(eq(courses.code, courseId));
+  const enrollments = await getCourseEnrollmentIds(courseId);
 
-  const attendRecords = students.map((student) => ({
+  const attendRecords = enrollments.map((enrollment) => ({
     sessionId: newSession.id,
-    studentId: student.student_enrollments.studentId,
+    studentId: enrollment.studentId,
     record: 0,
   }));
 

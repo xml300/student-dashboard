@@ -1,12 +1,5 @@
-import { db } from "@/data/db";
-import {
-  courseAssignments,
-  courses,
-  lectureSessions,
-  activities,
-} from "@/data/db/schema";
-import { eq, inArray, desc } from "drizzle-orm";
 import { AuthorizedDevices } from "@/data/models/authorized-devices";
+import { getDeviceDetailExtras } from "@/data/queries/device";
 import {
   createApiHandler,
   apiSuccess,
@@ -34,35 +27,10 @@ export const GET = createApiHandler<{ deviceId: string }>(
       throw new NotFoundError("Device not found");
     }
 
-    let assignedCourses: string[] = [];
-    if (device.userId) {
-      const assignments = await db
-        .select({ courseCode: courseAssignments.courseCode })
-        .from(courseAssignments)
-        .where(eq(courseAssignments.assigneeId, device.userId));
-      if (assignments.length > 0) {
-        const courseIds = assignments
-          .map((a) => a.courseCode)
-          .filter((id): id is string => typeof id === "string");
-
-        const courseRows =
-          courseIds.length > 0
-            ? await db
-                .select({ name: courses.name, code: courses.code })
-                .from(courses)
-                .where(inArray(courses.code, courseIds))
-            : [];
-        assignedCourses = courseRows.map((c) => `${c.code} - ${c.name}`);
-      }
-    }
+    const { assignedCourses, deviceActivities, fallbackSessions } =
+      await getDeviceDetailExtras(device.uuid, device.userId);
 
     let recentActivity: NewActivity[] = [];
-    const deviceActivities = await db
-      .select()
-      .from(activities)
-      .where(eq(activities.affectedItem, device.uuid))
-      .orderBy(desc(activities.timestamp))
-      .limit(5);
     if (deviceActivities.length) {
       recentActivity = deviceActivities.map((a) => ({
         event: a.action,
@@ -71,22 +39,8 @@ export const GET = createApiHandler<{ deviceId: string }>(
         details: a.details,
         category: a.category,
       }));
-    } else if (device.userId) {
-      const sessions = await db
-        .select({
-          event: lectureSessions.startedAt,
-          courseCode: lectureSessions.courseCode,
-          sessionId: lectureSessions.id,
-        })
-        .from(lectureSessions)
-        .leftJoin(
-          courseAssignments,
-          eq(courseAssignments.courseCode, lectureSessions.courseCode)
-        )
-        .where(eq(courseAssignments.assigneeId, device.userId))
-        .orderBy(desc(lectureSessions.startedAt))
-        .limit(5);
-      recentActivity = sessions.map((s) => ({
+    } else if (fallbackSessions.length) {
+      recentActivity = fallbackSessions.map((s) => ({
         event: `Session ${s.sessionId} for course ${s.courseCode}`,
         timestamp: s.event,
         status: "success",

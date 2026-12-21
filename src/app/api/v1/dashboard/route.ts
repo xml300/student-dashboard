@@ -1,9 +1,7 @@
-import { db } from "@/data/db";
-import { and, eq, count } from "drizzle-orm";
-import { attendanceRecords, lectureSessions, courses } from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { Students } from "@/data/models/students";
 import { AuthorizedDevices } from "@/data/models/authorized-devices";
+import { getStudentDashboardSummary } from "@/data/queries/student";
 import {
   createApiHandler,
   apiSuccess,
@@ -23,21 +21,14 @@ export const GET = createApiHandler(async () => {
     throw new NotFoundError("Student not found");
   }
 
-  const [totalClassesResult] = await db
-    .select({ value: count() })
-    .from(lectureSessions);
-  const [attendedClassesResult] = await db
-    .select({ value: count() })
-    .from(attendanceRecords)
-    .where(
-      and(
-        eq(attendanceRecords.studentId, studentId),
-        eq(attendanceRecords.record, 1)
-      )
-    );
+  const [
+    { totalClasses: total, attendedClasses: attended, upcomingSessions, attendanceHistory },
+    authorizedDevices,
+  ] = await Promise.all([
+    getStudentDashboardSummary(studentId),
+    AuthorizedDevices.getByUserId(user.id),
+  ]);
 
-  const total = totalClassesResult.value;
-  const attended = attendedClassesResult.value;
   const missed = total - attended;
   const attendanceRate = total > 0 ? (attended / total) * 100 : 0;
 
@@ -48,36 +39,15 @@ export const GET = createApiHandler(async () => {
     { label: "Attendance Rate", value: `${attendanceRate.toFixed(0)}%` },
   ];
 
-  const upcomingSessions = await db
-    .select()
-    .from(lectureSessions)
-    .leftJoin(courses, eq(lectureSessions.courseCode, courses.code))
-    .orderBy(lectureSessions.startedAt)
-    .limit(2);
-
   const attendanceNotifications = upcomingSessions.map((s) => ({
     message: `You have an attendance session in ${s.courses?.name}`,
     time: new Date(s.lecture_sessions.startedAt || "").toLocaleTimeString(),
   }));
 
-  const attendanceHistory = await db
-    .select()
-    .from(attendanceRecords)
-    .leftJoin(
-      lectureSessions,
-      eq(attendanceRecords.sessionId, lectureSessions.id)
-    )
-    .leftJoin(courses, eq(lectureSessions.courseCode, courses.code))
-    .where(eq(attendanceRecords.studentId, studentId))
-    .orderBy(lectureSessions.startedAt)
-    .limit(4);
-
   const attendanceActivity = attendanceHistory.map((h) => ({
     detail: `${h.attendance_records.record === 1 ? "Marked present in" : "Missed class in"} ${h.courses?.name}`,
     time: `${new Date(h.lecture_sessions?.startedAt || "").toDateString()}, ${new Date(h.lecture_sessions?.startedAt || "").toLocaleTimeString()}`,
   }));
-
-  const authorizedDevices = await AuthorizedDevices.getByUserId(user.id);
 
   return apiSuccess({
     regNo: user.matricNo,

@@ -13,7 +13,6 @@ const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
     files: ["src/app/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}"],
-    ignores: ["src/app/api/**"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -22,19 +21,19 @@ const eslintConfig = [
             {
               name: "@/data/db",
               message:
-                "Do not import db directly in UI or Server Components. Use @/data/models/* or @/data/queries/* instead.",
+                "Do not import db directly in app routes, Server Components, or UI components. Use @/data/models/* or @/data/queries/* instead.",
             },
             {
               name: "drizzle-orm",
               message:
-                "Do not import drizzle-orm directly in UI or Server Components. Use @/data/models/* or @/data/queries/* instead.",
+                "Do not import drizzle-orm directly in app routes, Server Components, or UI components. Use @/data/models/* or @/data/queries/* instead.",
             },
           ],
           patterns: [
             {
               group: ["@/data/db/*"],
               message:
-                "Do not import db or schema directly in UI or Server Components. Use @/data/models/*, @/data/queries/*, or @/types/* instead.",
+                "Do not import db or schema directly in app routes, Server Components, or UI components. Use @/data/models/*, @/data/queries/*, or @/types/* instead.",
             },
           ],
         },

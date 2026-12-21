@@ -25,3 +25,19 @@ export async function getAdminScheduleSessions(courseCodes?: string[]) {
   }
   return await baseQuery;
 }
+
+export async function getAdminScheduleApiRows() {
+  return await db
+    .select({
+      id: lectureSessions.id,
+      title: courses.name,
+      date: lectureSessions.createdAt,
+      startTime: lectureSessions.startedAt,
+      endTime: lectureSessions.endedAt,
+      location: courses.name,
+      type: courses.code,
+      courseCode: courses.code,
+    })
+    .from(lectureSessions)
+    .leftJoin(courses, eq(lectureSessions.courseCode, courses.code));
+}

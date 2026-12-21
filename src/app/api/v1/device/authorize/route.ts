@@ -1,8 +1,5 @@
 import { NextResponse } from "next/server";
 import { createCanvas } from "canvas";
-import { eq } from "drizzle-orm";
-import { db } from "@/data/db";
-import { authorizedDevices } from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { Activities } from "@/data/models/activities";
 import { AuthorizedDevices } from "@/data/models/authorized-devices";
@@ -154,10 +151,7 @@ export const DELETE = createApiHandler(async () => {
     throw new ForbiddenError("Forbidden");
   }
 
-  const deleted = await db
-    .delete(authorizedDevices)
-    .where(eq(authorizedDevices.userId, user.id))
-    .returning();
+  const deleted = await AuthorizedDevices.deleteByUserId(user.id);
 
   if (deleted.length === 0) {
     throw new NotFoundError("No authorized device found");

@@ -36,5 +36,11 @@ export const AuthorizedDevices = {
     delete: async (id: number) => {
         const [deletedDevice] = await db.delete(authorizedDevices).where(eq(authorizedDevices.id, id)).returning();
         return deletedDevice;
+    },
+    deleteByUserId: async (userId: number) => {
+        return await db
+            .delete(authorizedDevices)
+            .where(eq(authorizedDevices.userId, userId))
+            .returning();
     }
 }

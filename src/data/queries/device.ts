@@ -1,6 +1,14 @@
-import { eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { db } from "../db";
-import { authorizedDevices, users, roles } from "../db/schema";
+import {
+  activities,
+  authorizedDevices,
+  courseAssignments,
+  courses,
+  lectureSessions,
+  roles,
+  users,
+} from "../db/schema";
 
 export async function getAuthorizedDevicesWithOwner(userId?: number) {
   const baseQuery = db
@@ -47,4 +55,70 @@ export async function getAuthorizedDeviceWithOwnerById(deviceId: number) {
     .limit(1);
 
   return row ?? null;
+}
+
+export async function getStaffDevicesApi(userId: number) {
+  return await db
+    .select({
+      id: authorizedDevices.id,
+      name: users.username,
+      type: authorizedDevices.type,
+      model: authorizedDevices.uuid,
+      status: authorizedDevices.status,
+      owner: users.username,
+    })
+    .from(authorizedDevices)
+    .leftJoin(users, eq(authorizedDevices.userId, users.id))
+    .where(eq(authorizedDevices.userId, userId));
+}
+
+export async function getDeviceDetailExtras(
+  deviceUuid: string,
+  userId: number | null
+) {
+  let assignedCourses: string[] = [];
+  if (userId) {
+    const assignments = await db
+      .select({ courseCode: courseAssignments.courseCode })
+      .from(courseAssignments)
+      .where(eq(courseAssignments.assigneeId, userId));
+    const courseIds = assignments
+      .map((a) => a.courseCode)
+      .filter((id): id is string => typeof id === "string");
+
+    if (courseIds.length > 0) {
+      const courseRows = await db
+        .select({ name: courses.name, code: courses.code })
+        .from(courses)
+        .where(inArray(courses.code, courseIds));
+      assignedCourses = courseRows.map((c) => `${c.code} - ${c.name}`);
+    }
+  }
+
+  const deviceActivities = await db
+    .select()
+    .from(activities)
+    .where(eq(activities.affectedItem, deviceUuid))
+    .orderBy(desc(activities.timestamp))
+    .limit(5);
+
+  const fallbackSessions =
+    deviceActivities.length === 0 && userId
+      ? await db
+          .select({
+            event: lectureSessions.startedAt,
+            courseCode: lectureSessions.courseCode,
+            sessionId: lectureSessions.id,
+          })
+          .from(lectureSessions)
+          .leftJoin(
+            courseAssignments,
+            eq(courseAssignments.courseCode, lectureSessions.courseCode)
+          )
+          .where(eq(courseAssignments.assigneeId, userId))
+          .orderBy(desc(lectureSessions.startedAt))
+          .limit(5)
+      : [];
+
+  return { assignedCourses, deviceActivities, fallbackSessions };
 }

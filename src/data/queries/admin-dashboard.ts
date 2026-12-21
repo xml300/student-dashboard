@@ -662,3 +662,35 @@ export async function getStaffDashboardData(assigneeId: number) {
     claimableCourses: [] as ClaimableCourseItem[],
   };
 }
+
+export async function getAdminDashboardApiSummary() {
+  const [[dashboardData], [deviceData], recentActivities] = await Promise.all([
+    db
+      .select({
+        numStudents: countDistinct(students.id),
+        attendanceRate: avg(attendanceRecords.record),
+      })
+      .from(users)
+      .innerJoin(students, eq(students.userId, users.id))
+      .leftJoin(attendanceRecords, eq(attendanceRecords.studentId, students.id)),
+    db
+      .select({
+        numDevices: count(authorizedDevices.id),
+      })
+      .from(users)
+      .leftJoin(authorizedDevices, eq(authorizedDevices.userId, users.id))
+      .where(eq(users.id, 1)),
+    db
+      .select()
+      .from(activities)
+      .orderBy(desc(activities.createdAt))
+      .limit(10),
+  ]);
+
+  return {
+    numStudents: dashboardData.numStudents,
+    attendanceRate: dashboardData.attendanceRate,
+    numDevices: deviceData.numDevices,
+    recentActivities,
+  };
+}
