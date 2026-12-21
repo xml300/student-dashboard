@@ -20,8 +20,6 @@ import {
 import { Students } from "@/data/models/students";
 import { Courses } from "@/data/models/courses";
 
-export const dynamic = "force-dynamic";
-
 export default async function StudentDetailsPage({
   params,
 }: {

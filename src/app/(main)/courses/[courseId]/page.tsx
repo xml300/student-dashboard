@@ -25,8 +25,6 @@ import type { StudentAttendanceRecordItem } from "./tabs/AttendanceRecordsTab";
 import type { EnrolledStudentItem } from "./tabs/StudentsTab";
 import type { CourseSessionTabItem } from "./tabs/SessionsTab";
 
-export const dynamic = "force-dynamic";
-
 export default async function CourseDetailPage({
   params,
 }: {

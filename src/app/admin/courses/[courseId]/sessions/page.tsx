@@ -14,8 +14,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { UserRole } from "@/types/auth";
 import { SectionHeader, StatusBadge, EmptyState } from "@/components/CivicPrimitives";
 
-export const dynamic = "force-dynamic";
-
 export default async function CourseSessionsPage({
   params,
 }: {

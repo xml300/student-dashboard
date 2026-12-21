@@ -17,8 +17,6 @@ import { EmptyState } from "@/components/CivicPrimitives";
 import LecturerProfileClient, { ProfilePayload } from "./LecturerProfileClient";
 import { Courses } from "@/data/models/courses";
 
-export const dynamic = "force-dynamic";
-
 export default async function ProfilePage() {
   const sessionUser = await getCurrentUser();
   if (!sessionUser) {

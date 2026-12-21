@@ -17,8 +17,6 @@ import CourseClient, { ManagedCourseItem } from "./CourseClient";
 import type { Coursex } from "@/types/data";
 import { Courses } from "@/data/models/courses";
 
-export const dynamic = "force-dynamic";
-
 export default async function CoursesPage() {
   const user = await getCurrentUser();
   if (!user) {

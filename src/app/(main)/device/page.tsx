@@ -5,8 +5,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { formatLedgerDateTime } from "../_lib/format";
 import DeviceClient, { type StudentDeviceData } from "./DeviceClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function DevicePage() {
   const user = await getCurrentUser();
 

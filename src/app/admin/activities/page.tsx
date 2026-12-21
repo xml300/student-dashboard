@@ -10,8 +10,6 @@ import LecturerAdminActivitiesClient, {
   ExtenActivity,
 } from "./LecturerAdminActivitiesClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function LecturerAdminActivitiesPage() {
   const user = await getCurrentUser();
   if (!user) {

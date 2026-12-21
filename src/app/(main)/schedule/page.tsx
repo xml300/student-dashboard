@@ -16,8 +16,6 @@ import {
 } from "../_lib/format";
 import ScheduleClient, { type ScheduleSessionItem } from "./ScheduleClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function SchedulePage() {
   const user = await getCurrentUser();
   const studentId = user?.studentId;

@@ -22,8 +22,6 @@ import {
 import { Courses } from "@/data/models/courses";
 import { LectureSessions } from "@/data/models/lecture-sessions";
 
-export const dynamic = "force-dynamic";
-
 export default async function SessionDetailsPage({
   params,
 }: {

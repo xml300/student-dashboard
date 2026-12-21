@@ -9,8 +9,6 @@ import { UserRole } from "@/types/auth";
 import { EmptyState } from "@/components/CivicPrimitives";
 import LecturerScheduleClient from "./LecturerScheduleClient";
 
-export const dynamic = "force-dynamic";
-
 const ScheduleServer = async () => {
   const user = await getCurrentUser();
   if (!user) {

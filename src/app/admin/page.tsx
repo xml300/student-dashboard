@@ -58,8 +58,6 @@ import StaffCourseClaimPanel, {
   type ClaimableCourseItem,
 } from "./StaffCourseClaimPanel";
 
-export const dynamic = "force-dynamic";
-
 type TrendDataByRange = Record<TrendRange, AttendanceTrendPoint[]>;
 
 function deriveSessionStatus(

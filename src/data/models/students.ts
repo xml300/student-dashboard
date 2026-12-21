@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../db";
-import { Student, students, users } from "../db/schema";
+import { Student, students, users, attendanceRecords, lectureSessions, courses, studentEnrollments } from "../db/schema";
 import bcrypt from "bcrypt";
 import { logger } from "@/lib/logger";
 
@@ -34,7 +34,7 @@ export const Students = {
                 userId: newUser.id,
                 matricNo: data.matricNo
             }).returning();
-            return {newUser, newStudent};
+            return { newUser, newStudent };
         });
         logger.debug("Created student account", {
             userId: trxResult.newUser.id,
@@ -45,7 +45,33 @@ export const Students = {
     getByRegNo: async (regNo: string) => {
         const [student] = await db.select().from(students).innerJoin(users, eq(students.userId, users.id)).where(eq(students.matricNo, regNo)).limit(1);
         return student;
-    }, 
+    },
+    getAttendanceRecords: async (studentId: number) => {
+        const records = await db
+            .select({
+                sessionId: attendanceRecords.sessionId,
+                record: attendanceRecords.record,
+            })
+            .from(attendanceRecords)
+            .where(eq(attendanceRecords.studentId, studentId))
+        return records;
+    },
+    getLectureSessions: async (id: number) => {
+        const lSessions = await db
+            .select({
+                id: lectureSessions.id,
+                courseCode: lectureSessions.courseCode,
+                startedAt: lectureSessions.startedAt,
+                endedAt: lectureSessions.endedAt,
+                duration: lectureSessions.duration,
+                status: lectureSessions.status,
+            })
+            .from(lectureSessions)
+            .innerJoin(studentEnrollments, eq(lectureSessions.courseCode, studentEnrollments.courseCode))
+            .where(eq(studentEnrollments.studentId, id))
+            .orderBy(desc(lectureSessions.startedAt));
+        return lSessions;
+    },
     update: async (id: number, data: Partial<Student>) => {
         const [updatedStudent] = await db.update(students).set(data).where(eq(students.id, id)).returning();
         return updatedStudent;

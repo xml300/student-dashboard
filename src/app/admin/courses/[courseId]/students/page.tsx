@@ -21,8 +21,6 @@ import {
   AvatarMonogram,
 } from "@/components/CivicPrimitives";
 
-export const dynamic = "force-dynamic";
-
 export default async function CourseStudentsPage({
   params,
 }: {

@@ -8,8 +8,6 @@ import { UserRole } from "@/types/auth";
 import { EmptyState } from "@/components/CivicPrimitives";
 import DeviceDetailClient from "./DeviceDetailClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function DeviceDetailsPage({
   params,
 }: {

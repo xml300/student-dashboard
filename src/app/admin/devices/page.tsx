@@ -8,8 +8,6 @@ import { UserRole } from "@/types/auth";
 import { EmptyState } from "@/components/CivicPrimitives";
 import DevicesManagementClient, { ManagedDeviceItem } from "./DevicesManagementClient";
 
-export const dynamic = "force-dynamic";
-
 export default async function DevicesManagementPage() {
   const user = await getCurrentUser();
   if (!user) {

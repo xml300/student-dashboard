@@ -38,8 +38,6 @@ import {
   formatSemester,
 } from "../_lib/format";
 
-export const dynamic = "force-dynamic";
-
 export default async function StudentDashboardPage() {
   const user = await getCurrentUser();
   const studentId = user?.studentId;

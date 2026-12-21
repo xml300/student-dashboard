@@ -14,8 +14,7 @@ import CoursesClient, {
   type StudentCourseCardItem,
 } from "./CoursesClient";
 import { Courses } from "@/data/models/courses";
-
-export const dynamic = "force-dynamic";
+import { Students } from "@/data/models/students";
 
 export default async function CoursesPage() {
   const user = await getCurrentUser();
@@ -41,46 +40,21 @@ export default async function CoursesPage() {
   const enrolledCourses = await Courses.getByStudentId(studentId);
   const enrolledCodes = enrolledCourses.map((c) => c.code);
 
-  const [studentCounts, sessionsRows, myRecords] =
+  const [studentCounts, sessions, myRecords] =
     enrolledCodes.length > 0
       ? await Promise.all([
-          db
-            .select({
-              courseCode: studentEnrollments.courseCode,
-              students: countDistinct(studentEnrollments.studentId),
-            })
-            .from(studentEnrollments)
-            .where(inArray(studentEnrollments.courseCode, enrolledCodes))
-            .groupBy(studentEnrollments.courseCode),
-          db
-            .select({
-              id: lectureSessions.id,
-              courseCode: lectureSessions.courseCode,
-              startedAt: lectureSessions.startedAt,
-              endedAt: lectureSessions.endedAt,
-              duration: lectureSessions.duration,
-              status: lectureSessions.status,
-            })
-            .from(lectureSessions)
-            .where(inArray(lectureSessions.courseCode, enrolledCodes))
-            .orderBy(desc(lectureSessions.startedAt)),
-          db
-            .select({
-              sessionId: attendanceRecords.sessionId,
-              record: attendanceRecords.record,
-            })
-            .from(attendanceRecords)
-            .innerJoin(
-              lectureSessions,
-              eq(attendanceRecords.sessionId, lectureSessions.id)
-            )
-            .where(
-              and(
-                eq(attendanceRecords.studentId, studentId),
-                inArray(lectureSessions.courseCode, enrolledCodes)
-              )
-            ),
-        ])
+        db
+          .select({
+            courseCode: studentEnrollments.courseCode,
+            students: countDistinct(studentEnrollments.studentId),
+          })
+          .from(studentEnrollments)
+          .where(inArray(studentEnrollments.courseCode, enrolledCodes))
+          .groupBy(studentEnrollments.courseCode),
+        Students.getLectureSessions(studentId),
+        Students.getAttendanceRecords(studentId)
+
+      ])
       : [[], [], []];
 
   const countMap = new Map(studentCounts.map((r) => [r.courseCode, r.students]));
@@ -91,17 +65,15 @@ export default async function CoursesPage() {
 
   const nowMs = Date.now();
   const activeSessionMap = new Map<string, number>();
-  const sessionsByCourse = new Map<string, typeof sessionsRows>();
+  const sessionsByCourse = new Map<string, typeof sessions>();
 
-  for (const s of sessionsRows) {
+  for (const s of sessions) {
     if (!s.courseCode) continue;
     const list = sessionsByCourse.get(s.courseCode) ?? [];
     list.push(s);
     sessionsByCourse.set(s.courseCode, list);
-  }
 
-  for (const s of sessionsRows) {
-    if (!s.courseCode || activeSessionMap.has(s.courseCode)) continue;
+    if (activeSessionMap.has(s.courseCode)) continue;
     if (
       deriveSessionStatus(s.startedAt, s.endedAt, s.duration, s.status, nowMs) ===
       "live"
