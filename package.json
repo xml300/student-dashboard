@@ -18,6 +18,7 @@
     "build:web": "turbo run build --filter=@attendiq/web",
     "start": "turbo run start --filter=@attendiq/api",
     "typecheck": "turbo run typecheck",
+    "modules:config": "node scripts/generate-modules-config.mjs",
     "db:migrate": "turbo run db:migrate --filter=@attendiq/db",
     "db:seed": "turbo run db:seed --filter=@attendiq/db"
   },

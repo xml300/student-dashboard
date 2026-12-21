@@ -41,6 +41,9 @@ yarn-error.log*
 # turborepo
 .turbo
 
+# compile-time module config (generated via npm run modules:config)
+modules.config.json
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
