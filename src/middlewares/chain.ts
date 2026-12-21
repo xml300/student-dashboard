@@ -2,10 +2,6 @@ import { NextResponse } from "next/server";
 import type { NextFetchEvent, NextRequest } from "next/server";
 import type { Middleware, MiddlewareContext } from "./types";
 
-/**
- * Composes an ordered list of Express/Koa-style `(ctx, next)` middlewares
- * into a single Next.js Edge middleware handler.
- */
 export function createMiddlewareChain(middlewares: Middleware[]) {
   return async (
     req: NextRequest,

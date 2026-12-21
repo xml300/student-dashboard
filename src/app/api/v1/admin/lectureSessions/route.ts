@@ -41,7 +41,6 @@ export const POST = authRoute()
       throw new NotFoundError("Course not found");
     }
 
-    // Guard: require at least one active authorized device before creating the session
     const devices = await AuthorizedDevices.getByUserId(userId);
     const activeDevices = devices.filter(isActiveDevice);
     if (activeDevices.length === 0) {
@@ -50,7 +49,6 @@ export const POST = authRoute()
       );
     }
 
-    // Prevent opening a second active window if one is already open for this course
     const latestSession = await getLatestCourseSession(course.code);
 
     if (latestSession && isSessionOpen(latestSession)) {

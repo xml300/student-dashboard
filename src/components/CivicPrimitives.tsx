@@ -17,11 +17,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/* ==========================================================================
- * 1. KpiStrip
- * Unified hairline-divided strip of KPI items (flat, compact mobile 2-col).
- * ========================================================================== */
-
 export type KpiTone =
   | "default"
   | "primary"
@@ -188,12 +183,6 @@ export function KpiStrip({ items, columns, className }: KpiStripProps) {
     </section>
   );
 }
-
-/* ==========================================================================
- * 2. StatusBadge
- * Always encodes status via soft bg + hairline + crisp geometric icon + text.
- * Never color alone, never pulsing dots.
- * ========================================================================== */
 
 export type StatusKind =
   | "present"
@@ -421,11 +410,6 @@ export function StatusBadge({
   );
 }
 
-/* ==========================================================================
- * 4. AvatarMonogram
- * Crisp typographic initials avatar in the Civic Ledger palette.
- * ========================================================================== */
-
 export type AvatarTone = "primary" | "secondary" | "verified" | "neutral";
 
 export interface AvatarMonogramProps {
@@ -489,11 +473,6 @@ export function AvatarMonogram({
     </span>
   );
 }
-
-/* ==========================================================================
- * 5. SectionHeader
- * Editorial masthead with signature double-rule on h1, folio line, and actions.
- * ========================================================================== */
 
 export interface SectionHeaderProps {
   title: string;
@@ -576,11 +555,6 @@ export function SectionHeader({
   );
 }
 
-/* ==========================================================================
- * 6. EmptyState
- * Archival ruled-paper empty state with larger Newsreader display title.
- * ========================================================================== */
-
 export interface EmptyStateProps {
   icon?: React.ReactNode;
   title: string;
@@ -644,12 +618,6 @@ export function EmptyState({
     </div>
   );
 }
-
-/* ==========================================================================
- * 7. LedgerRow
- * Compact pocket-ledger row with 3px left accent stripe, inline status,
- * mono code/meta, and whole-row tap target with trailing chevron.
- * ========================================================================== */
 
 export type LedgerAccentTone =
   | "present"
@@ -782,11 +750,6 @@ export function LedgerRow({
   return content;
 }
 
-/* ==========================================================================
- * 8. ComplianceBar
- * Compact horizontal attendance meter with vertical 75% target marker.
- * ========================================================================== */
-
 export interface ComplianceBarProps {
   value: number;
   target?: number;
@@ -855,11 +818,6 @@ export function ComplianceBar({
     </div>
   );
 }
-
-/* ==========================================================================
- * 9. SessionStrip
- * Segmented rectangular session cells showing attendance pattern at a glance.
- * ========================================================================== */
 
 export type SessionCellStatus = "present" | "late" | "absent" | "upcoming";
 

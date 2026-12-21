@@ -31,19 +31,15 @@ function buildDeviceTokenImage(uuid: string): string {
   const ctx = canvas.getContext("2d");
   const imgData = ctx.createImageData(width, height);
   for (let i = 0; i < 16; i++) {
-    imgData.data[i * 4 + 0] = bytes[i]; // R
-    imgData.data[i * 4 + 1] = 0; // G
-    imgData.data[i * 4 + 2] = 0; // B
-    imgData.data[i * 4 + 3] = 255; // A
+    imgData.data[i * 4 + 0] = bytes[i];
+    imgData.data[i * 4 + 1] = 0;
+    imgData.data[i * 4 + 2] = 0;
+    imgData.data[i * 4 + 3] = 255;
   }
   ctx.putImageData(imgData, 0, 0);
   return canvas.toDataURL();
 }
 
-/**
- * Read-only check for the student's currently authorized device.
- * Does NOT implicitly authorize a device.
- */
 export const GET = studentRoute().handle(async (request, { user }) => {
   const [existingDevice] = await AuthorizedDevices.getByUserId(user.id);
 
@@ -72,10 +68,6 @@ export const GET = studentRoute().handle(async (request, { user }) => {
   );
 });
 
-/**
- * Explicit action to authorize the student's current device.
- * Infers device type ("Phone" | "Laptop") from request User-Agent headers.
- */
 export const POST = studentRoute().handle(async (request, { user }) => {
   const [existingDevice] = await AuthorizedDevices.getByUserId(user.id);
   if (existingDevice) {

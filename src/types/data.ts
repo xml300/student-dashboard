@@ -1,4 +1,3 @@
-// Dummy data for demonstration
 export interface ScheduleEvent {
     id: number;
     title: string;
@@ -85,8 +84,8 @@ export interface CourseOverview extends Course {
     recentSessions: Session[];
     students: number;
     attendanceRate: string;
-    semester: number; // Keeping semester for now as it's used in the UI
-    title: string; // Keeping title for now as it's used in the UI
+    semester: number;
+    title: string;
     activeSessionDatetime: Date;
     activeSessionId: number;
 }

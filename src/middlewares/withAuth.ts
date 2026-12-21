@@ -2,10 +2,6 @@ import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import type { Middleware } from "./types";
 
-/**
- * Decodes the NextAuth JWT once and attaches it to `ctx.token`.
- * Unauthenticated requests receive 401 JSON for `/api/v1/*` or a `/login` redirect for pages.
- */
 export const withAuth: Middleware = async (ctx, next) => {
   const { pathname } = ctx.req.nextUrl;
 

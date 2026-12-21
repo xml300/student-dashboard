@@ -97,8 +97,6 @@ export default async function ProfilePage() {
 
       return <LecturerProfileClient profile={payload} />;
     }
-
-    // Lecturer / Staff profile scoped to their assigned courses & devices
     const lecturerAssigneeId = sessionUser.lecturerId ?? sessionUser.id;
     const {
       assignedRows,

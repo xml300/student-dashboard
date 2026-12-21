@@ -9,15 +9,11 @@ export type ExportCellValue =
   | undefined;
 
 export interface ExportTableOptions {
-  /** Base filename with or without extension. */
   filename: string;
   headers: string[];
   rows: ExportCellValue[][];
-  /** Optional heading rendered at the top of PDF exports. */
   title?: string;
-  /** Optional subtitle rendered below the title in PDF exports. */
   subtitle?: string;
-  /** Worksheet tab name for XLSX exports (max 31 chars). */
   sheetName?: string;
 }
 
@@ -58,10 +54,6 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/**
- * Exports tabular data to a UTF-8 CSV file (with BOM for Excel compatibility
- * and spreadsheet formula-injection protection).
- */
 export function exportToCsv(options: ExportTableOptions): void {
   const { filename, headers, rows } = options;
   const csvLines = [
@@ -74,9 +66,6 @@ export function exportToCsv(options: ExportTableOptions): void {
   triggerBlobDownload(blob, sanitizeFilename(filename, "csv"));
 }
 
-/**
- * Lazily loads `xlsx` and exports tabular data to an Excel workbook.
- */
 export async function exportToXlsx(options: ExportTableOptions): Promise<void> {
   const { filename, headers, rows, sheetName = "Report" } = options;
   const XLSX = await import("xlsx");
@@ -92,7 +81,6 @@ export async function exportToXlsx(options: ExportTableOptions): Promise<void> {
   const sheetData = [headers.map(neutralizeFormula), ...sanitizedRows];
   const worksheet = XLSX.utils.aoa_to_sheet(sheetData);
 
-  // Auto-size columns within a reasonable width range
   worksheet["!cols"] = headers.map((header, colIdx) => {
     const maxLen = Math.max(
       header.length,
@@ -107,10 +95,6 @@ export async function exportToXlsx(options: ExportTableOptions): Promise<void> {
   XLSX.writeFile(workbook, sanitizeFilename(filename, "xlsx"));
 }
 
-/**
- * Lazily loads `jspdf` and `jspdf-autotable` and exports tabular data to PDF.
- * Automatically uses landscape orientation for wide tables (> 6 columns).
- */
 export async function exportToPdf(options: ExportTableOptions): Promise<void> {
   const { filename, headers, rows, title, subtitle } = options;
   const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
@@ -162,9 +146,6 @@ export async function exportToPdf(options: ExportTableOptions): Promise<void> {
   doc.save(sanitizeFilename(filename, "pdf"));
 }
 
-/**
- * Unified entry point for exporting tabular data in CSV, XLSX, or PDF format.
- */
 export async function exportTable(
   format: ExportFormat,
   options: ExportTableOptions

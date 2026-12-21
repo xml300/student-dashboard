@@ -14,10 +14,6 @@ export type {
   ErrorCode,
 };
 
-// ============================================================================
-// Shared Domain DTOs (JSON-serialized representations)
-// ============================================================================
-
 export type DeviceType = "Laptop" | "Phone";
 
 export interface ActivityItem {
@@ -70,10 +66,6 @@ export interface UserRow {
   updatedAt: string | null;
 }
 
-// ============================================================================
-// Shared Route Params
-// ============================================================================
-
 export interface CourseRouteParams {
   courseId: string;
 }
@@ -86,21 +78,9 @@ export interface SessionRouteParams {
   sessionId: string;
 }
 
-// ============================================================================
-// GET /api/health
-// ============================================================================
-
 export type HealthGetResponse = string;
 
-// ============================================================================
-// GET /api/v1/admin/activities
-// ============================================================================
-
 export type AdminActivitiesGetResponse = ActivityItem[];
-
-// ============================================================================
-// GET & POST /api/v1/admin/courses
-// ============================================================================
 
 export type AdminCoursesGetResponse = CourseItem[];
 
@@ -124,15 +104,7 @@ export interface AdminCoursePostResponse {
   };
 }
 
-// ============================================================================
-// GET /api/v1/admin/courses/[courseId]
-// ============================================================================
-
 export type AdminCourseByIdGetResponse = CourseItem;
-
-// ============================================================================
-// GET, POST & PATCH /api/v1/admin/courses/[courseId]/attendance
-// ============================================================================
 
 export interface AdminCourseAttendanceRecordItem {
   studentId: number | null;
@@ -172,10 +144,6 @@ export interface AdminCourseAttendancePatchResponse {
   message: string;
 }
 
-// ============================================================================
-// POST /api/v1/admin/courses/assign
-// ============================================================================
-
 export interface AdminCourseAssignPostRequest {
   courseId: string;
 }
@@ -185,20 +153,12 @@ export interface AdminCourseAssignPostResponse {
   lecturerId: number;
 }
 
-// ============================================================================
-// GET /api/v1/admin/dashboard
-// ============================================================================
-
 export interface AdminDashboardGetResponse {
   numStudents: number;
   attendanceRecords: string | null;
   numDevices: number;
   activities: ActivityItem[];
 }
-
-// ============================================================================
-// GET /api/v1/admin/dashboard/attendance-trend
-// ============================================================================
 
 export type AttendanceTrendRange = "weekly" | "monthly" | "semester";
 
@@ -212,10 +172,6 @@ export interface AttendanceTrendPoint {
 }
 
 export type AdminDashboardAttendanceTrendGetResponse = AttendanceTrendPoint[];
-
-// ============================================================================
-// GET & POST /api/v1/admin/devices
-// ============================================================================
 
 export interface AdminDeviceListItem {
   id: number;
@@ -235,10 +191,6 @@ export interface AdminDevicePostRequest {
 }
 
 export type AdminDevicePostResponse = Array<{ deviceId: number }>;
-
-// ============================================================================
-// GET /api/v1/admin/devices/[deviceId]
-// ============================================================================
 
 export interface AdminDeviceActivityItem {
   event: string;
@@ -260,10 +212,6 @@ export interface AdminDeviceByIdGetResponse {
   recentActivity: AdminDeviceActivityItem[];
 }
 
-// ============================================================================
-// POST /api/v1/admin/devices/[deviceId]/actions
-// ============================================================================
-
 export type AdminDeviceActionType = "ping" | "restart" | "edit" | "delete";
 
 export interface AdminDeviceActionPostRequest {
@@ -273,10 +221,6 @@ export interface AdminDeviceActionPostRequest {
 export interface AdminDeviceActionPostResponse {
   message: string;
 }
-
-// ============================================================================
-// GET & POST /api/v1/admin/devices/[deviceId]/messages
-// ============================================================================
 
 export interface AdminDeviceMessagesGetResponse {
   messages: string[];
@@ -290,10 +234,6 @@ export interface AdminDeviceMessagesPostResponse {
   queued: true;
 }
 
-// ============================================================================
-// GET & POST /api/v1/admin/devices/[deviceId]/responses
-// ============================================================================
-
 export interface AdminDeviceResponsesGetResponse {
   responses: string[][];
 }
@@ -305,10 +245,6 @@ export interface AdminDeviceResponsesPostRequest {
 export interface AdminDeviceResponsesPostResponse {
   recorded: true;
 }
-
-// ============================================================================
-// POST /api/v1/admin/lectureSessions
-// ============================================================================
 
 export interface AdminLectureSessionPostRequest {
   courseId: string;
@@ -324,20 +260,12 @@ export interface AdminLectureSessionPostResponse {
   expiresAt: string;
 }
 
-// ============================================================================
-// POST /api/v1/admin/lectureSessions/[sessionId]/close
-// ============================================================================
-
 export interface AdminLectureSessionClosePostResponse {
   sessionId: number;
   status: string;
   endedAt: string | null;
   alreadyClosed: boolean;
 }
-
-// ============================================================================
-// GET & PATCH /api/v1/admin/profile
-// ============================================================================
 
 export interface AdminProfileCourseItem {
   code: string;
@@ -386,10 +314,6 @@ export interface AdminProfilePatchResponse {
   message: string;
 }
 
-// ============================================================================
-// GET /api/v1/admin/reports/[courseId]
-// ============================================================================
-
 export type AdminReportRecordStatus = "Present" | "Absent" | "Excused" | "";
 
 export interface AdminReportRecordItem {
@@ -415,10 +339,6 @@ export interface AdminReportByCourseGetResponse {
   records: AdminReportRecordItem[];
   summary: AdminReportSummary | Record<string, never>;
 }
-
-// ============================================================================
-// GET, POST, PUT & DELETE /api/v1/admin/schedule
-// ============================================================================
 
 export interface AdminScheduleEventItem {
   id: number;
@@ -457,10 +377,6 @@ export interface AdminScheduleDeleteResponse {
   deleted: true;
 }
 
-// ============================================================================
-// GET /api/v1/admin/students
-// ============================================================================
-
 export interface AdminStudentListItem {
   studentId: number;
   username: string | null;
@@ -468,10 +384,6 @@ export interface AdminStudentListItem {
 }
 
 export type AdminStudentsGetResponse = AdminStudentListItem[];
-
-// ============================================================================
-// POST /api/v1/attendance/mark
-// ============================================================================
 
 export interface AttendanceMarkPostRequest {
   uuid: string;
@@ -482,19 +394,11 @@ export interface AttendanceMarkPostResponse {
   marked: true;
 }
 
-// ============================================================================
-// POST /api/v1/attendance/rooms
-// ============================================================================
-
 export interface AttendanceRoomsPostRequest {
   sessionId: number;
 }
 
 export type AttendanceRoomsPostResponse = string[];
-
-// ============================================================================
-// GET /api/v1/attendance/summary
-// ============================================================================
 
 export interface AttendanceSummaryQuery {
   sessionId: string;
@@ -514,15 +418,7 @@ export interface AttendanceSummaryGetResponse {
   };
 }
 
-// ============================================================================
-// GET /api/v1/courses
-// ============================================================================
-
 export type CoursesGetResponse = CourseItem[];
-
-// ============================================================================
-// GET /api/v1/courses/[courseId]
-// ============================================================================
 
 export interface CourseRecentSessionSummary {
   date: string;
@@ -546,18 +442,10 @@ export interface CourseByIdGetResponse {
   recentSessions: CourseRecentSessionSummary[];
 }
 
-// ============================================================================
-// POST /api/v1/courses/[courseId]/enroll
-// ============================================================================
-
 export interface CourseEnrollPostResponse {
   enrolled: true;
   courseCode: string;
 }
-
-// ============================================================================
-// GET /api/v1/dashboard
-// ============================================================================
 
 export interface DashboardAttendanceStat {
   label: string;
@@ -588,10 +476,6 @@ export interface DashboardGetResponse {
   deviceInfo: DashboardDeviceInfo | null;
 }
 
-// ============================================================================
-// GET, POST & DELETE /api/v1/device/authorize
-// ============================================================================
-
 export interface DeviceAuthorizeGetResponse {
   uuid: string;
   type: DeviceType | null;
@@ -612,10 +496,6 @@ export interface DeviceAuthorizeDeleteResponse {
   uuid: string;
 }
 
-// ============================================================================
-// POST /api/v1/device/validate
-// ============================================================================
-
 export interface DeviceValidatePostFormData {
   image: File;
 }
@@ -625,15 +505,7 @@ export interface DeviceValidatePostResponse {
   uuid: string | null;
 }
 
-// ============================================================================
-// GET /api/v1/me/courses
-// ============================================================================
-
 export type MeCoursesGetResponse = CourseItem[];
-
-// ============================================================================
-// GET /api/v1/students
-// ============================================================================
 
 export interface StudentWithUserItem {
   students: StudentRow;
@@ -641,10 +513,6 @@ export interface StudentWithUserItem {
 }
 
 export type StudentsGetResponse = StudentWithUserItem[];
-
-// ============================================================================
-// Unified Endpoint Map
-// ============================================================================
 
 export interface ApiEndpoints {
   "/api/health": {

@@ -57,8 +57,6 @@ export default async function StudentDashboardPage() {
       </div>
     );
   }
-
-  // Fetch enrolled courses, device, and attendance history in parallel
   const [enrolledRows, device, attendanceRows] = await Promise.all([
     Students.getEnrolledCourses(studentId),
     AuthorizedDevices.getLatestByUserId(userId),
@@ -67,8 +65,6 @@ export default async function StudentDashboardPage() {
   const enrolledCodes = enrolledRows.map((c) => c.code);
 
   const sessions = await getLectureSessions(enrolledCodes);
-
-  // Index records by sessionId for SessionStrip construction
   const recordBySession = new Map<number, number>();
   for (const r of attendanceRows) {
     if (r.sessionId !== null) {
@@ -105,8 +101,6 @@ export default async function StudentDashboardPage() {
       activeByCourse.set(s.courseCode, s.id);
     }
   }
-
-  // Group sessions chronologically per course for SessionStrip
   const sessionsByCourse = new Map<string, typeof sessions>();
   for (const s of [...sessions].reverse()) {
     if (!s.courseCode) continue;

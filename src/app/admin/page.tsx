@@ -970,10 +970,6 @@ export default async function AdminOverviewPage() {
       </div>
     );
   }
-
-  /* ==========================================================================
-   * Staff / Lecturer Scoped Teaching Overview (roleId === UserRole.LECTURER)
-   * ========================================================================== */
   const assigneeId = session?.user?.lecturerId ?? session?.user?.id ?? -1;
   const staffData = await getStaffDashboardData(assigneeId);
   const staffRateTone =

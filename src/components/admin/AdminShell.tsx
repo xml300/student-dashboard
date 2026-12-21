@@ -51,7 +51,7 @@ const BOTTOM_TABS = [
 ];
 
 function getMobileBackTarget(pathname: string): { href: string; label: string } | null {
-  const parts = pathname.split("/").filter(Boolean); // ["admin", ...]
+  const parts = pathname.split("/").filter(Boolean);
   if (parts.length < 3 || parts[0] !== "admin") return null;
 
   if (parts[1] === "courses") {
@@ -204,8 +204,6 @@ function AdminShellInner({
     setMobileMenuOpen(false);
     setCommandOpen(false);
   }, [pathname]);
-
-  // Global Cmd+K / Ctrl+K shortcut
   useEffect(() => {
     const handleShortcut = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -218,8 +216,6 @@ function AdminShellInner({
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
-
-  // Mobile drawer focus trap + Escape + restore focus
   useEffect(() => {
     if (mobileMenuOpen) {
       wasDrawerOpenRef.current = true;
@@ -254,8 +250,6 @@ function AdminShellInner({
       if (trigger && trigger.isConnected) trigger.focus();
     }
   }, [mobileMenuOpen]);
-
-  // Command palette focus trap + Escape + Arrow navigation + restore focus
   useEffect(() => {
     if (commandOpen) {
       wasCommandOpenRef.current = true;

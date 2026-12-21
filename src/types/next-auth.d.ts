@@ -1,4 +1,3 @@
-// types/next-auth.d.ts
 import { JWT as DefaultJWT } from "next-auth/jwt"
 import { AuthUser, SessionUser } from "./auth"
 

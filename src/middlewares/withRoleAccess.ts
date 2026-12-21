@@ -34,9 +34,6 @@ const ROLE_POLICIES: Record<UserRole, RolePolicy> = {
   },
 };
 
-/**
- * Enforces declarative role-based route access using `ctx.token.roleId`.
- */
 export const withRoleAccess: Middleware = async (ctx, next) => {
   const roleId = ctx.token?.roleId as UserRole | undefined;
   if (!roleId) {

@@ -41,8 +41,6 @@ export default async function CoursesPage() {
       getCourseSessionCounts(courseCodes),
       getCourseAttendanceAggregates(courseCodes),
     ]);
-
-  // Build lookup maps
   const lecturersByCourse = new Map<string, string[]>();
   for (const row of assignmentRows) {
     if (!row.courseCode) continue;

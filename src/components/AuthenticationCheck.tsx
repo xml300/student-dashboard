@@ -8,7 +8,7 @@ export function AuthenticationCheck() {
 
     useEffect(() => {
         if(status == "loading") return;
-        if(!session) router.push("/login"); // Redirect if not authenticated
+        if(!session) router.push("/login");
     }, [session, status, router]);
 
 

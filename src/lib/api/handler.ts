@@ -56,11 +56,6 @@ function generateRequestId(): string {
   return `req_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/**
- * Express-style error-catching factory for Next.js App Router handlers.
- * Eliminates per-route try/catch blocks, attaches a requestId and contextual logger,
- * and formats all thrown errors into the standard ApiErrorResponse shape.
- */
 export function createApiHandler<
   TParams extends Record<string, string> = Record<string, string>,
 >(handler: ApiRouteHandler<TParams>) {
@@ -116,11 +111,6 @@ export function createApiHandler<
   };
 }
 
-/**
- * Immutable, type-safe middleware chain builder for Next.js App Router handlers.
- * Each `.use(middleware)` returns a new builder with the middleware's return
- * properties merged into `ctx`.
- */
 export class ApiRouteBuilder<
   TParams extends Record<string, string> = Record<string, string>,
   TCtx = ApiRouteContext<TParams>,

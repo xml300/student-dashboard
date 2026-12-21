@@ -57,8 +57,6 @@ export default async function CourseManagementPage({
       />
     );
   }
-
-  // Scope check: Admin can view any course; Lecturer must be assigned
   const assignmentRows = await getCourseLecturers(course.code);
 
   if (!isAdmin) {
