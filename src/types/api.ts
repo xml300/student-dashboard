@@ -82,6 +82,10 @@ export interface DeviceRouteParams {
   deviceId: string;
 }
 
+export interface SessionRouteParams {
+  sessionId: string;
+}
+
 // ============================================================================
 // GET /api/health
 // ============================================================================
@@ -308,12 +312,27 @@ export interface AdminDeviceResponsesPostResponse {
 
 export interface AdminLectureSessionPostRequest {
   courseId: string;
+  duration?: number;
 }
 
 export interface AdminLectureSessionPostResponse {
   sessionId: number;
   sessionStartedAt: string;
   courseCode: string | null;
+  status: string;
+  duration: number;
+  expiresAt: string;
+}
+
+// ============================================================================
+// POST /api/v1/admin/lectureSessions/[sessionId]/close
+// ============================================================================
+
+export interface AdminLectureSessionClosePostResponse {
+  sessionId: number;
+  status: string;
+  endedAt: string | null;
+  alreadyClosed: boolean;
 }
 
 // ============================================================================
@@ -485,13 +504,13 @@ export interface AttendanceSummaryGetResponse {
   room: {
     id: number;
     name: string;
-    status: "open";
+    status: "open" | "closed";
   };
   session: {
     id: number;
     name: string;
     time: string;
-    status: "ongoing";
+    status: "ongoing" | "closed";
   };
 }
 
@@ -719,6 +738,12 @@ export interface ApiEndpoints {
     POST: {
       body: AdminLectureSessionPostRequest;
       response: AdminLectureSessionPostResponse;
+    };
+  };
+  "/api/v1/admin/lectureSessions/[sessionId]/close": {
+    POST: {
+      params: SessionRouteParams;
+      response: AdminLectureSessionClosePostResponse;
     };
   };
   "/api/v1/admin/profile": {

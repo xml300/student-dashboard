@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { UserRole } from "@/types/auth";
-import { AvatarMonogram, RoleBadge } from "@/components/CivicPrimitives";
+import { AvatarMonogram } from "@/components/CivicPrimitives";
 import ThemeToggleButton from "@/app/ThemeToggleButton";
 import { cn } from "@/lib/utils";
 
@@ -286,18 +286,6 @@ const Sidebar: React.FC<SidebarProps> = ({
             </button>
           ) : null}
         </div>
-
-        <div className="mt-3">
-          <RoleBadge
-            role={isAdmin ? "admin" : "lecturer"}
-            size="sm"
-            className={
-              isAdmin
-                ? "bg-rail-surface text-rail-ink border-rail-border"
-                : undefined
-            }
-          />
-        </div>
       </div>
 
       {/* Navigation Groups */}
@@ -326,14 +314,14 @@ const Sidebar: React.FC<SidebarProps> = ({
                       onClick={onClose}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "group flex min-h-[44px] items-center gap-3 rounded-[6px] border-l-2 px-3 py-2 text-sm font-medium ledger-motion focus-visible:outline-none focus-visible:ring-2",
+                        "group flex min-h-[44px] items-center gap-3 rounded-[6px] px-3 py-2 text-sm font-medium ledger-motion focus-visible:outline-none focus-visible:ring-2",
                         isAdmin
                           ? active
-                            ? "bg-rail-active-bg text-rail-ink border-rail-active-accent focus-visible:ring-rail-active-accent"
-                            : "border-transparent text-rail-muted hover:text-rail-ink hover:bg-rail-surface focus-visible:ring-rail-active-accent"
+                            ? "bg-rail-active-bg text-rail-ink focus-visible:ring-rail-active-accent"
+                            : "text-rail-muted hover:text-rail-ink hover:bg-rail-surface focus-visible:ring-rail-active-accent"
                           : active
-                            ? "bg-primary-soft text-primary border-primary focus-visible:ring-primary"
-                            : "border-transparent text-muted-foreground hover:text-foreground hover:bg-surface-muted focus-visible:ring-primary"
+                            ? "bg-primary-soft text-primary focus-visible:ring-primary"
+                            : "text-muted-foreground hover:text-foreground hover:bg-surface-muted focus-visible:ring-primary"
                       )}
                     >
                       <Icon

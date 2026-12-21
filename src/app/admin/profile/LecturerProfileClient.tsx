@@ -15,7 +15,6 @@ import {
 import {
   SectionHeader,
   AvatarMonogram,
-  RoleBadge,
   KpiStrip,
   StatusBadge,
   EmptyState,
@@ -87,7 +86,6 @@ export default function LecturerProfileClient({
               <h2 className="font-display text-2xl font-medium text-foreground truncate">
                 {profile.name}
               </h2>
-              <RoleBadge role={profile.roleId} size="sm" />
             </div>
             <p className="text-sm text-muted-foreground">{profile.department}</p>
             <div className="space-y-1 text-xs text-muted-foreground font-mono-tabular">

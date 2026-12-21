@@ -1,9 +1,10 @@
 import { db } from "@/data/db";
 import {
   courses,
+  lectureSessions,
   studentEnrollments,
 } from "@/data/db/schema";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { getCurrentUser } from "@/lib/auth";
 import { Courses } from "@/data/models/courses";
 import { Activities } from "@/data/models/activities";
@@ -13,19 +14,27 @@ import {
   createApiHandler,
   apiSuccess,
   BadRequestError,
+  ConflictError,
   NotFoundError,
+  UnauthorizedError,
 } from "@/lib/api/handler";
 import { AttendanceRecords } from "@/data/models/attendace-records";
 import { AttendanceRooms } from "@/data/models/attendance-rooms";
+import {
+  DEFAULT_SESSION_DURATION_MINUTES,
+  getSessionExpiry,
+  isActiveDevice,
+  isSessionOpen,
+} from "@/lib/sessions";
 
 export const POST = createApiHandler(async (req) => {
   const user = await getCurrentUser();
-  if(!user){
+  if (!user) {
     throw new UnauthorizedError("Unauthorized");
   }
   const userId = user.id;
 
-  const { courseId } = await req.json();
+  const { courseId, duration } = await req.json();
   if (!courseId) {
     throw new BadRequestError("Missing courseId");
   }
@@ -35,18 +44,47 @@ export const POST = createApiHandler(async (req) => {
     throw new NotFoundError("Course not found");
   }
 
+  // Guard: require at least one active authorized device before creating the session
+  const devices = await AuthorizedDevices.getByUserId(userId);
+  const activeDevices = devices.filter(isActiveDevice);
+  if (activeDevices.length === 0) {
+    throw new BadRequestError(
+      "An active authorized device is required before opening an attendance window."
+    );
+  }
+
+  // Prevent opening a second active window if one is already open for this course
+  const [latestSession] = await db
+    .select()
+    .from(lectureSessions)
+    .where(eq(lectureSessions.courseCode, course.code))
+    .orderBy(desc(lectureSessions.startedAt))
+    .limit(1);
+
+  if (latestSession && isSessionOpen(latestSession)) {
+    throw new ConflictError(
+      "An attendance window is already open for this course. Close it before opening a new one."
+    );
+  }
+
+  const sessionDuration =
+    typeof duration === "number" && duration > 0
+      ? Math.round(duration)
+      : DEFAULT_SESSION_DURATION_MINUTES;
+
   const newSession = await LectureSessions.create({
     courseCode: course.code,
-    duration: 2,
-    status: 'Pending',
+    duration: sessionDuration,
+    status: "open",
     startedAt: new Date(),
   });
 
   await Activities.create({
+    userId,
     category: "Course Management",
     action: "Created new lecture session",
     affectedItem: courseId,
-    details: `Session ${newSession.id} created for course ${courseId}`,
+    details: `Session ${newSession.id} opened for course ${courseId}`,
   });
 
   const students = await db
@@ -65,21 +103,21 @@ export const POST = createApiHandler(async (req) => {
     await AttendanceRecords.create(attendRecords);
   }
 
-  const devices = await AuthorizedDevices.getByUserId(userId);
-  const attendRooms = devices.map((device) => ({
+  const attendRooms = activeDevices.map((device) => ({
     sessionId: newSession.id,
-    deviceUUID: device.uuid
+    deviceUUID: device.uuid,
   }));
 
-  if (attendRooms.length > 0) {
-    await AttendanceRooms.create(attendRooms);
-  }
+  await AttendanceRooms.create(attendRooms);
 
   return apiSuccess(
     {
       sessionId: newSession.id,
       sessionStartedAt: newSession.startedAt,
       courseCode: newSession.courseCode,
+      status: newSession.status,
+      duration: newSession.duration,
+      expiresAt: getSessionExpiry(newSession),
     },
     { status: 201 }
   );

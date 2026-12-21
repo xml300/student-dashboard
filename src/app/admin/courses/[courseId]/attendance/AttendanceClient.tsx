@@ -7,13 +7,20 @@ import {
   ChevronRight,
   ClipboardCheck,
   Radio,
+  Smartphone,
   SquarePen,
   X,
+  XCircle,
   CalendarClock,
   Users,
 } from "lucide-react";
 import Pagination from "@/components/admin/Pagination";
 import { api } from "@/lib/api";
+import { isSessionOpen } from "@/lib/sessions";
+import type {
+  AdminLectureSessionClosePostResponse,
+  AdminLectureSessionPostResponse,
+} from "@/types/api";
 import {
   SectionHeader,
   StatusBadge,
@@ -34,6 +41,8 @@ export interface AttendanceSessionPayload {
   id: number;
   courseCode: string;
   startedAt: string;
+  endedAt?: string | null;
+  duration?: number;
   status: string;
   records: AttendanceRowItem[];
 }
@@ -51,15 +60,18 @@ interface AttendanceClientProps {
   course: AttendanceCourseSummary;
   initialSession: AttendanceSessionPayload | null;
   isRecentSession: boolean;
+  hasActiveDevice: boolean;
 }
 
 export default function AttendanceClient({
   course,
   initialSession,
   isRecentSession,
+  hasActiveDevice,
 }: AttendanceClientProps) {
   const [session, setSession] = useState<AttendanceSessionPayload | null>(initialSession);
   const [creating, setCreating] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
     null
@@ -80,6 +92,19 @@ export default function AttendanceClient({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [editingRow]);
 
+  useEffect(() => {
+    if (!session || !disableNewSession) return;
+    const checkExpiry = () => {
+      if (!isSessionOpen(session)) {
+        setDisableNewSession(false);
+        setSession((prev) => (prev ? { ...prev, status: "closed" } : prev));
+      }
+    };
+    checkExpiry();
+    const interval = window.setInterval(checkExpiry, 30_000);
+    return () => window.clearInterval(interval);
+  }, [session, disableNewSession]);
+
   const records = session?.records ?? [];
   const totalPages = Math.max(1, Math.ceil(records.length / recordsPerPage));
   const paginatedRecords = records.slice(
@@ -92,29 +117,37 @@ export default function AttendanceClient({
   const excusedCount = records.filter((r) => r.attendanceRecord == null).length;
 
   const handleInitiateSession = async () => {
+    if (!hasActiveDevice) {
+      setFeedback({
+        type: "error",
+        text: "You need an active authorized device before opening an attendance window.",
+      });
+      return;
+    }
+
     setCreating(true);
     setFeedback(null);
     try {
-      const created = await api.post<{
-        sessionId?: number;
-        id?: number;
-        sessionStartedAt?: string | Date | null;
-        startedAt?: string | Date | null;
-        status?: string;
-      }>("/admin/lectureSessions", { courseId: course.code });
+      const created = await api.post<AdminLectureSessionPostResponse>(
+        "/admin/lectureSessions",
+        { courseId: course.code }
+      );
 
-      const newSessionId = created.sessionId ?? created.id;
+      const newSessionId = created.sessionId;
       if (!newSessionId) {
         throw new Error("Server did not return a valid session ID.");
       }
-      const rawStart = created.sessionStartedAt ?? created.startedAt;
-      const startedIso = rawStart ? new Date(rawStart).toISOString() : new Date().toISOString();
+      const startedIso = created.sessionStartedAt
+        ? new Date(created.sessionStartedAt).toISOString()
+        : new Date().toISOString();
 
       setSession({
         id: newSessionId,
         courseCode: course.code,
         startedAt: startedIso,
-        status: created.status || "live",
+        endedAt: null,
+        duration: created.duration,
+        status: created.status || "open",
         records:
           session?.records.map((r) => ({
             ...r,
@@ -126,7 +159,7 @@ export default function AttendanceClient({
       setDisableNewSession(true);
       setFeedback({
         type: "success",
-        text: `Lecture session #${newSessionId} initiated.`,
+        text: `Lecture session #${newSessionId} opened.`,
       });
     } catch (err) {
       setFeedback({
@@ -135,6 +168,37 @@ export default function AttendanceClient({
       });
     }
     setCreating(false);
+  };
+
+  const handleCloseSession = async () => {
+    if (!session || !disableNewSession) return;
+    setClosing(true);
+    setFeedback(null);
+    try {
+      const result = await api.post<AdminLectureSessionClosePostResponse>(
+        `/admin/lectureSessions/${session.id}/close`
+      );
+      setSession((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: result.status || "closed",
+              endedAt: result.endedAt ?? new Date().toISOString(),
+            }
+          : prev
+      );
+      setDisableNewSession(false);
+      setFeedback({
+        type: "success",
+        text: `Lecture session #${session.id} closed. Manual attendance edits remain available.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Could not close lecture session.",
+      });
+    }
+    setClosing(false);
   };
 
   const openEditModal = (row: AttendanceRowItem) => {
@@ -250,21 +314,56 @@ export default function AttendanceClient({
         title={course.name}
         subtitle={course.description || "Record and audit lecture session attendance."}
         actions={
-          <button
-            type="button"
-            onClick={handleInitiateSession}
-            disabled={disableNewSession || creating}
-            className="btn-primary min-h-[44px] disabled:opacity-55 disabled:cursor-not-allowed"
-          >
-            <Radio className="h-4 w-4" />
-            {creating
-              ? "Initiating..."
-              : disableNewSession
-                ? "Session Active"
-                : "Initiate Lecture Session"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {session && disableNewSession ? (
+              <button
+                type="button"
+                onClick={handleCloseSession}
+                disabled={closing}
+                className="btn-secondary min-h-[44px] border-status-absent/30 text-status-absent hover:bg-status-absent-soft disabled:opacity-55 disabled:cursor-not-allowed"
+              >
+                <XCircle className="h-4 w-4" />
+                {closing ? "Closing..." : "Close Session"}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={handleInitiateSession}
+              disabled={!hasActiveDevice || disableNewSession || creating}
+              className="btn-primary min-h-[44px] disabled:opacity-55 disabled:cursor-not-allowed"
+            >
+              <Radio className="h-4 w-4" />
+              {creating
+                ? "Initiating..."
+                : disableNewSession
+                  ? "Session Active"
+                  : !hasActiveDevice
+                    ? "Active Device Required"
+                    : "Initiate Lecture Session"}
+            </button>
+          </div>
         }
       />
+
+      {!hasActiveDevice && (
+        <div
+          role="alert"
+          className="rounded-[6px] border border-status-late/30 bg-status-late-soft px-4 py-3 text-sm text-status-late flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start sm:items-center gap-2.5">
+            <Smartphone className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+            <span>
+              Add an active authorized device before opening an attendance window for this course.
+            </span>
+          </div>
+          <Link
+            href="/admin/devices"
+            className="btn-secondary shrink-0 min-h-[40px] text-xs"
+          >
+            Manage Devices
+          </Link>
+        </div>
+      )}
 
       {feedback && (
         <div
@@ -323,15 +422,22 @@ export default function AttendanceClient({
           title="No lecture session recorded yet"
           description="Initiate a lecture session above to open live attendance check-in for enrolled students."
           action={
-            <button
-              type="button"
-              onClick={handleInitiateSession}
-              disabled={creating}
-              className="btn-primary min-h-[44px]"
-            >
-              <Radio className="h-4 w-4" />
-              {creating ? "Initiating..." : "Initiate Lecture Session"}
-            </button>
+            hasActiveDevice ? (
+              <button
+                type="button"
+                onClick={handleInitiateSession}
+                disabled={creating}
+                className="btn-primary min-h-[44px]"
+              >
+                <Radio className="h-4 w-4" />
+                {creating ? "Initiating..." : "Initiate Lecture Session"}
+              </button>
+            ) : (
+              <Link href="/admin/devices" className="btn-primary min-h-[44px]">
+                <Smartphone className="h-4 w-4" />
+                Add Authorized Device
+              </Link>
+            )
           }
         />
       ) : (
@@ -343,7 +449,7 @@ export default function AttendanceClient({
               </h2>
               <StatusBadge
                 status={disableNewSession ? "live" : "completed"}
-                label={disableNewSession ? "Active Window" : "Recorded"}
+                label={disableNewSession ? "Active Window" : "Closed"}
                 size="sm"
               />
             </div>

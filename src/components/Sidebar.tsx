@@ -15,7 +15,7 @@ import {
   X,
   GraduationCap,
 } from "lucide-react";
-import { AvatarMonogram, RoleBadge } from "@/components/CivicPrimitives";
+import { AvatarMonogram } from "@/components/CivicPrimitives";
 import AuthThemeToggle from "@/components/AuthThemeToggle";
 
 type Props = {
@@ -85,10 +85,10 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: Props) => {
       {/* Desktop Sticky Left Rail (240px) */}
       <aside
         aria-label="Student navigation rail"
-        className="hidden md:flex md:sticky md:top-0 md:h-[calc(100dvh-3px)] md:w-[240px] md:shrink-0 md:flex-col bg-surface border-r border-border"
+        className="hidden md:flex md:sticky md:top-0 md:h-dvh md:w-[240px] md:shrink-0 md:flex-col bg-surface border-r border-border"
       >
         {/* Brand Masthead */}
-        <div className="px-4 py-4 border-b border-border space-y-3 shrink-0">
+        <div className="px-4 py-4 border-b border-border shrink-0">
           <Link
             href="/dashboard"
             className="flex items-center gap-2.5 rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -105,8 +105,6 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: Props) => {
               </span>
             </div>
           </Link>
-
-          <RoleBadge role="student" size="sm" />
         </div>
 
         {/* Navigation Groups */}
@@ -128,10 +126,10 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: Props) => {
                       <Link
                         href={item.href}
                         aria-current={active ? "page" : undefined}
-                        className={`group flex min-h-[42px] items-center gap-2.5 px-2.5 py-2 rounded-[6px] text-sm font-medium border-l-2 ledger-motion focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                        className={`group flex min-h-[42px] items-center gap-2.5 px-2.5 py-2 rounded-[6px] text-sm font-medium ledger-motion focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                           active
-                            ? "bg-primary-soft text-primary border-primary font-semibold"
-                            : "border-transparent text-muted-foreground hover:text-foreground hover:bg-surface-muted"
+                            ? "bg-primary-soft text-primary font-semibold"
+                            : "text-muted-foreground hover:text-foreground hover:bg-surface-muted"
                         }`}
                       >
                         <Icon
@@ -225,8 +223,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: Props) => {
               </button>
             </div>
 
-            <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
-              <RoleBadge role="student" size="sm" />
+            <div className="px-4 py-3 border-b border-border flex items-center justify-end gap-2">
               <AuthThemeToggle />
             </div>
 
@@ -249,10 +246,10 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: Props) => {
                           href={item.href}
                           onClick={() => setSidebarOpen(false)}
                           aria-current={active ? "page" : undefined}
-                          className={`flex min-h-[44px] items-center gap-3 px-3 py-2.5 rounded-[6px] text-sm font-medium border-l-2 ledger-motion ${
+                          className={`flex min-h-[44px] items-center gap-3 px-3 py-2.5 rounded-[6px] text-sm font-medium ledger-motion ${
                             active
-                              ? "bg-primary-soft text-primary border-primary font-semibold"
-                              : "border-transparent text-foreground hover:bg-surface-muted"
+                              ? "bg-primary-soft text-primary font-semibold"
+                              : "text-foreground hover:bg-surface-muted"
                           }`}
                         >
                           <Icon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
@@ -278,10 +275,10 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen }: Props) => {
                           href={item.href}
                           onClick={() => setSidebarOpen(false)}
                           aria-current={active ? "page" : undefined}
-                          className={`flex min-h-[44px] items-center gap-3 px-3 py-2.5 rounded-[6px] text-sm font-medium border-l-2 ledger-motion ${
+                          className={`flex min-h-[44px] items-center gap-3 px-3 py-2.5 rounded-[6px] text-sm font-medium ledger-motion ${
                             active
-                              ? "bg-primary-soft text-primary border-primary font-semibold"
-                              : "border-transparent text-muted-foreground hover:text-foreground hover:bg-surface-muted"
+                              ? "bg-primary-soft text-primary font-semibold"
+                              : "text-muted-foreground hover:text-foreground hover:bg-surface-muted"
                           }`}
                         >
                           <Icon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />

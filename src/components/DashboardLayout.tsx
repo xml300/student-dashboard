@@ -14,7 +14,7 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
       <AuthenticationCheck />
       <div
         data-portal="student"
-        className="flex min-h-dvh w-full overflow-x-hidden bg-bg text-foreground border-t-[3px] border-portal-top-rule"
+        className="flex min-h-dvh w-full overflow-x-clip bg-bg text-foreground border-t-[3px] border-portal-top-rule"
       >
         <a
           href="#main-content"

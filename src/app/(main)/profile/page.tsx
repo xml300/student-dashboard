@@ -26,7 +26,6 @@ import {
   AvatarMonogram,
   EmptyState,
   KpiStrip,
-  RoleBadge,
   SectionHeader,
   StatusBadge,
   type KpiStripItem,
@@ -206,7 +205,6 @@ export default async function StudentProfilePage() {
               <h2 className="font-display text-2xl font-medium tracking-tight text-foreground truncate">
                 {displayName}
               </h2>
-              <RoleBadge role="student" size="sm" />
             </div>
             <p className="font-mono-tabular text-sm text-muted-foreground break-all">
               {matricNo}
@@ -260,9 +258,7 @@ export default async function StudentProfilePage() {
             </div>
             <div className="px-5 py-3.5 flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">Portal Role</dt>
-              <dd>
-                <RoleBadge role="student" size="sm" />
-              </dd>
+              <dd className="font-medium text-foreground">Student</dd>
             </div>
             <div className="px-5 py-3.5 flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">Member Since</dt>

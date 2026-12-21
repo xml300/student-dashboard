@@ -13,6 +13,8 @@ import {
 } from "@/data/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { UserRole } from "@/types/auth";
+import { AuthorizedDevices } from "@/data/models/authorized-devices";
+import { isActiveDevice, isSessionOpen } from "@/lib/sessions";
 import { EmptyState } from "@/components/CivicPrimitives";
 import AttendanceClient, {
   AttendanceSessionPayload,
@@ -91,7 +93,7 @@ export default async function AttendancePage({
     }
   }
 
-  const [enrollmentRows, latestSessions] = await Promise.all([
+  const [enrollmentRows, latestSessions, userDevices] = await Promise.all([
     db
       .select({
         studentId: students.id,
@@ -108,15 +110,17 @@ export default async function AttendancePage({
       .where(eq(lectureSessions.courseCode, course.code))
       .orderBy(desc(lectureSessions.startedAt))
       .limit(1),
+    AuthorizedDevices.getByUserId(user.id),
   ]);
 
+  const hasActiveDevice = userDevices.some(isActiveDevice);
   const latestSession = latestSessions[0] ?? null;
   let initialSession: AttendanceSessionPayload | null = null;
   let isRecentSession = false;
 
   if (latestSession) {
     const started = latestSession.startedAt ?? latestSession.createdAt ?? new Date();
-    isRecentSession = Date.now() - started.getTime() < 3 * 60 * 60 * 1000;
+    isRecentSession = isSessionOpen(latestSession);
 
     const recordRows = await db
       .select()
@@ -132,7 +136,9 @@ export default async function AttendancePage({
       id: latestSession.id,
       courseCode: course.code,
       startedAt: started.toISOString(),
-      status: latestSession.status || (isRecentSession ? "live" : "completed"),
+      endedAt: latestSession.endedAt ? latestSession.endedAt.toISOString() : null,
+      duration: latestSession.duration,
+      status: isRecentSession ? "open" : "closed",
       records: enrollmentRows
         .map((st) => {
           const rec = recordByStudent.get(st.studentId);
@@ -161,6 +167,7 @@ export default async function AttendancePage({
       }}
       initialSession={initialSession}
       isRecentSession={isRecentSession}
+      hasActiveDevice={hasActiveDevice}
     />
   );
 }

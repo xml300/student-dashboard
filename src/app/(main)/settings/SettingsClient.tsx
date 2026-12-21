@@ -12,7 +12,7 @@ import {
   Radio,
   Sun,
 } from "lucide-react";
-import { RoleBadge, SectionHeader } from "@/components/CivicPrimitives";
+import { SectionHeader } from "@/components/CivicPrimitives";
 
 interface SettingsClientProps {
   username: string;
@@ -249,7 +249,6 @@ export default function SettingsClient({
           <h2 className="font-display text-lg font-medium text-foreground">
             Account Session
           </h2>
-          <RoleBadge role="student" size="sm" />
         </div>
 
         <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

@@ -2,6 +2,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { Students } from "@/data/models/students";
 import { LectureSessions } from "@/data/models/lecture-sessions";
 import { AttendanceStatus } from "@/types/attendance";
+import { isSessionClosed } from "@/lib/sessions";
 import {
   createApiHandler,
   apiSuccess,
@@ -20,6 +21,15 @@ export const POST = createApiHandler(async (req) => {
   const { uuid, sessionId } = await req.json();
   if (!uuid || !sessionId) {
     throw new BadRequestError("Missing uuid or sessionId");
+  }
+
+  const session = await LectureSessions.getById(Number(sessionId));
+  if (!session) {
+    throw new NotFoundError("Session not found");
+  }
+
+  if (isSessionClosed(session)) {
+    throw new BadRequestError("Attendance window is closed");
   }
 
   const student = await Students.getById(user.studentId);

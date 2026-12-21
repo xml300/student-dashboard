@@ -18,7 +18,7 @@ import {
 import ThemeToggleButton from "@/app/ThemeToggleButton";
 import { AuthenticationCheck } from "@/components/AuthenticationCheck";
 import AdminSidebar, { getAdminNavGroups, NavItem } from "@/app/admin/Sidebar";
-import { AvatarMonogram, RoleBadge } from "@/components/CivicPrimitives";
+import { AvatarMonogram } from "@/components/CivicPrimitives";
 import { UserRole } from "@/types/auth";
 import { cn } from "@/lib/utils";
 
@@ -518,18 +518,7 @@ function AdminShellInner({
                 <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="max-w-[96px] truncate">{backTarget.label}</span>
               </Link>
-            ) : (
-              <RoleBadge
-                role={isAdmin ? "admin" : "lecturer"}
-                label={isAdmin ? "Admin" : "Staff"}
-                size="sm"
-                className={
-                  isAdmin
-                    ? "bg-rail-bg text-rail-ink border-rail-border"
-                    : undefined
-                }
-              />
-            )}
+            ) : null}
             <span className="font-display text-[15px] font-medium text-foreground truncate">
               {pageTitle}
             </span>

@@ -1,12 +1,15 @@
 import { db } from "@/data/db";
 import { authorizedDevices, users } from "@/data/db/schema";
 import { eq } from "drizzle-orm";
-import { getCurrentUserRequired } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { Activities } from "@/data/models/activities";
-import { createApiHandler, apiSuccess } from "@/lib/api/handler";
+import { createApiHandler, apiSuccess, UnauthorizedError } from "@/lib/api/handler";
 
 export const GET = createApiHandler(async () => {
-  const user = await getCurrentUserRequired();
+  const user = await getCurrentUser();
+  if (!user) {
+    throw new UnauthorizedError("Unauthorized");
+  }
 
   const staffDevices = await db
     .select({
@@ -25,24 +28,27 @@ export const GET = createApiHandler(async () => {
 });
 
 export const POST = createApiHandler(async (req) => {
-  const user = await getCurrentUserRequired();
-  const { uuid, type, status } = await req.json();
+  const user = await getCurrentUser();
+  if (!user) {
+    throw new UnauthorizedError("Unauthorized");
+  }
+  const { type, status } = await req.json();
 
-  const newDevice = await db
+  const [newDevice] = await db
     .insert(authorizedDevices)
     .values({
       userId: user.id,
-      uuid,
+      uuid: crypto.randomUUID(),
       type,
       status,
     })
-    .returning({ deviceId: authorizedDevices.id });
+    .returning({ deviceId: authorizedDevices.id, uuid: authorizedDevices.uuid});
 
   await Activities.create({
     category: "Device Management",
     action: "Registered new device",
-    affectedItem: uuid,
-    details: `Device ${uuid} registered for lecturer ${user.name}`,
+    affectedItem: newDevice.uuid,
+    details: `Device ${newDevice.uuid} registered for lecturer ${user.name}`,
   });
 
   return apiSuccess(newDevice, { status: 201 });

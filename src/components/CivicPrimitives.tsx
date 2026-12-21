@@ -9,9 +9,6 @@ import {
   MinusCircle,
   ShieldCheck,
   ShieldAlert,
-  GraduationCap,
-  Briefcase,
-  Building2,
   Wifi,
   WifiOff,
   CalendarClock,
@@ -419,80 +416,6 @@ export function StatusBadge({
           aria-hidden="true"
         />
       ) : null}
-      <span>{label ?? meta.label}</span>
-    </span>
-  );
-}
-
-/* ==========================================================================
- * 3. RoleBadge
- * Distinct editorial portal tags matching [data-portal="student|staff|admin"].
- * ========================================================================== */
-
-export type PortalRole = "student" | "lecturer" | "admin";
-
-export interface RoleBadgeProps {
-  role: PortalRole | number;
-  label?: string;
-  size?: "sm" | "md";
-  className?: string;
-}
-
-const ROLE_META: Record<
-  PortalRole,
-  {
-    label: string;
-    classes: string;
-    icon: React.ComponentType<{ className?: string }>;
-  }
-> = {
-  student: {
-    label: "Student Portal",
-    classes:
-      "bg-status-present-soft text-status-present border-status-present/35",
-    icon: GraduationCap,
-  },
-  lecturer: {
-    label: "Staff Portal",
-    classes: "bg-secondary-soft text-secondary border-secondary/35",
-    icon: Briefcase,
-  },
-  admin: {
-    label: "Campus Admin",
-    classes: "bg-rail-bg text-rail-ink border-rail-border",
-    icon: Building2,
-  },
-};
-
-function resolveRole(role: PortalRole | number): PortalRole {
-  if (role === 3 || role === "admin") return "admin";
-  if (role === 2 || role === "lecturer") return "lecturer";
-  return "student";
-}
-
-export function RoleBadge({
-  role,
-  label,
-  size = "md",
-  className,
-}: RoleBadgeProps) {
-  const key = resolveRole(role);
-  const meta = ROLE_META[key];
-  const Icon = meta.icon;
-
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-[4px] border font-sans font-medium uppercase tracking-[0.03em] whitespace-nowrap leading-none",
-        size === "sm" ? "px-1.5 py-1 text-[10px]" : "px-2 py-1 text-[11px]",
-        meta.classes,
-        className
-      )}
-    >
-      <Icon
-        className={cn("shrink-0", size === "sm" ? "h-3 w-3" : "h-3.5 w-3.5")}
-        aria-hidden="true"
-      />
       <span>{label ?? meta.label}</span>
     </span>
   );

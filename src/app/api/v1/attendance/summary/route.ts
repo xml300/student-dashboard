@@ -1,5 +1,6 @@
 import { LectureSessions } from "@/data/models/lecture-sessions";
 import { Courses } from "@/data/models/courses";
+import { isSessionClosed } from "@/lib/sessions";
 import {
   createApiHandler,
   apiSuccess,
@@ -44,7 +45,9 @@ export const GET = createApiHandler(async (request) => {
     throw new NotFoundError("Course not found");
   }
 
-  const roomStatus = "open";
+  const closed = isSessionClosed(session);
+  const roomStatus = closed ? "closed" : "open";
+  const sessionStatus = closed ? "closed" : "ongoing";
 
   return apiSuccess({
     room: { id: room.id, name: course.name, status: roomStatus },
@@ -52,7 +55,7 @@ export const GET = createApiHandler(async (request) => {
       id: session.id,
       name: course.name,
       time: session.startedAt,
-      status: "ongoing",
+      status: sessionStatus,
     },
   });
 });
