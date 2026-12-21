@@ -2,6 +2,7 @@ import { Courses } from "@/data/models/courses";
 import { Activities } from "@/data/models/activities";
 import { LectureSessions } from "@/data/models/lecture-sessions";
 import { AuthorizedDevices } from "@/data/models/authorized-devices";
+import { recordAuditLog } from "@/lib/audit";
 import {
   getCourseEnrollmentIds,
   getLatestCourseSession,
@@ -32,7 +33,7 @@ export const POST = authRoute()
       duration: optionalNumber(raw, "duration"),
     }))
   )
-  .handle(async (_req, { user, body }) => {
+  .handle(async (req, { user, body }) => {
     const userId = user.id;
     const { courseId, duration } = body;
 
@@ -69,13 +70,22 @@ export const POST = authRoute()
       startedAt: new Date(),
     });
 
-    await Activities.create({
-      userId,
-      category: "Course Management",
-      action: "Created new lecture session",
-      affectedItem: courseId,
-      details: `Session ${newSession.id} opened for course ${courseId}`,
-    });
+    await Promise.all([
+      Activities.create({
+        userId,
+        courseCode: courseId,
+        category: "Course Management",
+        action: "Created new lecture session",
+        affectedItem: courseId,
+        details: `Session ${newSession.id} opened for course ${courseId}`,
+      }),
+      recordAuditLog(req, user, {
+        action: "session.opened",
+        entityType: "session",
+        entityId: newSession.id,
+        metadata: { courseCode: courseId, duration: sessionDuration },
+      }),
+    ]);
 
     const enrollments = await getCourseEnrollmentIds(courseId);
 

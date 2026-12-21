@@ -6,6 +6,7 @@ export interface AuthUser {
     studentId?: number;
     matricNo?: string;
     lecturerId?: number;
+    createdAt: Date;
 }
 
 export interface SessionUser {

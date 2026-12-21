@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createCanvas } from "canvas";
 import { Activities } from "@/data/models/activities";
 import { AuthorizedDevices } from "@/data/models/authorized-devices";
+import { recordAuditLog } from "@/lib/audit";
 import {
   studentRoute,
   apiSuccess,
@@ -100,13 +101,24 @@ export const POST = studentRoute().handle(async (request, { user }) => {
     throw new AppError("Failed to create device", 500, "INTERNAL_ERROR");
   }
 
-  await Activities.create({
-    userId: user.id,
-    category: "Device Management",
-    action: "Authorized device",
-    affectedItem: newDevice.uuid,
-    details: `Student ${user.matricNo ?? user.name} authorized ${deviceType} (${newDevice.uuid})`,
-  });
+  await Promise.all([
+    Activities.create({
+      userId: user.id,
+      category: "Device Management",
+      action: "Authorized device",
+      affectedItem: newDevice.uuid,
+      details: `Student ${user.matricNo ?? user.name} authorized ${deviceType} (${newDevice.uuid})`,
+    }),
+    recordAuditLog(request, user, {
+      action: "device.authorized",
+      entityType: "device",
+      entityId: newDevice.uuid,
+      metadata: {
+        deviceType,
+        matricNo: user.matricNo ?? null,
+      },
+    }),
+  ]);
 
   const etag = newDevice.authorizedAt.toISOString();
 
@@ -122,20 +134,30 @@ export const POST = studentRoute().handle(async (request, { user }) => {
   );
 });
 
-export const DELETE = studentRoute().handle(async (_req, { user }) => {
+export const DELETE = studentRoute().handle(async (req, { user }) => {
   const deleted = await AuthorizedDevices.deleteByUserId(user.id);
 
   if (deleted.length === 0) {
     throw new NotFoundError("No authorized device found");
   }
 
-  await Activities.create({
-    userId: user.id,
-    category: "Device Management",
-    action: "Deauthorized device",
-    affectedItem: deleted[0].uuid,
-    details: `Student ${user.matricNo ?? user.name} deauthorized device ${deleted[0].uuid}`,
-  });
+  await Promise.all([
+    Activities.create({
+      userId: user.id,
+      category: "Device Management",
+      action: "Deauthorized device",
+      affectedItem: deleted[0].uuid,
+      details: `Student ${user.matricNo ?? user.name} deauthorized device ${deleted[0].uuid}`,
+    }),
+    recordAuditLog(req, user, {
+      action: "device.deauthorized",
+      entityType: "device",
+      entityId: deleted[0].uuid,
+      metadata: {
+        matricNo: user.matricNo ?? null,
+      },
+    }),
+  ]);
 
   return apiSuccess({
     deauthorized: true,

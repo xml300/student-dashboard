@@ -1,5 +1,6 @@
 import { Activities } from "@/data/models/activities";
 import { getCurrentUser } from "@/lib/auth";
+import { recordAuditLog } from "@/lib/audit";
 import { LectureSessions } from "@/data/models/lecture-sessions";
 import { AttendanceRecords } from "@/data/models/attendace-records";
 import {
@@ -94,7 +95,7 @@ export const POST = apiRoute<{ courseId: string }>()
       attendanceRecord: requireNumber(raw, "attendanceRecord"),
     }))
   )
-  .handle(async (_req, { params, body }) => {
+  .handle(async (req, { params, body }) => {
     const user = await getCurrentUser();
     const { courseId } = params;
     const { studentId, sessionId, attendanceRecord } = body;
@@ -104,13 +105,30 @@ export const POST = apiRoute<{ courseId: string }>()
       studentId,
       attendanceRecord
     );
-    await Activities.create({
-      userId: user?.id,
-      category: "User Management",
-      action: "Attendance recorded",
-      affectedItem: courseId,
-      details: `Attendance for student ${studentId} in course ${courseId}`,
-    });
+    const createdRecordId = Array.isArray(newRecord)
+      ? newRecord[0]?.recordId
+      : newRecord?.recordId;
+    await Promise.all([
+      Activities.create({
+        userId: user?.id,
+        courseCode: courseId,
+        category: "User Management",
+        action: "Attendance recorded",
+        affectedItem: courseId,
+        details: `Attendance for student ${studentId} in course ${courseId}`,
+      }),
+      recordAuditLog(req, user, {
+        action: "attendance.recorded",
+        entityType: "attendance",
+        entityId: createdRecordId ?? `${sessionId}:${studentId}`,
+        metadata: {
+          courseCode: courseId,
+          sessionId,
+          studentId,
+          record: attendanceRecord,
+        },
+      }),
+    ]);
 
     return apiSuccess(newRecord, { status: 201 });
   });
@@ -122,7 +140,8 @@ export const PATCH = apiRoute()
       attendanceRecord: requireNumber(raw, "attendanceRecord"),
     }))
   )
-  .handle(async (_req, { body }) => {
+  .handle(async (req, { body }) => {
+    const user = await getCurrentUser();
     const { recordId, attendanceRecord } = body;
 
     const record = await AttendanceRecords.getById(recordId);
@@ -132,6 +151,18 @@ export const PATCH = apiRoute()
 
     await AttendanceRecords.update(recordId, {
       record: attendanceRecord,
+    });
+
+    await recordAuditLog(req, user, {
+      action: "attendance.updated",
+      entityType: "attendance",
+      entityId: recordId,
+      metadata: {
+        sessionId: record.sessionId,
+        studentId: record.studentId,
+        previousRecord: record.record,
+        newRecord: attendanceRecord,
+      },
     });
 
     return apiSuccess({ message: "Edit Successful" });

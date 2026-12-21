@@ -1,6 +1,7 @@
 import { Activities } from "@/data/models/activities";
 import { Lecturers } from "@/data/models/lecturers";
 import { Users } from "@/data/models/users";
+import { recordAuditLog } from "@/lib/audit";
 import { AuthorizedDevices } from "@/data/models/authorized-devices";
 import { LectureSessions } from "@/data/models/lecture-sessions";
 import { getCourseEnrollmentIds } from "@/data/queries/course";
@@ -73,7 +74,7 @@ export const PATCH = lecturerRoute()
       name: requireString(raw, "name", "Name is required"),
     }))
   )
-  .handle(async (_req, { user: userSession, body }) => {
+  .handle(async (req, { user: userSession, body }) => {
     const { lecturerId } = userSession;
     const { name } = body;
 
@@ -86,13 +87,24 @@ export const PATCH = lecturerRoute()
       username: name,
     });
 
-    await Activities.create({
-      userId: userSession.id,
-      category: "User Management",
-      action: "Profile updated",
-      affectedItem: lecturerId.toString(),
-      details: `Lecturer ${lecturerId} profile updated.`,
-    });
+    await Promise.all([
+      Activities.create({
+        userId: userSession.id,
+        category: "User Management",
+        action: "Profile updated",
+        affectedItem: lecturerId.toString(),
+        details: `Lecturer ${lecturerId} profile updated.`,
+      }),
+      recordAuditLog(req, userSession, {
+        action: "profile.updated",
+        entityType: "user",
+        entityId: userSession.id,
+        metadata: {
+          previousUsername: lecturer.username,
+          newUsername: name,
+        },
+      }),
+    ]);
 
     return apiSuccess({ message: "Profile updated successfully" });
   });

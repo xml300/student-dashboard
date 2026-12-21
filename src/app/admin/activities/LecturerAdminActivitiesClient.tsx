@@ -96,12 +96,12 @@ export default function LecturerAdminActivitiesClient({
       <SectionHeader
         headingLevel="h1"
         bordered
-        eyebrow={isAdmin ? "Campus Admin · Audit Ledger" : "Staff Portal · Course Log"}
+        eyebrow={isAdmin ? "Campus Admin · Activity Feed" : "Staff Portal · Course Log"}
         folio={`${sortedActivities.length} ${sortedActivities.length === 1 ? "EVENT" : "EVENTS"}`}
         title={isAdmin ? "Campus System Activity" : "Course Activity Log"}
         subtitle={
           isAdmin
-            ? "Immutable chronological audit trail across devices, courses, users, and institutional reports."
+            ? "Chronological activity feed across courses, devices, and user events. See Audit Logs for immutable security records."
             : "Events related to your assigned courses, lecture sessions, and account activity."
         }
       />

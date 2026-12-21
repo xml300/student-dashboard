@@ -5,6 +5,7 @@ import { UserRole } from "@/types/auth";
 import {
   getAllActivitiesOrdered,
   getAssignedCourseCodes,
+  getScopedLecturerActivities,
 } from "@/data/queries/activity";
 import { EmptyState } from "@/components/CivicPrimitives";
 import LecturerAdminActivitiesClient, {
@@ -29,28 +30,12 @@ export default async function LecturerAdminActivitiesPage() {
   }
 
   const isAdmin = user.roleId === UserRole.ADMIN;
-  const allActivities = await getAllActivitiesOrdered();
-
-  let scopedRows = allActivities;
-  if (!isAdmin) {
-    const assignedCodes = await getAssignedCourseCodes(
-      user.lecturerId ?? user.id
-    );
-    const codes = new Set(assignedCodes.map((c) => c.toLowerCase()));
-    const uname = (user.name || "").toLowerCase();
-
-    scopedRows = allActivities.filter((a) => {
-      const affected = (a.affectedItem || "").toLowerCase();
-      const details = (a.details || "").toLowerCase();
-      if (uname && (details.includes(uname) || affected.includes(uname))) {
-        return true;
-      }
-      for (const code of codes) {
-        if (affected.includes(code) || details.includes(code)) return true;
-      }
-      return false;
-    });
-  }
+  const scopedRows = isAdmin
+    ? await getAllActivitiesOrdered()
+    : await getScopedLecturerActivities(
+        user.id,
+        await getAssignedCourseCodes(user.lecturerId ?? user.id)
+      );
 
   const formattedActivities: ExtenActivity[] = scopedRows.map((activity) => ({
     ...activity,

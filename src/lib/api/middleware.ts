@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import type { SessionUser } from "@/types/auth";
+import { UserRole, type SessionUser } from "@/types/auth";
 import { BadRequestError, ForbiddenError, UnauthorizedError } from "./errors";
 import { apiRoute, type ApiMiddleware } from "./handler";
 
@@ -32,6 +32,18 @@ export const requireStudent: ApiMiddleware<unknown, { user: StudentUser }> =
       throw new ForbiddenError("Forbidden");
     }
     return { user: user as StudentUser };
+  };
+
+export const requireAdmin: ApiMiddleware<unknown, { user: SessionUser }> =
+  async () => {
+    const user = await getCurrentUser();
+    if (!user) {
+      throw new UnauthorizedError("Unauthorized");
+    }
+    if (user.roleId !== UserRole.ADMIN) {
+      throw new ForbiddenError("Admin access required");
+    }
+    return { user };
   };
 
 export function validateBody<T>(
@@ -93,4 +105,10 @@ export function studentRoute<
   TParams extends Record<string, string> = Record<string, string>,
 >() {
   return apiRoute<TParams>().use(requireStudent);
+}
+
+export function adminRoute<
+  TParams extends Record<string, string> = Record<string, string>,
+>() {
+  return apiRoute<TParams>().use(requireAdmin);
 }

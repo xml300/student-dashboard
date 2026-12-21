@@ -44,11 +44,6 @@ async function register(credentials: Credentials) {
 
 async function login(credentials: Credentials) {
   const user = await Users.getByUsername(credentials.username);
-  logger.debug("User login lookup", {
-    found: Boolean(user),
-    userId: user?.id,
-    roleId: user?.roleId,
-  });
   if (!user) return null;
 
   const valid = await bcrypt.compare(credentials.password, user.password);
@@ -59,21 +54,15 @@ async function login(credentials: Credentials) {
     name: user.username,
     email: user.username,
     roleId: user.roleId,
+    createdAt: user.createdAt,
   };
   if (user.roleId === UserRole.STUDENT) {
     const student = await Students.getByUserId(user.id);
     if (student) {
-      logger.debug("Resolved student profile for login", {
-        userId: user.id,
-        studentId: student.students.id,
-      });
       authResponse.studentId = student.students.id;
       authResponse.matricNo = student.students.matricNo;
     }
-  } else if (
-    user.roleId === UserRole.LECTURER ||
-    user.roleId === UserRole.ADMIN
-  ) {
+  } else if (user.roleId === UserRole.LECTURER) {
     const lecturer = await Lecturers.getByUsername(user.username);
     if (lecturer) authResponse.lecturerId = lecturer.id;
   }
@@ -95,7 +84,7 @@ export const authOptions: AuthOptions = {
         action: { label: "Action", type: "text" },
       },
       async authorize(credentials): Promise<AuthUser | null> {
-        if (!credentials?.username || !credentials?.password) {
+        if (!credentials || !credentials.username || !credentials.password) {
           return null;
         }
 
@@ -115,6 +104,7 @@ export const authOptions: AuthOptions = {
         token.studentId = user.studentId;
         token.matricNo = user.matricNo;
         token.lecturerId = user.lecturerId;
+        token.createdAt = user.createdAt;
       }
       return token;
     },
@@ -125,6 +115,7 @@ export const authOptions: AuthOptions = {
         session.user.studentId = token.studentId;
         session.user.matricNo = token.matricNo;
         session.user.lecturerId = token.lecturerId;
+        session.user.createdAt = token.createdAt;
       }
       return session;
     },

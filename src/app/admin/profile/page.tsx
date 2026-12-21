@@ -27,9 +27,10 @@ export default async function ProfilePage() {
   }
 
   const isAdmin = sessionUser.roleId === UserRole.ADMIN;
+ 
 
   const displayName = sessionUser.name || (isAdmin ? "admin" : "faculty");
-  const joinDate = sessionUser.createdAt.toLocaleDateString("en-US", {
+  const joinDate = new Date(sessionUser.createdAt).toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
     day: "numeric",

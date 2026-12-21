@@ -82,6 +82,22 @@ export type HealthGetResponse = string;
 
 export type AdminActivitiesGetResponse = ActivityItem[];
 
+export interface AuditLogItem {
+  id: number;
+  actorId: number | null;
+  actorUsername: string | null;
+  actorRole: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  metadata: Record<string, unknown> | null;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: string;
+}
+
+export type AdminAuditLogsGetResponse = AuditLogItem[];
+
 export type AdminCoursesGetResponse = CourseItem[];
 
 export interface AdminCoursePostRequest {
@@ -523,6 +539,11 @@ export interface ApiEndpoints {
   "/api/v1/admin/activities": {
     GET: {
       response: AdminActivitiesGetResponse;
+    };
+  };
+  "/api/v1/admin/audit-logs": {
+    GET: {
+      response: AdminAuditLogsGetResponse;
     };
   };
   "/api/v1/admin/courses": {

@@ -4,7 +4,9 @@ import {
   text,
   integer,
   serial,
-  varchar
+  varchar,
+  jsonb,
+  index,
 } from "drizzle-orm/pg-core"
 
 const timestamps = {
@@ -107,6 +109,7 @@ export const authorizedDevices = pgTable('authorized_devices', {
 export const activities = pgTable('activities', {
   id: serial('id').primaryKey(),
   userId: integer('user_id').references(() => users.id),
+  courseCode: varchar('course_code', { length: 20 }),
   category: varchar('category', { length: 50 }).notNull(),
   action: text('action').notNull(),
   affectedItem: varchar('affected_item', { length: 100 }),
@@ -114,6 +117,27 @@ export const activities = pgTable('activities', {
   timestamp: timestamp('timestamp').defaultNow(),
   ...timestamps
 });
+
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: serial('id').primaryKey(),
+    actorId: integer('actor_id').references(() => users.id),
+    actorRole: varchar('actor_role', { length: 30 }),
+    action: varchar('action', { length: 100 }).notNull(),
+    entityType: varchar('entity_type', { length: 50 }).notNull(),
+    entityId: varchar('entity_id', { length: 100 }),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>(),
+    ipAddress: varchar('ip_address', { length: 64 }),
+    userAgent: text('user_agent'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('audit_logs_created_at_idx').on(table.createdAt),
+    index('audit_logs_actor_id_idx').on(table.actorId),
+    index('audit_logs_entity_idx').on(table.entityType, table.entityId),
+  ]
+);
 
 export const attendanceRooms = pgTable('attendance_rooms', {
   id: serial('id').primaryKey(),
@@ -132,6 +156,7 @@ export type Activity = typeof activities.$inferSelect;
 export type AttendanceRecord = typeof attendanceRecords.$inferSelect;
 export type StudentEnrollment = typeof studentEnrollments.$inferSelect;
 export type AttendanceRoom = typeof attendanceRooms.$inferSelect;
+export type AuditLog = typeof auditLogs.$inferSelect;
 
 export type NewUser = typeof users.$inferInsert;
 export type NewStudent = typeof students.$inferInsert;
@@ -142,3 +167,4 @@ export type NewActivity = typeof activities.$inferInsert;
 export type NewAttendanceRecord = typeof attendanceRecords.$inferInsert;
 export type NewStudentEnrollment = typeof studentEnrollments.$inferInsert;
 export type NewAttendanceRoom = typeof attendanceRooms.$inferInsert;
+export type NewAuditLog = typeof auditLogs.$inferInsert;

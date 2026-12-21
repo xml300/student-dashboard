@@ -1,6 +1,7 @@
 import { Courses } from "@/data/models/courses";
 import { Activities } from "@/data/models/activities";
 import { Lecturers } from "@/data/models/lecturers";
+import { recordAuditLog } from "@/lib/audit";
 import {
   lecturerRoute,
   validateBody,
@@ -33,7 +34,7 @@ export const POST = lecturerRoute()
       };
     })
   )
-  .handle(async (_req, { user, body }) => {
+  .handle(async (req, { user, body }) => {
     const { name, code, desc, unit, semester, status } = body;
 
     const existing = await Courses.getByCode(code);
@@ -50,13 +51,22 @@ export const POST = lecturerRoute()
       semester,
     });
 
-    await Activities.create({
-      userId: user.id,
-      category: "Course Management",
-      action: "Created new course",
-      affectedItem: code,
-      details: `Course '${name}' created by lecturer ${user.lecturerId}`,
-    });
+    await Promise.all([
+      Activities.create({
+        userId: user.id,
+        courseCode: code,
+        category: "Course Management",
+        action: "Created new course",
+        affectedItem: code,
+        details: `Course '${name}' created by lecturer ${user.lecturerId}`,
+      }),
+      recordAuditLog(req, user, {
+        action: "course.created",
+        entityType: "course",
+        entityId: code,
+        metadata: { name, unit, semester, status },
+      }),
+    ]);
 
     await Lecturers.assignCourse(user.lecturerId, course.code);
 

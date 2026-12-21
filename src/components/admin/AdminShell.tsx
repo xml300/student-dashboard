@@ -38,6 +38,7 @@ const ROUTE_TITLES: RouteMeta[] = [
   { prefix: "/admin/devices", adminTitle: "Campus Devices", staffTitle: "My Devices" },
   { prefix: "/admin/schedule", adminTitle: "Master Schedule", staffTitle: "My Schedule" },
   { prefix: "/admin/activities", adminTitle: "System Activity", staffTitle: "Activity Log" },
+  { prefix: "/admin/audit-logs", adminTitle: "Audit Logs", staffTitle: "Audit Logs" },
   { prefix: "/admin/profile", adminTitle: "Profile", staffTitle: "Profile" },
   { prefix: "/admin/settings", adminTitle: "Settings", staffTitle: "Settings" },
   { prefix: "/admin", adminTitle: "Campus Overview", staffTitle: "Teaching Overview" },
@@ -197,6 +198,7 @@ function AdminShellInner({
   const moreRouteActive =
     pathname.startsWith("/admin/devices") ||
     pathname.startsWith("/admin/activities") ||
+    pathname.startsWith("/admin/audit-logs") ||
     pathname.startsWith("/admin/profile") ||
     pathname.startsWith("/admin/settings");
 
