@@ -4,8 +4,10 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  ChevronDown,
   ChevronRight,
   ClipboardCheck,
+  ExternalLink,
   Radio,
   Smartphone,
   SquarePen,
@@ -27,6 +29,12 @@ import {
   EmptyState,
   KpiStrip,
 } from "@/components/CivicPrimitives";
+
+export interface AttendanceEnrolledStudent {
+  studentId: number;
+  username: string;
+  matricNo: string;
+}
 
 export interface AttendanceRowItem {
   recordId: number | null;
@@ -58,30 +66,39 @@ export interface AttendanceCourseSummary {
 
 interface AttendanceClientProps {
   course: AttendanceCourseSummary;
-  initialSession: AttendanceSessionPayload | null;
-  isRecentSession: boolean;
+  enrolledStudents: AttendanceEnrolledStudent[];
+  initialSessions: AttendanceSessionPayload[];
+  initialSelectedSessionId: number | null;
   hasActiveDevice: boolean;
 }
 
 export default function AttendanceClient({
   course,
-  initialSession,
-  isRecentSession,
+  enrolledStudents,
+  initialSessions,
+  initialSelectedSessionId,
   hasActiveDevice,
 }: AttendanceClientProps) {
-  const [session, setSession] = useState<AttendanceSessionPayload | null>(initialSession);
+  const [sessions, setSessions] = useState<AttendanceSessionPayload[]>(initialSessions);
+  const [selectedSessionId, setSelectedSessionId] = useState<number | null>(
+    initialSelectedSessionId ?? initialSessions[0]?.id ?? null
+  );
   const [creating, setCreating] = useState(false);
-  const [closing, setClosing] = useState(false);
+  const [closingSessionId, setClosingSessionId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
     null
   );
-  const [disableNewSession, setDisableNewSession] = useState(isRecentSession);
   const [currentPage, setCurrentPage] = useState(1);
   const [editingRow, setEditingRow] = useState<AttendanceRowItem | null>(null);
   const [modalStatus, setModalStatus] = useState<"Present" | "Absent" | "Excused">("Present");
   const [modalRemarks, setModalRemarks] = useState("");
   const recordsPerPage = 10;
+
+  const session =
+    sessions.find((s) => s.id === selectedSessionId) ?? sessions[0] ?? null;
+  const openSession = sessions.find((s) => isSessionOpen(s)) ?? null;
+  const isSelectedSessionOpen = session ? isSessionOpen(session) : false;
 
   useEffect(() => {
     if (!editingRow) return;
@@ -93,17 +110,30 @@ export default function AttendanceClient({
   }, [editingRow]);
 
   useEffect(() => {
-    if (!session || !disableNewSession) return;
+    if (!openSession) return;
     const checkExpiry = () => {
-      if (!isSessionOpen(session)) {
-        setDisableNewSession(false);
-        setSession((prev) => (prev ? { ...prev, status: "closed" } : prev));
-      }
+      setSessions((prev) => {
+        let changed = false;
+        const next = prev.map((s) => {
+          if (s.status !== "closed" && !isSessionOpen(s)) {
+            changed = true;
+            return { ...s, status: "closed" };
+          }
+          return s;
+        });
+        return changed ? next : prev;
+      });
     };
     checkExpiry();
     const interval = window.setInterval(checkExpiry, 30_000);
     return () => window.clearInterval(interval);
-  }, [session, disableNewSession]);
+  }, [openSession]);
+
+  const handleSelectSession = (nextId: number) => {
+    setSelectedSessionId(nextId);
+    setCurrentPage(1);
+    setEditingRow(null);
+  };
 
   const records = session?.records ?? [];
   const totalPages = Math.max(1, Math.ceil(records.length / recordsPerPage));
@@ -141,22 +171,26 @@ export default function AttendanceClient({
         ? new Date(created.sessionStartedAt).toISOString()
         : new Date().toISOString();
 
-      setSession({
+      const newSessionPayload: AttendanceSessionPayload = {
         id: newSessionId,
         courseCode: course.code,
         startedAt: startedIso,
         endedAt: null,
         duration: created.duration,
         status: created.status || "open",
-        records:
-          session?.records.map((r) => ({
-            ...r,
-            recordId: null,
-            attendanceRecord: 0,
-            recordedAt: null,
-          })) ?? [],
-      });
-      setDisableNewSession(true);
+        records: enrolledStudents.map((st) => ({
+          recordId: null,
+          studentId: st.studentId,
+          username: st.username,
+          matricNo: st.matricNo,
+          attendanceRecord: 0,
+          recordedAt: null,
+        })),
+      };
+
+      setSessions((prev) => [newSessionPayload, ...prev]);
+      setSelectedSessionId(newSessionId);
+      setCurrentPage(1);
       setFeedback({
         type: "success",
         text: `Lecture session #${newSessionId} opened.`,
@@ -170,27 +204,29 @@ export default function AttendanceClient({
     setCreating(false);
   };
 
-  const handleCloseSession = async () => {
-    if (!session || !disableNewSession) return;
-    setClosing(true);
+  const handleCloseSession = async (targetSessionId?: number) => {
+    const targetId = targetSessionId ?? openSession?.id;
+    if (!targetId) return;
+    setClosingSessionId(targetId);
     setFeedback(null);
     try {
       const result = await api.post<AdminLectureSessionClosePostResponse>(
-        `/admin/lectureSessions/${session.id}/close`
+        `/admin/lectureSessions/${targetId}/close`
       );
-      setSession((prev) =>
-        prev
-          ? {
-              ...prev,
-              status: result.status || "closed",
-              endedAt: result.endedAt ?? new Date().toISOString(),
-            }
-          : prev
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === targetId
+            ? {
+                ...s,
+                status: result.status || "closed",
+                endedAt: result.endedAt ?? new Date().toISOString(),
+              }
+            : s
+        )
       );
-      setDisableNewSession(false);
       setFeedback({
         type: "success",
-        text: `Lecture session #${session.id} closed. Manual attendance edits remain available.`,
+        text: `Lecture session #${targetId} closed. Manual attendance edits remain available.`,
       });
     } catch (err) {
       setFeedback({
@@ -198,7 +234,7 @@ export default function AttendanceClient({
         text: err instanceof Error ? err.message : "Could not close lecture session.",
       });
     }
-    setClosing(false);
+    setClosingSessionId(null);
   };
 
   const openEditModal = (row: AttendanceRowItem) => {
@@ -249,22 +285,25 @@ export default function AttendanceClient({
         savedRecordId = created?.id ?? created?.recordId ?? null;
       }
 
-      setSession((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          records: prev.records.map((r) =>
-            r.studentId === editingRow.studentId
-              ? {
-                  ...r,
-                  recordId: savedRecordId,
-                  attendanceRecord: nextValue,
-                  recordedAt: new Date().toISOString(),
-                }
-              : r
-          ),
-        };
-      });
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === session.id
+            ? {
+                ...s,
+                records: s.records.map((r) =>
+                  r.studentId === editingRow.studentId
+                    ? {
+                        ...r,
+                        recordId: savedRecordId,
+                        attendanceRecord: nextValue,
+                        recordedAt: new Date().toISOString(),
+                      }
+                    : r
+                ),
+              }
+            : s
+        )
+      );
       setFeedback({
         type: "success",
         text: `Updated ${editingRow.matricNo} to ${modalStatus}.`,
@@ -315,28 +354,30 @@ export default function AttendanceClient({
         subtitle={course.description || "Record and audit lecture session attendance."}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {session && disableNewSession ? (
+            {openSession ? (
               <button
                 type="button"
-                onClick={handleCloseSession}
-                disabled={closing}
+                onClick={() => handleCloseSession(openSession.id)}
+                disabled={closingSessionId === openSession.id}
                 className="btn-secondary min-h-[44px] border-status-absent/30 text-status-absent hover:bg-status-absent-soft disabled:opacity-55 disabled:cursor-not-allowed"
               >
                 <XCircle className="h-4 w-4" />
-                {closing ? "Closing..." : "Close Session"}
+                {closingSessionId === openSession.id
+                  ? "Closing..."
+                  : `Close Session #${openSession.id}`}
               </button>
             ) : null}
             <button
               type="button"
               onClick={handleInitiateSession}
-              disabled={!hasActiveDevice || disableNewSession || creating}
+              disabled={!hasActiveDevice || Boolean(openSession) || creating}
               className="btn-primary min-h-[44px] disabled:opacity-55 disabled:cursor-not-allowed"
             >
               <Radio className="h-4 w-4" />
               {creating
                 ? "Initiating..."
-                : disableNewSession
-                  ? "Session Active"
+                : openSession
+                  ? `Session #${openSession.id} Active`
                   : !hasActiveDevice
                     ? "Active Device Required"
                     : "Initiate Lecture Session"}
@@ -416,6 +457,94 @@ export default function AttendanceClient({
         ]}
       />
 
+      {sessions.length > 0 && session && (
+        <section className="ledger-surface p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <CalendarClock className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
+              <span className="font-mono-tabular text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                Lecture Sessions ({sessions.length})
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[240px] flex-1 sm:flex-initial">
+                <select
+                  aria-label="Select lecture session"
+                  value={session.id}
+                  onChange={(e) => handleSelectSession(Number(e.target.value))}
+                  className="admin-input appearance-none pr-9 cursor-pointer text-xs"
+                >
+                  {sessions.map((s) => {
+                    const sOpen = isSessionOpen(s);
+                    const sPresent = s.records.filter((r) => r.attendanceRecord === 1).length;
+                    const dateLabel = new Date(s.startedAt).toLocaleString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    });
+                    return (
+                      <option key={s.id} value={s.id}>
+                        {`Session #${s.id} · ${dateLabel} · ${sPresent}/${s.records.length} present${sOpen ? " (Open)" : ""}`}
+                      </option>
+                    );
+                  })}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </div>
+
+              <Link
+                href={`/admin/courses/${courseCodeEncoded}/sessions/${session.id}`}
+                className="btn-secondary min-h-[40px] text-xs inline-flex items-center gap-1.5 shrink-0"
+              >
+                <span>Session Details</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+
+          {sessions.length > 1 && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {sessions.slice(0, 8).map((s) => {
+                const selected = s.id === session.id;
+                const sOpen = isSessionOpen(s);
+                const sPresent = s.records.filter((r) => r.attendanceRecord === 1).length;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => handleSelectSession(s.id)}
+                    className={`shrink-0 inline-flex items-center gap-2 rounded-[6px] border px-3 py-1.5 text-xs font-medium ledger-motion cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                      selected
+                        ? "border-primary bg-primary-soft text-primary"
+                        : "border-border bg-surface text-muted-foreground hover:text-foreground hover:bg-surface-muted"
+                    }`}
+                  >
+                    <span className="font-mono-tabular">#{s.id}</span>
+                    <span>
+                      {new Date(s.startedAt).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </span>
+                    <span className="font-mono-tabular text-[11px] opacity-80">
+                      {sPresent}/{s.records.length}
+                    </span>
+                    {sOpen ? (
+                      <span className="h-1.5 w-1.5 rounded-full bg-status-present" aria-label="Open" />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
       {!session ? (
         <EmptyState
           icon={<ClipboardCheck />}
@@ -448,20 +577,34 @@ export default function AttendanceClient({
                 Session #{session.id} Attendance Roll
               </h2>
               <StatusBadge
-                status={disableNewSession ? "live" : "completed"}
-                label={disableNewSession ? "Active Window" : "Closed"}
+                status={isSelectedSessionOpen ? "live" : "completed"}
+                label={isSelectedSessionOpen ? "Active Window" : "Closed"}
                 size="sm"
               />
             </div>
-            <span className="font-mono-tabular text-xs text-muted-foreground">
-              {new Date(session.startedAt).toLocaleString("en-US", {
-                year: "numeric",
-                month: "short",
-                day: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-mono-tabular text-xs text-muted-foreground">
+                {new Date(session.startedAt).toLocaleString("en-US", {
+                  year: "numeric",
+                  month: "short",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+                {session.duration ? ` · ${session.duration} min` : ""}
+              </span>
+              {isSelectedSessionOpen && (
+                <button
+                  type="button"
+                  onClick={() => handleCloseSession(session.id)}
+                  disabled={closingSessionId === session.id}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-[6px] border border-status-absent/30 bg-surface text-xs font-medium text-status-absent hover:bg-status-absent-soft disabled:opacity-55 ledger-motion cursor-pointer"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  {closingSessionId === session.id ? "Closing..." : "Close Window"}
+                </button>
+              )}
+            </div>
           </div>
 
           {records.length === 0 ? (

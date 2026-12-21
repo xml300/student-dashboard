@@ -8,6 +8,7 @@ import {
   users,
 } from "@/data/db/schema";
 import { Activities } from "@/data/models/activities";
+import { getCurrentUser } from "@/lib/auth";
 import { LectureSessions } from "@/data/models/lecture-sessions";
 import { AttendanceRecords } from "@/data/models/attendace-records";
 import {
@@ -117,6 +118,7 @@ export const GET = createApiHandler<{ courseId: string }>(
 
 export const POST = createApiHandler<{ courseId: string }>(
   async (req, { params }) => {
+    const user = await getCurrentUser();
     const { courseId } = await params;
     const { studentId, sessionId, attendanceRecord } = await req.json();
 
@@ -126,6 +128,7 @@ export const POST = createApiHandler<{ courseId: string }>(
       attendanceRecord
     );
     await Activities.create({
+      userId: user?.id,
       category: "User Management",
       action: "Attendance recorded",
       affectedItem: courseId,

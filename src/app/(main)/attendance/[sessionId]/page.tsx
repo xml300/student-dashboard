@@ -109,6 +109,12 @@ export default function AttendancePage() {
       })
       .catch((err) => {
         logger.debug("Device authorization check unavailable", { err });
+        if (!active) return;
+        setFeedback({
+          type: "error",
+          message:
+            "No authorized device found. Visit Authorized Device to pair your device before checking in.",
+        });
       });
 
     return () => {

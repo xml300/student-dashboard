@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -10,6 +11,7 @@ import {
   Laptop,
   Radio,
   ShieldCheck,
+  ShieldOff,
   Smartphone,
 } from "lucide-react";
 import {
@@ -18,6 +20,10 @@ import {
   StatusBadge,
 } from "@/components/CivicPrimitives";
 import { api } from "@/lib/api";
+import type {
+  DeviceAuthorizeDeleteResponse,
+  DeviceAuthorizePostResponse,
+} from "@/types/api";
 
 export interface StudentDeviceData {
   id: number;
@@ -33,8 +39,11 @@ interface DeviceClientProps {
 }
 
 export default function DeviceClient({ initialDevice }: DeviceClientProps) {
+  const router = useRouter();
   const [device, setDevice] = useState<StudentDeviceData | null>(initialDevice);
   const [authorizing, setAuthorizing] = useState(false);
+  const [deauthorizing, setDeauthorizing] = useState(false);
+  const [confirmDeauthorize, setConfirmDeauthorize] = useState(false);
   const [copied, setCopied] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: "success" | "error";
@@ -45,8 +54,9 @@ export default function DeviceClient({ initialDevice }: DeviceClientProps) {
     setAuthorizing(true);
     setStatusMessage(null);
     try {
-      const data = await api.get<{ uuid: string }>("/device/authorize");
+      const data = await api.post<DeviceAuthorizePostResponse>("/device/authorize");
       if (data?.uuid) {
+        const timestamp = data.authorizedAt ? new Date(data.authorizedAt) : new Date();
         const nowLabel = new Intl.DateTimeFormat("en-GB", {
           day: "2-digit",
           month: "short",
@@ -54,20 +64,21 @@ export default function DeviceClient({ initialDevice }: DeviceClientProps) {
           hour: "2-digit",
           minute: "2-digit",
           timeZone: "UTC",
-        }).format(new Date());
+        }).format(timestamp);
 
         setDevice({
           id: 0,
           uuid: data.uuid,
-          type: "Authorized Device",
-          status: "Authorized",
+          type: data.type || "Authorized Device",
+          status: data.status || "active",
           authorizedAtLabel: `${nowLabel} UTC`,
           updatedAtLabel: `${nowLabel} UTC`,
         });
         setStatusMessage({
           type: "success",
-          text: "Device authorized and ready for classroom attendance verification.",
+          text: `${data.type || "Device"} authorized and ready for classroom attendance verification.`,
         });
+        router.refresh();
       } else {
         throw new Error("Unable to authorize this device right now.");
       }
@@ -81,6 +92,31 @@ export default function DeviceClient({ initialDevice }: DeviceClientProps) {
       });
     } finally {
       setAuthorizing(false);
+    }
+  };
+
+  const handleDeauthorizeDevice = async () => {
+    setDeauthorizing(true);
+    setStatusMessage(null);
+    try {
+      await api.delete<DeviceAuthorizeDeleteResponse>("/device/authorize");
+      setDevice(null);
+      setConfirmDeauthorize(false);
+      setStatusMessage({
+        type: "success",
+        text: "Device deauthorized. You can authorize a new device at any time.",
+      });
+      router.refresh();
+    } catch (error) {
+      setStatusMessage({
+        type: "error",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Failed to deauthorize device. Please try again.",
+      });
+    } finally {
+      setDeauthorizing(false);
     }
   };
 
@@ -213,6 +249,45 @@ export default function DeviceClient({ initialDevice }: DeviceClientProps) {
                   </dd>
                 </div>
               </dl>
+
+              <div className="pt-2 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs text-muted-foreground">
+                  Switching phones or laptops? Deauthorize this device to pair a
+                  different one.
+                </p>
+                {confirmDeauthorize ? (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeauthorize(false)}
+                      disabled={deauthorizing}
+                      className="btn-secondary min-h-[40px] text-xs"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDeauthorizeDevice}
+                      disabled={deauthorizing}
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[6px] border border-status-absent/40 bg-status-absent px-3.5 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed ledger-motion cursor-pointer"
+                    >
+                      <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        {deauthorizing ? "Deauthorizing..." : "Confirm Deauthorize"}
+                      </span>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeauthorize(true)}
+                    className="btn-secondary inline-flex min-h-[44px] sm:min-h-[40px] items-center justify-center gap-1.5 text-xs border-status-absent/30 text-status-absent hover:bg-status-absent-soft shrink-0"
+                  >
+                    <ShieldOff className="h-4 w-4" aria-hidden="true" />
+                    <span>Deauthorize Device</span>
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             <EmptyState

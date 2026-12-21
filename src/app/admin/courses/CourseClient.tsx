@@ -18,6 +18,7 @@ import {
 import type { Coursex, CourseSubmit } from "@/types/data";
 import AddCourseModal from "@/components/AddCourseModal";
 import { api } from "@/lib/api";
+import { exportToCsv } from "@/lib/export";
 import { logger } from "@/lib/logger";
 import {
   SectionHeader,
@@ -68,7 +69,7 @@ export default function CourseClient({
   );
 
   const handleExportCatalog = () => {
-    const header = [
+    const headers = [
       "Course Code",
       "Course Name",
       "Lecturer",
@@ -82,26 +83,19 @@ export default function CourseClient({
     const rows = courseList.map((c) => [
       c.id,
       c.name,
-      c.lecturers.join("---.---"),
-      String(c.credits),
-      String(c.semester),
+      c.lecturers.join(", "),
+      c.credits,
+      c.semester,
       c.status,
-      String(c.students),
-      String(c.sessions),
-      c.attendanceRate !== null ? String(c.attendanceRate) : "N/A",
+      c.students,
+      c.sessions,
+      c.attendanceRate !== null ? c.attendanceRate : "N/A",
     ]);
-    const csv = [header, ...rows]
-      .map((row) =>
-        row.map((field) => `"${String(field).replace(/"/g, '""')}"`).join(",")
-      )
-      .join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "campus_course_catalog.csv";
-    a.click();
-    URL.revokeObjectURL(url);
+    exportToCsv({
+      filename: "campus_course_catalog",
+      headers,
+      rows,
+    });
     setFeedback({ type: "success", text: `Exported ${courseList.length} courses to CSV.` });
   };
 

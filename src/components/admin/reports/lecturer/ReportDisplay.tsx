@@ -10,9 +10,6 @@ import {
   FileSpreadsheet,
   FileText,
 } from "lucide-react";
-import * as XLSX from "xlsx";
-import jsPDF from "jspdf";
-import jsPDFAutoTable from "jspdf-autotable";
 import {
   Table,
   TableBody,
@@ -22,6 +19,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { KpiStrip, StatusBadge, EmptyState } from "@/components/CivicPrimitives";
+import { exportTable, type ExportFormat } from "@/lib/export";
 import type { AttendanceData, Summary } from "./LecturerReportContainer";
 
 interface ReportDisplayProps {
@@ -56,6 +54,7 @@ export default function ReportDisplay({
   summary,
 }: ReportDisplayProps) {
   const [sessionPage, setSessionPage] = useState<Record<string, number>>({});
+  const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
   const pageSize = 10;
 
   const { groupedBySession, sessionDates, studentIds, studentMeta, attendanceMatrix } =
@@ -84,48 +83,43 @@ export default function ReportDisplay({
       };
     }, [attendanceData]);
 
-  const handleExport = (type: "csv" | "xlsx" | "pdf") => {
-    const header = [
-      "Student Name",
-      "Matric No",
-      ...sessionDates.map((el) =>
+  const handleExport = async (type: ExportFormat) => {
+    setExportingFormat(type);
+    try {
+      const formattedDays = sessionDates.map((el) =>
         new Date(el).toLocaleDateString("en-US", {
           year: "numeric",
           month: "short",
           day: "numeric",
         })
-      ),
-    ];
-    const rows = studentIds.map((id) => [
-      studentMeta[id]?.name ?? "",
-      studentMeta[id]?.matricNo ?? String(id),
-      ...sessionDates.map((date) => attendanceMatrix[id]?.[date] || "N/A"),
-    ]);
+      );
+      const dayCounts = formattedDays.reduce<Record<string, number>>((acc, day) => {
+        acc[day] = (acc[day] ?? 0) + 1;
+        return acc;
+      }, {});
 
-    const fileBase = `${courseId.replace(/[^a-zA-Z0-9_-]/g, "_")}_attendance_report`;
-    if (type === "csv") {
-      const csv = [header, ...rows]
-        .map((row) =>
-          row.map((field) => `"${String(field).replace(/"/g, '""')}"`).join(",")
-        )
-        .join("\n");
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${fileBase}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } else if (type === "xlsx") {
-      const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Attendance");
-      XLSX.writeFile(wb, `${fileBase}.xlsx`);
-    } else if (type === "pdf") {
-      const doc = new jsPDF();
-      doc.text(`${courseId} Attendance Report`, 14, 16);
-      jsPDFAutoTable(doc, { head: [header], body: rows, startY: 22 });
-      doc.save(`${fileBase}.pdf`);
+      const sessionHeaders = sessionDates.map((el, idx) => {
+        const day = formattedDays[idx];
+        return dayCounts[day] > 1 ? `${day} (${formatTime(el)})` : day;
+      });
+
+      const headers = ["Student Name", "Matric No", ...sessionHeaders];
+      const rows = studentIds.map((id) => [
+        studentMeta[id]?.name ?? "",
+        studentMeta[id]?.matricNo ?? String(id),
+        ...sessionDates.map((date) => attendanceMatrix[id]?.[date] || "N/A"),
+      ]);
+
+      await exportTable(type, {
+        filename: `${courseId}_attendance_report`,
+        title: `${courseId} Attendance Report`,
+        subtitle: `${studentIds.length} students across ${sessionDates.length} ${sessionDates.length === 1 ? "session" : "sessions"}`,
+        sheetName: "Attendance",
+        headers,
+        rows,
+      });
+    } finally {
+      setExportingFormat(null);
     }
   };
 
@@ -190,29 +184,29 @@ export default function ReportDisplay({
             <button
               type="button"
               onClick={() => handleExport("csv")}
-              disabled={attendanceData.length === 0}
+              disabled={attendanceData.length === 0 || exportingFormat !== null}
               className="btn-secondary min-h-[44px] sm:min-h-[38px] px-3 text-xs disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5" />
-              CSV
+              {exportingFormat === "csv" ? "Exporting..." : "CSV"}
             </button>
             <button
               type="button"
               onClick={() => handleExport("xlsx")}
-              disabled={attendanceData.length === 0}
+              disabled={attendanceData.length === 0 || exportingFormat !== null}
               className="btn-secondary min-h-[44px] sm:min-h-[38px] px-3 text-xs disabled:opacity-50"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" />
-              XLSX
+              {exportingFormat === "xlsx" ? "Exporting..." : "XLSX"}
             </button>
             <button
               type="button"
               onClick={() => handleExport("pdf")}
-              disabled={attendanceData.length === 0}
+              disabled={attendanceData.length === 0 || exportingFormat !== null}
               className="btn-secondary min-h-[44px] sm:min-h-[38px] px-3 text-xs disabled:opacity-50"
             >
               <FileText className="h-3.5 w-3.5" />
-              PDF
+              {exportingFormat === "pdf" ? "Exporting..." : "PDF"}
             </button>
           </div>
         </div>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, BookOpen, ShieldAlert } from "lucide-react";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/data/db";
 import {
   courses,
@@ -17,6 +17,7 @@ import { AuthorizedDevices } from "@/data/models/authorized-devices";
 import { isActiveDevice, isSessionOpen } from "@/lib/sessions";
 import { EmptyState } from "@/components/CivicPrimitives";
 import AttendanceClient, {
+  AttendanceEnrolledStudent,
   AttendanceSessionPayload,
 } from "./AttendanceClient";
 
@@ -24,8 +25,10 @@ export const dynamic = "force-dynamic";
 
 export default async function AttendancePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ courseId: string }>;
+  searchParams: Promise<{ sessionId?: string }>;
 }) {
   const user = await getCurrentUser();
   if (!user) {
@@ -44,6 +47,10 @@ export default async function AttendancePage({
   }
 
   const courseCode = decodeURIComponent((await params).courseId);
+  const { sessionId: requestedSessionIdRaw } = await searchParams;
+  const requestedSessionId = requestedSessionIdRaw
+    ? Number(requestedSessionIdRaw)
+    : null;
   const isAdmin = user.roleId === UserRole.ADMIN;
 
   const [course] = await db
@@ -93,7 +100,7 @@ export default async function AttendancePage({
     }
   }
 
-  const [enrollmentRows, latestSessions, userDevices] = await Promise.all([
+  const [enrollmentRows, allSessions, userDevices] = await Promise.all([
     db
       .select({
         studentId: students.id,
@@ -108,52 +115,71 @@ export default async function AttendancePage({
       .select()
       .from(lectureSessions)
       .where(eq(lectureSessions.courseCode, course.code))
-      .orderBy(desc(lectureSessions.startedAt))
-      .limit(1),
+      .orderBy(desc(lectureSessions.startedAt)),
     AuthorizedDevices.getByUserId(user.id),
   ]);
 
-  const hasActiveDevice = userDevices.some(isActiveDevice);
-  const latestSession = latestSessions[0] ?? null;
-  let initialSession: AttendanceSessionPayload | null = null;
-  let isRecentSession = false;
+  const sortedEnrollments: AttendanceEnrolledStudent[] = [...enrollmentRows].sort(
+    (a, b) => a.matricNo.localeCompare(b.matricNo)
+  );
 
-  if (latestSession) {
-    const started = latestSession.startedAt ?? latestSession.createdAt ?? new Date();
-    isRecentSession = isSessionOpen(latestSession);
+  const sessionIds = allSessions.map((s) => s.id);
+  const allRecordRows =
+    sessionIds.length > 0
+      ? await db
+          .select()
+          .from(attendanceRecords)
+          .where(inArray(attendanceRecords.sessionId, sessionIds))
+      : [];
 
-    const recordRows = await db
-      .select()
-      .from(attendanceRecords)
-      .where(eq(attendanceRecords.sessionId, latestSession.id));
-
-    const recordByStudent = new Map<number, (typeof recordRows)[number]>();
-    for (const r of recordRows) {
-      if (r.studentId != null) recordByStudent.set(r.studentId, r);
+  const recordsBySession = new Map<
+    number,
+    Map<number, (typeof allRecordRows)[number]>
+  >();
+  for (const r of allRecordRows) {
+    if (r.sessionId == null || r.studentId == null) continue;
+    let studentMap = recordsBySession.get(r.sessionId);
+    if (!studentMap) {
+      studentMap = new Map();
+      recordsBySession.set(r.sessionId, studentMap);
     }
+    studentMap.set(r.studentId, r);
+  }
 
-    initialSession = {
-      id: latestSession.id,
+  const nowMs = Date.now();
+  const initialSessions: AttendanceSessionPayload[] = allSessions.map((s) => {
+    const started = s.startedAt ?? s.createdAt ?? new Date();
+    const open = isSessionOpen(s, nowMs);
+    const recordByStudent = recordsBySession.get(s.id);
+
+    return {
+      id: s.id,
       courseCode: course.code,
       startedAt: started.toISOString(),
-      endedAt: latestSession.endedAt ? latestSession.endedAt.toISOString() : null,
-      duration: latestSession.duration,
-      status: isRecentSession ? "open" : "closed",
-      records: enrollmentRows
-        .map((st) => {
-          const rec = recordByStudent.get(st.studentId);
-          return {
-            recordId: rec?.id ?? null,
-            studentId: st.studentId,
-            username: st.username,
-            matricNo: st.matricNo,
-            attendanceRecord: rec ? rec.record : null,
-            recordedAt: rec?.recordedAt ? rec.recordedAt.toISOString() : null,
-          };
-        })
-        .sort((a, b) => a.matricNo.localeCompare(b.matricNo)),
+      endedAt: s.endedAt ? s.endedAt.toISOString() : null,
+      duration: s.duration,
+      status: open ? "open" : "closed",
+      records: sortedEnrollments.map((st) => {
+        const rec = recordByStudent?.get(st.studentId);
+        return {
+          recordId: rec?.id ?? null,
+          studentId: st.studentId,
+          username: st.username,
+          matricNo: st.matricNo,
+          attendanceRecord: rec ? rec.record : null,
+          recordedAt: rec?.recordedAt ? rec.recordedAt.toISOString() : null,
+        };
+      }),
     };
-  }
+  });
+
+  const initialSelectedSessionId =
+    requestedSessionId &&
+    initialSessions.some((s) => s.id === requestedSessionId)
+      ? requestedSessionId
+      : (initialSessions[0]?.id ?? null);
+
+  const hasActiveDevice = userDevices.some(isActiveDevice); 
 
   return (
     <AttendanceClient
@@ -163,10 +189,11 @@ export default async function AttendancePage({
         description: course.desc,
         unit: course.unit,
         semester: course.semester,
-        enrolledCount: enrollmentRows.length,
+        enrolledCount: sortedEnrollments.length,
       }}
-      initialSession={initialSession}
-      isRecentSession={isRecentSession}
+      enrolledStudents={sortedEnrollments}
+      initialSessions={initialSessions}
+      initialSelectedSessionId={initialSelectedSessionId}
       hasActiveDevice={hasActiveDevice}
     />
   );

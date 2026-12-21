@@ -38,6 +38,20 @@ export const LectureSessions = {
         return record;
     },
     markRecord: async (id: number,  studentId: number, attendanceRecord: number) => {
+        const [existing] = await db.select({ id: attendanceRecords.id })
+        .from(attendanceRecords)
+        .where(and(
+            eq(attendanceRecords.sessionId, id), 
+            eq(attendanceRecords.studentId, studentId)
+        ));
+
+        if(existing){
+            return await db.update(attendanceRecords).set({
+                record: attendanceRecord,
+            }).where(eq(attendanceRecords.id, existing.id)).returning({recordId: attendanceRecords.id});
+        }
+
+        
         const [newRecord] = await db.insert(attendanceRecords).values({
             sessionId: id,
             studentId: studentId,

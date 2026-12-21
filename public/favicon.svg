@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <!-- Civic Ledger Academic Forest Background -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="#1B5E4B" />
+  <rect x="24" y="24" width="464" height="464" rx="100" stroke="#FAF9F6" stroke-opacity="0.16" stroke-width="6" />
+
+  <!-- Academic Cap Crown (clean geometric diamond) -->
+  <path
+    d="M256 112L416 184L256 256L96 184L256 112Z"
+    fill="#FAF9F6"
+  />
+
+  <!-- Cap Base / Ledger Arch -->
+  <path
+    d="M156 226V312C156 340 201 364 256 364C311 364 356 340 356 312V226L256 271L156 226Z"
+    fill="#FAF9F6"
+    fill-opacity="0.92"
+  />
+
+  <!-- Brass Tassel Stem & Knot -->
+  <path
+    d="M396 196V296"
+    stroke="#D4A359"
+    stroke-width="20"
+    stroke-linecap="round"
+  />
+  <circle cx="396" cy="316" r="18" fill="#D4A359" />
+
+  <!-- Attendance Verified Checkmark Badge -->
+  <circle cx="256" cy="316" r="40" fill="#1B5E4B" />
+  <path
+    d="M236 316L250 330L278 300"
+    stroke="#D4A359"
+    stroke-width="16"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

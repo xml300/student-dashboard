@@ -589,12 +589,27 @@ export interface DashboardGetResponse {
 }
 
 // ============================================================================
-// GET /api/v1/device/authorize
+// GET, POST & DELETE /api/v1/device/authorize
 // ============================================================================
 
 export interface DeviceAuthorizeGetResponse {
   uuid: string;
+  type: DeviceType | null;
+  status: string;
+  authorizedAt: string | null;
+}
+
+export interface DeviceAuthorizePostResponse {
+  uuid: string;
   image?: string;
+  type: DeviceType | null;
+  status: string;
+  authorizedAt: string | null;
+}
+
+export interface DeviceAuthorizeDeleteResponse {
+  deauthorized: true;
+  uuid: string;
 }
 
 // ============================================================================
@@ -826,6 +841,12 @@ export interface ApiEndpoints {
   "/api/v1/device/authorize": {
     GET: {
       response: DeviceAuthorizeGetResponse;
+    };
+    POST: {
+      response: DeviceAuthorizePostResponse;
+    };
+    DELETE: {
+      response: DeviceAuthorizeDeleteResponse;
     };
   };
   "/api/v1/device/validate": {

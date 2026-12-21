@@ -45,6 +45,7 @@ export const POST = createApiHandler(async (req) => {
     .returning({ deviceId: authorizedDevices.id, uuid: authorizedDevices.uuid});
 
   await Activities.create({
+    userId: user.id,
     category: "Device Management",
     action: "Registered new device",
     affectedItem: newDevice.uuid,

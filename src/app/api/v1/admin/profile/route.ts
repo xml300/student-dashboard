@@ -124,6 +124,7 @@ export const PATCH = createApiHandler(async (request) => {
   });
 
   await Activities.create({
+    userId: userSession.id,
     category: "User Management",
     action: "Profile updated",
     affectedItem: lecturerId.toString(),

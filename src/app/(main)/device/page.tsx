@@ -12,7 +12,7 @@ export default async function DevicePage() {
 
   let initialDevice: StudentDeviceData | null = null;
 
-  if (user?.id) {
+  if (user) {
     const [row] = await db
       .select()
       .from(authorizedDevices)
@@ -27,7 +27,7 @@ export default async function DevicePage() {
         type: row.type ?? "Authorized Device",
         status: row.status,
         authorizedAtLabel: formatLedgerDateTime(row.authorizedAt),
-        updatedAtLabel: formatLedgerDateTime(row.updatedAt ?? row.authorizedAt),
+        updatedAtLabel: formatLedgerDateTime(row.updatedAt),
       };
     }
   }

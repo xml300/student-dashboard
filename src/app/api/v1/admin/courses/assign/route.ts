@@ -28,6 +28,7 @@ export const POST = createApiHandler(async (req) => {
 
   await Lecturers.assignCourse(lecturerId, courseId);
   await Activities.create({
+    userId: user.id,
     category: "Course Management",
     action: "Assigned Course",
     affectedItem: `Course ID: ${courseId}`,

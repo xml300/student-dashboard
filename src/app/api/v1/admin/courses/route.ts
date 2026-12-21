@@ -46,6 +46,7 @@ export const POST = createApiHandler(async (req) => {
   });
 
   await Activities.create({
+    userId: user.id,
     category: "Course Management",
     action: "Created new course",
     affectedItem: code,

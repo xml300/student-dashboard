@@ -50,7 +50,7 @@ export default async function SessionDetailsPage({
   const parsedSessionId = Number(sessionId);
 
   const [course, session] = await Promise.all([
-    Courses.getByCode(courseId),
+    Courses.getByCode(courseCode),
     Number.isFinite(parsedSessionId)
       ?  LectureSessions.getById(parsedSessionId)
       : Promise.resolve(null),
