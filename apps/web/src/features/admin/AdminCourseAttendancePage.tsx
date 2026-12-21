@@ -1,0 +1,128 @@
+import { useParams, useSearchParams } from "react-router-dom";
+import type { AdminDeviceListItem } from "@attendiq/shared";
+import { api } from "@/lib/api";
+import { useApi } from "@/lib/useApi";
+import AttendanceClient, {
+  type AttendanceEnrolledStudent,
+  type AttendanceSessionPayload,
+} from "./courses/AttendanceClient";
+
+interface CourseDetailForAttendance {
+  course: {
+    code: string;
+    name: string;
+    unit: number;
+    semester: number;
+    status: string;
+  };
+  sessions: Array<{
+    id: number;
+    startedAt: string;
+    endedAt: string | null;
+    duration: number;
+    status: string;
+  }>;
+  attendance: Array<{
+    recordId: number;
+    sessionId: number | null;
+    studentId: number | null;
+    matricNo: string;
+    username: string | null;
+    record: number | null;
+    recordedAt: string | null;
+  }>;
+}
+
+export default function AdminCourseAttendancePage() {
+  const { courseId = "" } = useParams();
+  const [searchParams] = useSearchParams();
+  const initialSessionParam = searchParams.get("sessionId");
+
+  const { data, loading, error } = useApi<{
+    detail: CourseDetailForAttendance;
+    devices: AdminDeviceListItem[];
+  }>(
+    async () => {
+      const [detail, devices] = await Promise.all([
+        api.get<CourseDetailForAttendance>(
+          `admin/courses/${encodeURIComponent(courseId)}/detail`
+        ),
+        api.get<AdminDeviceListItem[]>("admin/devices").catch(() => []),
+      ]);
+      return { detail, devices };
+    },
+    [courseId],
+    Boolean(courseId)
+  );
+
+  if (loading) {
+    return (
+      <div className="h-48 rounded-[8px] border border-border bg-surface animate-pulse" />
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="p-6 rounded-[8px] border border-border bg-surface text-sm text-status-absent">
+        {error || "Unable to load course attendance."}
+      </div>
+    );
+  }
+
+  const studentMap = new Map<number, AttendanceEnrolledStudent>();
+  for (const a of data.detail.attendance) {
+    if (a.studentId && !studentMap.has(a.studentId)) {
+      studentMap.set(a.studentId, {
+        studentId: a.studentId,
+        username: a.username || a.matricNo,
+        matricNo: a.matricNo,
+      });
+    }
+  }
+
+  const sessions: AttendanceSessionPayload[] = data.detail.sessions.map((s) => {
+    const records = data.detail.attendance
+      .filter((a) => a.sessionId === s.id && a.studentId !== null)
+      .map((a) => ({
+        recordId: a.recordId,
+        studentId: a.studentId!,
+        username: a.username || a.matricNo,
+        matricNo: a.matricNo,
+        attendanceRecord: a.record ?? 0,
+        recordedAt: a.recordedAt,
+      }));
+
+    return {
+      id: s.id,
+      courseCode: data.detail.course.code,
+      startedAt: s.startedAt,
+      endedAt: s.endedAt,
+      duration: s.duration,
+      status: s.status,
+      records,
+    };
+  });
+
+  const hasActiveDevice = data.devices.some(
+    (d) => (d.status || "").toLowerCase() === "active"
+  );
+
+  return (
+    <AttendanceClient
+      course={{
+        code: data.detail.course.code,
+        name: data.detail.course.name,
+        description: "",
+        unit: data.detail.course.unit,
+        semester: data.detail.course.semester,
+        enrolledCount: studentMap.size,
+      }}
+      enrolledStudents={Array.from(studentMap.values())}
+      initialSessions={sessions}
+      initialSelectedSessionId={
+        initialSessionParam ? Number(initialSessionParam) : null
+      }
+      hasActiveDevice={hasActiveDevice}
+    />
+  );
+}
