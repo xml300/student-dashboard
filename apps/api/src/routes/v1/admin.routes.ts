@@ -1,28 +1,18 @@
 import { Router } from "express";
-import { isModuleEnabled } from "../../core/features";
-import { requireAdmin, requireStaffOrAdmin } from "../../core/middleware/auth";
-import { adminDashboardRouter } from "../../modules/dashboard";
-import { adminCoursesRouter } from "../../modules/courses";
-import {
-  adminAttendanceRouter,
-  adminLectureSessionsRouter,
-} from "../../modules/attendance";
-import {
-  adminDevicesRouter,
-  deviceTelemetryRouter,
-} from "../../modules/devices";
-import { adminStudentsRouter } from "../../modules/students";
-import { adminScheduleRouter } from "../../modules/schedule";
-import { adminActivitiesRouter } from "../../modules/activities";
-import { adminReportsRouter } from "../../modules/reports";
-import { adminProfileRouter } from "../../modules/profile";
-import { adminAuditLogsRouter } from "../../modules/audit-logs";
+import { ENABLED_API_MODULES } from "../../modules/registry.generated";
+import { requireAdmin, requireStaffOrAdmin } from "../../middleware/auth";
+import { adminDashboardRouter } from "./dashboard.routes";
+import { adminStudentsRouter } from "./students.routes";
+import { adminProfileRouter } from "./profile.routes";
 
 export const adminV1Router = Router();
 
 // Hardware/IoT telemetry callbacks mounted before staff session auth
-if (isModuleEnabled("devices")) {
-  adminV1Router.use("/devices", deviceTelemetryRouter);
+for (const mod of ENABLED_API_MODULES) {
+  if (!mod.adminPublic) continue;
+  for (const mount of mod.adminPublic) {
+    adminV1Router.use(mount.path, mount.router);
+  }
 }
 
 // All remaining /api/v1/admin/* routes inherit staff/admin auth once here
@@ -33,26 +23,14 @@ adminV1Router.use("/dashboard", adminDashboardRouter);
 adminV1Router.use("/students", adminStudentsRouter);
 adminV1Router.use("/profile", adminProfileRouter);
 
-// Toggleable admin domain modules
-if (isModuleEnabled("courses")) {
-  adminV1Router.use("/courses", adminCoursesRouter);
-}
-if (isModuleEnabled("attendance")) {
-  adminV1Router.use("/attendance", adminAttendanceRouter);
-  adminV1Router.use("/lectureSessions", adminLectureSessionsRouter);
-}
-if (isModuleEnabled("devices")) {
-  adminV1Router.use("/devices", adminDevicesRouter);
-}
-if (isModuleEnabled("schedule")) {
-  adminV1Router.use("/schedule", adminScheduleRouter);
-}
-if (isModuleEnabled("activities")) {
-  adminV1Router.use("/activities", adminActivitiesRouter);
-}
-if (isModuleEnabled("reports")) {
-  adminV1Router.use("/reports", adminReportsRouter);
-}
-if (isModuleEnabled("auditLogs")) {
-  adminV1Router.use("/audit-logs", requireAdmin, adminAuditLogsRouter);
+// Toggleable admin domain modules (compile-time registry)
+for (const mod of ENABLED_API_MODULES) {
+  if (!mod.admin) continue;
+  for (const mount of mod.admin) {
+    if (mount.adminOnly) {
+      adminV1Router.use(mount.path, requireAdmin, mount.router);
+    } else {
+      adminV1Router.use(mount.path, mount.router);
+    }
+  }
 }

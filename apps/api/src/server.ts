@@ -1,7 +1,7 @@
 import { pool } from "@attendiq/db";
 import { logger } from "@attendiq/shared";
 import { createApp } from "./app";
-import { config } from "./core/config";
+import { config } from "./config";
 
 const app = createApp();
 

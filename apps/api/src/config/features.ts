@@ -8,22 +8,19 @@ import {
 } from "@attendiq/shared";
 
 function resolveApiModules(): Readonly<ModuleFlagMap> {
-  // 1. Compile-time baked dist/modules.config.json (production / Vercel)
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const baked = require("../modules.config.json");
-    return parseModulesEnv(JSON.stringify(baked));
-  } catch {
-    // Not running from built dist (e.g. tsx dev)
-  }
+  // 1. Compile-time baked dist/modules.config.json (production / Vercel / esbuild bundle)
+  const candidates = [
+    path.resolve(__dirname, "./modules.config.json"),
+    path.resolve(__dirname, "../modules.config.json"),
+    // 2. Repo-root modules.config.json (local dev via tsx)
+    path.resolve(__dirname, "../../../../modules.config.json"),
+    path.resolve(__dirname, "../../modules.config.json"),
+  ];
 
-  // 2. Repo-root modules.config.json (local dev)
-  const rootConfigPath = path.resolve(
-    __dirname,
-    "../../../../modules.config.json"
-  );
-  if (fs.existsSync(rootConfigPath)) {
-    return parseModulesEnv(fs.readFileSync(rootConfigPath, "utf8"));
+  for (const configPath of candidates) {
+    if (fs.existsSync(configPath)) {
+      return parseModulesEnv(fs.readFileSync(configPath, "utf8"));
+    }
   }
 
   // 3. Fallback to MODULES env var or all-enabled defaults

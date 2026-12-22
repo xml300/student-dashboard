@@ -17,12 +17,12 @@ import {
   requirePositiveInt,
   requireString,
 } from "@attendiq/shared";
-import { recordAuditLog } from "../../core/audit";
-import { sendSuccess } from "../../core/response";
+import { recordAuditLog } from "../../lib/audit";
+import { sendSuccess } from "../../lib/response";
 import {
   requireAuth,
   requireStudent,
-} from "../../core/middleware/auth";
+} from "../../middleware/auth";
 
 export const deviceRouter = Router();
 export const adminDevicesRouter = Router();

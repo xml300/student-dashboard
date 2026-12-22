@@ -36,19 +36,19 @@ import {
   requirePositiveInt,
   requireString,
 } from "@attendiq/shared";
-import { recordAuditLog } from "../../core/audit";
-import { sendSuccess } from "../../core/response";
+import { recordAuditLog } from "../../lib/audit";
+import { sendSuccess } from "../../lib/response";
 import {
   DEFAULT_SESSION_DURATION_MINUTES,
   getSessionExpiry,
   isActiveDevice,
   isSessionClosed,
   isSessionOpen,
-} from "../../core/sessions";
+} from "../../utils/sessions";
 import {
   requireAuth,
   requireStudent,
-} from "../../core/middleware/auth";
+} from "../../middleware/auth";
 
 export const attendanceRouter = Router();
 export const adminAttendanceRouter = Router();

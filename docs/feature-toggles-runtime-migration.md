@@ -38,8 +38,10 @@ Running `npm run modules:config` writes `modules.config.json` and regenerates `a
 ### How Enforcement Works Today
 
 1. **Express API (`apps/api`):**
-   - [`apps/api/src/core/features.ts`](../apps/api/src/core/features.ts) resolves `modules.config.json` / `process.env.MODULES` via `parseModulesEnv`.
-   - [`routes/v1/index.ts`](../apps/api/src/routes/v1/index.ts), [`routes/v1/admin.routes.ts`](../apps/api/src/routes/v1/admin.routes.ts), and [`routes/v1/me.routes.ts`](../apps/api/src/routes/v1/me.routes.ts) only mount a domain router when `isModuleEnabled(key)` is `true`.
+   - **Standard top-level core folders**: `config/`, `middleware/`, `lib/`, `utils/`, `types/`, `routes/` (always-on `health`, `auth`, `dashboard`, `profile`, `students`).
+   - **Isolated domain plugins**: `modules/<name>/` (`<name>.routes.ts`, `index.ts` exporting an `ApiModuleManifest`).
+   - **Compile-time registry & esbuild tree-shaking**: [`scripts/generate-api-registry.mjs`](../scripts/generate-api-registry.mjs) generates `apps/api/src/modules/registry.generated.ts` containing static imports **only for enabled modules**. [`routes/v1/index.ts`](../apps/api/src/routes/v1/index.ts), [`routes/v1/admin.routes.ts`](../apps/api/src/routes/v1/admin.routes.ts), and [`routes/v1/me.routes.ts`](../apps/api/src/routes/v1/me.routes.ts) mount routes from `ENABLED_API_MODULES`, and [`scripts/build-api.mjs`](../scripts/build-api.mjs) bundles `server.ts` and `app.ts` via **esbuild** so disabled modules are 100% tree-shaken out of `dist/`.
+   - **Automated boundary guardrail**: [`scripts/check-backend-boundaries.mjs`](../scripts/check-backend-boundaries.mjs) (part of `npm run lint:boundaries`) fails if any core file imports from `modules/*` (except `registry.generated`) or if any module imports from another module.
    - Core endpoints (`dashboard`, `profile`) and `courses` endpoints return **pure domain data only**. Each toggleable module exposes its own self-fetching widget/summary endpoints (Option A).
 
 2. **React + Vite SPA (`apps/web`):**
@@ -52,8 +54,8 @@ Running `npm run modules:config` writes `modules.config.json` and regenerates `a
    - **Automated boundary guardrail**: `npm run lint:boundaries` ([`scripts/check-frontend-boundaries.mjs`](../scripts/check-frontend-boundaries.mjs)) fails if any core file imports from `@/modules/*` or if any module imports from another module.
 
 ### Adding a New Module (e.g. `grading` or `accounting`)
-1. Add `"grading"` to `APP_MODULES` and `DEFAULT_MODULES` in `packages/shared/src/features.ts`, plus `scripts/generate-modules-config.mjs`, `scripts/bake-api-modules.mjs`, and `scripts/generate-web-registry.mjs`.
-2. Create `apps/api/src/modules/grading/` and mount its routers behind `if (isModuleEnabled("grading"))`.
+1. Add `"grading"` to `APP_MODULES` and `DEFAULT_MODULES` in `packages/shared/src/features.ts`, plus `scripts/generate-modules-config.mjs`, `scripts/generate-api-registry.mjs`, and `scripts/generate-web-registry.mjs`.
+2. Create `apps/api/src/modules/grading/` exporting `gradingModule: ApiModuleManifest` in `index.ts`. **Zero edits to `routes/v1/*` are required.**
 3. Create `apps/web/src/modules/grading/` with `manifest.ts`, `pages/`, and `widgets/` plugging into existing slots (e.g. `studentCourseTabs`, `adminCourseTabs`, `adminCourseRosterColumns`, `student.dashboard.kpis`). **Zero edits to core pages or `courses` are required.**
 
 ---

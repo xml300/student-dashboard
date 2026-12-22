@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { healthRouter } from "../modules/health";
+import { healthRouter } from "./health.routes";
 import { v1Router } from "./v1";
 
 export const apiRouter = Router();

@@ -17,8 +17,8 @@
     "build:api": "turbo run build --filter=@attendiq/api",
     "build:web": "turbo run build --filter=@attendiq/web",
     "start": "turbo run start --filter=@attendiq/api",
-    "typecheck": "turbo run typecheck && node scripts/check-frontend-boundaries.mjs",
-    "lint:boundaries": "node scripts/check-frontend-boundaries.mjs",
+    "typecheck": "turbo run typecheck && npm run lint:boundaries",
+    "lint:boundaries": "node scripts/check-frontend-boundaries.mjs && node scripts/check-backend-boundaries.mjs",
     "modules:config": "node scripts/generate-modules-config.mjs",
     "db:migrate": "turbo run db:migrate --filter=@attendiq/db",
     "db:seed": "turbo run db:seed --filter=@attendiq/db"

@@ -1,14 +1,9 @@
 import { Router } from "express";
-import { isModuleEnabled } from "../../core/features";
-import { authRouter } from "../../modules/auth";
-import { dashboardRouter } from "../../modules/dashboard";
-import { coursesRouter } from "../../modules/courses";
-import { attendanceRouter } from "../../modules/attendance";
-import { deviceRouter } from "../../modules/devices";
-import { studentsRouter } from "../../modules/students";
-import { scheduleRouter } from "../../modules/schedule";
-import { activitiesRouter } from "../../modules/activities";
-import { profileRouter } from "../../modules/profile";
+import { ENABLED_API_MODULES } from "../../modules/registry.generated";
+import { authRouter } from "./auth.routes";
+import { dashboardRouter } from "./dashboard.routes";
+import { studentsRouter } from "./students.routes";
+import { profileRouter } from "./profile.routes";
 import { adminV1Router } from "./admin.routes";
 import { meV1Router } from "./me.routes";
 
@@ -24,19 +19,10 @@ v1Router.use("/profile", profileRouter);
 v1Router.use("/me", meV1Router);
 v1Router.use("/admin", adminV1Router);
 
-// Toggleable domain base paths
-if (isModuleEnabled("courses")) {
-  v1Router.use("/courses", coursesRouter);
-}
-if (isModuleEnabled("attendance")) {
-  v1Router.use("/attendance", attendanceRouter);
-}
-if (isModuleEnabled("devices")) {
-  v1Router.use("/device", deviceRouter);
-}
-if (isModuleEnabled("schedule")) {
-  v1Router.use("/schedule", scheduleRouter);
-}
-if (isModuleEnabled("activities")) {
-  v1Router.use("/activities", activitiesRouter);
+// Toggleable domain base paths (compile-time registry)
+for (const mod of ENABLED_API_MODULES) {
+  if (!mod.v1) continue;
+  for (const mount of mod.v1) {
+    v1Router.use(mount.path, mount.router);
+  }
 }

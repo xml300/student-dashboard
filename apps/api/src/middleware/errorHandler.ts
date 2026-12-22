@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { normalizeError } from "@attendiq/shared";
-import { sendError } from "../response";
+import { sendError } from "../lib/response";
 
 export function errorHandler(
   err: unknown,

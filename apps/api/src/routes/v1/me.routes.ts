@@ -1,13 +1,15 @@
 import { Router } from "express";
-import { isModuleEnabled } from "../../core/features";
-import { requireStudent } from "../../core/middleware/auth";
-import { meCoursesRouter } from "../../modules/courses";
+import { ENABLED_API_MODULES } from "../../modules/registry.generated";
+import { requireStudent } from "../../middleware/auth";
 
 export const meV1Router = Router();
 
 // All /api/v1/me/* routes inherit student auth once here
 meV1Router.use(requireStudent);
 
-if (isModuleEnabled("courses")) {
-  meV1Router.use("/courses", meCoursesRouter);
+for (const mod of ENABLED_API_MODULES) {
+  if (!mod.me) continue;
+  for (const mount of mod.me) {
+    meV1Router.use(mount.path, mount.router);
+  }
 }

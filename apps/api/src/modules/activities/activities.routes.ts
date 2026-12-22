@@ -5,8 +5,8 @@ import {
   getScopedLecturerActivitiesByLecturerId,
 } from "@attendiq/db";
 import { UserRole } from "@attendiq/shared";
-import { sendSuccess } from "../../core/response";
-import { requireAuth } from "../../core/middleware/auth";
+import { sendSuccess } from "../../lib/response";
+import { requireAuth } from "../../middleware/auth";
 
 export const activitiesRouter = Router();
 export const adminActivitiesRouter = Router();

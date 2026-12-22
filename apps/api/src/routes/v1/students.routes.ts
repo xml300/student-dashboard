@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { Students, getAllStudentsSummary } from "@attendiq/db";
-import { sendSuccess } from "../../core/response";
-import { requireAuth } from "../../core/middleware/auth";
+import { sendSuccess } from "../../lib/response";
+import { requireAuth } from "../../middleware/auth";
 
 export const studentsRouter = Router();
 export const adminStudentsRouter = Router();
