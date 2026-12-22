@@ -43,6 +43,7 @@ yarn-error.log*
 
 # compile-time module config (generated via npm run modules:config)
 modules.config.json
+apps/web/src/modules/registry.generated.ts
 
 # typescript
 *.tsbuildinfo

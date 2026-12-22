@@ -1,43 +1,37 @@
 import fs from "node:fs";
 import path from "node:path";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import {
-  APP_MODULES,
-  parseModulesEnv,
-} from "../../packages/shared/src/features";
+import { generateWebRegistry } from "../../scripts/generate-web-registry.mjs";
 
-function readModulesConfigFile(): string | undefined {
+function moduleRegistryPlugin(): Plugin {
   const configPath = path.resolve(__dirname, "../../modules.config.json");
-  if (fs.existsSync(configPath)) {
-    return fs.readFileSync(configPath, "utf8");
-  }
-  return undefined;
+  return {
+    name: "attendiq-module-registry",
+    buildStart() {
+      generateWebRegistry();
+    },
+    configureServer(server) {
+      generateWebRegistry();
+      if (fs.existsSync(configPath)) {
+        server.watcher.add(configPath);
+      }
+      server.watcher.on("change", (changed) => {
+        if (path.resolve(changed) === configPath) {
+          generateWebRegistry();
+          server.ws.send({ type: "full-reload" });
+        }
+      });
+    },
+  };
 }
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), "");
-  const rawModules =
-    readModulesConfigFile() ??
-    process.env.VITE_MODULES ??
-    process.env.MODULES ??
-    env.VITE_MODULES ??
-    env.MODULES;
-
-  const resolvedModules = parseModulesEnv(rawModules);
-
-  // Inject literal boolean defines (__MODULES__.<key>) so Rollup tree-shakes disabled modules
-  const moduleDefines = Object.fromEntries(
-    APP_MODULES.map((key) => [
-      `__MODULES__.${key}`,
-      JSON.stringify(resolvedModules[key]),
-    ])
-  );
+export default defineConfig(() => {
+  generateWebRegistry();
 
   return {
-    plugins: [react(), tailwindcss()],
-    define: moduleDefines,
+    plugins: [moduleRegistryPlugin(), react(), tailwindcss()],
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),

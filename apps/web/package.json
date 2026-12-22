@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "dev": "node ../../scripts/generate-web-registry.mjs && vite",
+    "build": "node ../../scripts/generate-web-registry.mjs && tsc -p tsconfig.json --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "node ../../scripts/generate-web-registry.mjs && tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@attendiq/shared": "*",

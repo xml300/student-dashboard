@@ -15,7 +15,7 @@ import {
   FileCheck2,
   ChevronRight,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/utils/cn";
 
 export type KpiTone =
   | "default"
@@ -179,6 +179,103 @@ export function KpiStrip({ items, columns, className }: KpiStripProps) {
             </div>
           );
         })}
+      </div>
+    </section>
+  );
+}
+
+export function KpiTile({
+  label,
+  value,
+  delta,
+  context,
+  tone = "default",
+  icon,
+  href,
+  className,
+}: KpiStripItem & { className?: string }) {
+  const inner = (
+    <div className="flex h-full flex-col justify-between gap-1.5 sm:gap-2 p-3 sm:p-4 lg:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-medium uppercase tracking-[0.03em] text-muted-foreground leading-tight">
+          {label}
+        </span>
+        {icon ? (
+          <span
+            className={cn(
+              "shrink-0 text-muted-foreground [&>svg]:h-3.5 [&>svg]:w-3.5 sm:[&>svg]:h-4 sm:[&>svg]:w-4",
+              tone !== "default" && KPI_VALUE_TONE[tone]
+            )}
+            aria-hidden="true"
+          >
+            {icon}
+          </span>
+        ) : null}
+      </div>
+
+      <div className="space-y-1">
+        <div
+          className={cn(
+            "font-sans tabular-nums text-2xl sm:text-3xl lg:text-[2.25rem] font-semibold leading-none tracking-[-0.025em]",
+            KPI_VALUE_TONE[tone]
+          )}
+        >
+          {value}
+        </div>
+        {delta ? (
+          <p
+            className={cn(
+              "font-sans tabular-nums text-[11px] sm:text-xs font-medium leading-snug",
+              KPI_DELTA_TONE[tone]
+            )}
+          >
+            {delta}
+          </p>
+        ) : null}
+      </div>
+
+      {context ? (
+        <p className="text-[11px] sm:text-xs leading-snug text-muted-foreground">
+          {context}
+        </p>
+      ) : null}
+    </div>
+  );
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className={cn(
+          "block border-border hover:bg-surface-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ledger-motion",
+          className
+        )}
+      >
+        {inner}
+      </Link>
+    );
+  }
+
+  return <div className={cn("border-border", className)}>{inner}</div>;
+}
+
+export function KpiSlotStrip({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <section
+      aria-label="Key metrics"
+      className={cn(
+        "rounded-[8px] border border-border bg-surface overflow-hidden",
+        className
+      )}
+    >
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-border">
+        {children}
       </div>
     </section>
   );

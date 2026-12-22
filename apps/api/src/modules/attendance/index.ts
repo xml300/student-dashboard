@@ -1,1 +1,5 @@
-export { attendanceRouter, adminLectureSessionsRouter } from "./attendance.routes";
+export {
+  attendanceRouter,
+  adminAttendanceRouter,
+  adminLectureSessionsRouter,
+} from "./attendance.routes";

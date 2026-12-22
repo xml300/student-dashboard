@@ -4,6 +4,7 @@ import path from "node:path";
 import readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { fileURLToPath } from "node:url";
+import { generateWebRegistry } from "./generate-web-registry.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -166,6 +167,9 @@ async function main() {
   }
 
   fs.writeFileSync(outPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
+  if (path.resolve(outPath) === path.resolve(DEFAULT_OUT)) {
+    generateWebRegistry();
+  }
   const enabledList = APP_MODULES.filter((m) => config[m]);
   const disabledList = APP_MODULES.filter((m) => !config[m]);
 

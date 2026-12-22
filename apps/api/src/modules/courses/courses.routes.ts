@@ -6,12 +6,14 @@ import {
   LectureSessions,
   Lecturers,
   Students,
+  getCampusAdminData,
   getCourseApiOverview,
   getCourseAttendanceWithStudents,
   getCourseEnrollmentIds,
   getCourseSessionsDesc,
   getLatestCourseAttendanceWithStudents,
-  getLectureSessions,
+  getLecturerCoursesWithCounts,
+  getStaffDashboardData,
 } from "@attendiq/db";
 import {
   BadRequestError,
@@ -19,6 +21,8 @@ import {
   NotFoundError,
   UserRole,
   optionalString,
+  requireCanonicalCourseId,
+  requireNormalizedCourseId,
   requireNumber,
   requirePositiveInt,
   requireString,
@@ -42,27 +46,29 @@ coursesRouter.get("/", requireAuth, async (_req, res) => {
   return sendSuccess(res, allCourses);
 });
 
-// GET /api/v1/courses/student-overview (replaces student CoursesPage RSC queries)
+// GET /api/v1/courses/student/summary (self-fetching widget endpoint)
+coursesRouter.get("/student/summary", requireStudent, async (req, res) => {
+  const studentId = req.user!.studentId!;
+  const enrolledCourses = await Students.getEnrolledCourses(studentId);
+  return sendSuccess(res, { enrolledCourses });
+});
+
+// GET /api/v1/courses/student-overview (pure course catalog + enrollments)
 coursesRouter.get("/student-overview", requireStudent, async (req, res) => {
   const studentId = req.user!.studentId!;
-  const [enrolledCourses, allCourses, attendanceRows] = await Promise.all([
+  const [enrolledCourses, allCourses] = await Promise.all([
     Students.getEnrolledCourses(studentId),
     Courses.get(),
-    Students.getAttendanceHistory(studentId),
   ]);
-  const enrolledCodes = enrolledCourses.map((c) => c.code);
-  const sessions = await getLectureSessions(enrolledCodes);
 
   return sendSuccess(res, {
     enrolledCourses,
     allCourses,
-    attendanceRows,
-    sessions,
   });
 });
 
 coursesRouter.get("/:courseId", requireAuth, async (req, res) => {
-  const courseId = String(req.params.courseId);
+  const courseId = requireCanonicalCourseId(req.params.courseId);
   const overview = await getCourseApiOverview(courseId);
   if (!overview) {
     throw new NotFoundError("Course not found");
@@ -81,7 +87,7 @@ coursesRouter.get("/:courseId", requireAuth, async (req, res) => {
 });
 
 coursesRouter.get("/:courseId/detail", requireAuth, async (req, res) => {
-  const courseId = String(req.params.courseId);
+  const courseId = requireCanonicalCourseId(req.params.courseId);
   const [course, overview, sessions, attendance] = await Promise.all([
     Courses.getByCode(courseId),
     getCourseApiOverview(courseId),
@@ -102,7 +108,7 @@ coursesRouter.get("/:courseId/detail", requireAuth, async (req, res) => {
 });
 
 coursesRouter.post("/:courseId/enroll", requireStudent, async (req, res) => {
-  const courseId = String(req.params.courseId);
+  const courseId = requireCanonicalCourseId(req.params.courseId);
   const course = await Courses.getByCode(courseId);
   if (!course) {
     throw new NotFoundError("Course not found");
@@ -119,6 +125,52 @@ meCoursesRouter.get("/", async (req, res) => {
 });
 
 // --- Admin / Lecturer Course Routes ---
+
+// GET /api/v1/admin/courses/overview (self-fetching widget endpoint for overview & profile)
+adminCoursesRouter.get("/overview", async (req, res) => {
+  const user = req.user!;
+  if (user.roleId === UserRole.ADMIN) {
+    const raw = await getCampusAdminData();
+    return sendSuccess(res, {
+      scope: "admin",
+      totalCourses: raw.totalCourses,
+      courses: raw.courseRows.map((c) => ({
+        code: c.code,
+        name: c.name,
+        unit: c.unit,
+        semester: c.semester,
+        status: c.status,
+        enrolledCount: c.enrolledCount,
+      })),
+    });
+  }
+
+  const lecturerId = user.lecturerId ?? user.id;
+  const [raw, courseStats] = await Promise.all([
+    getStaffDashboardData(lecturerId),
+    getLecturerCoursesWithCounts(lecturerId),
+  ]);
+
+  return sendSuccess(res, {
+    scope: "staff",
+    assignedCoursesCount: raw.assignedCoursesCount,
+    enrolledStudentsCount: raw.enrolledStudentsCount,
+    courses: raw.courseRows.map((c) => ({
+      code: c.code,
+      name: c.name,
+      unit: c.unit,
+      semester: c.semester,
+      status: c.status,
+      enrolledCount: c.enrolledCount,
+    })),
+    profileCourses: courseStats.map((c) => ({
+      code: c.code,
+      name: c.name,
+      students: Number(c.students ?? 0),
+    })),
+    claimableCourses: raw.claimableCourses,
+  });
+});
 
 adminCoursesRouter.get("/", async (req, res) => {
   const user = req.user!;
@@ -140,7 +192,9 @@ adminCoursesRouter.post("/", async (req, res) => {
   }
 
   const name = requireString(body, "name", "Missing required fields");
-  const code = requireString(body, "code", "Missing required fields");
+  const code = requireNormalizedCourseId(
+    requireString(body, "code", "Missing required fields")
+  );
   const desc = requireString(body, "desc", "Missing required fields");
   const unit = requireNumber(body, "unit", "Invalid or missing unit");
   const semester = requireNumber(
@@ -206,10 +260,8 @@ adminCoursesRouter.post("/", async (req, res) => {
 adminCoursesRouter.post("/assign", requireLecturer, async (req, res) => {
   const user = req.user!;
   const body = (req.body ?? {}) as Record<string, unknown>;
-  const courseId = requireString(
-    body,
-    "courseId",
-    "Missing courseId or lecturerId"
+  const courseId = requireCanonicalCourseId(
+    requireString(body, "courseId", "Missing courseId or lecturerId")
   );
   const lecturerId = user.lecturerId!;
 
@@ -240,7 +292,7 @@ adminCoursesRouter.post("/assign", requireLecturer, async (req, res) => {
 });
 
 adminCoursesRouter.get("/:courseId", async (req, res) => {
-  const courseId = String(req.params.courseId);
+  const courseId = requireCanonicalCourseId(req.params.courseId);
   const course = await Courses.getById(courseId);
   if (!course) {
     throw new NotFoundError("Course not found");
@@ -251,7 +303,7 @@ adminCoursesRouter.get("/:courseId", async (req, res) => {
 adminCoursesRouter.get(
   "/:courseId/detail",
   async (req, res) => {
-    const courseId = String(req.params.courseId);
+    const courseId = requireCanonicalCourseId(req.params.courseId);
     const [course, overview, sessions, attendance, enrollments] =
       await Promise.all([
         Courses.getByCode(courseId),
@@ -278,7 +330,7 @@ adminCoursesRouter.get(
 adminCoursesRouter.get(
   "/:courseId/attendance",
   async (req, res) => {
-    const courseId = String(req.params.courseId);
+    const courseId = requireCanonicalCourseId(req.params.courseId);
     const attendance = await getLatestCourseAttendanceWithStudents(courseId);
 
     if (attendance.length === 0) {
@@ -344,7 +396,7 @@ adminCoursesRouter.post(
   "/:courseId/attendance",
   async (req, res) => {
     const user = req.user!;
-    const courseId = String(req.params.courseId);
+    const courseId = requireCanonicalCourseId(req.params.courseId);
     const body = (req.body ?? {}) as Record<string, unknown>;
     const studentId = requireNumber(body, "studentId");
     const sessionId = requireNumber(body, "sessionId");
@@ -389,6 +441,7 @@ adminCoursesRouter.patch(
   "/:courseId/attendance",
   async (req, res) => {
     const user = req.user!;
+    requireCanonicalCourseId(req.params.courseId);
     const body = (req.body ?? {}) as Record<string, unknown>;
     const recordId = requirePositiveInt(body.recordId, "recordId");
     const attendanceRecord = requireNumber(body, "attendanceRecord");

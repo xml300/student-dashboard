@@ -12,8 +12,16 @@ import {
   attendanceRooms,
   courses,
   db,
+  getCampusAdminData,
+  getCourseApiOverview,
+  getCourseAttendanceWithStudents,
   getCourseEnrollmentIds,
+  getCourseSessionsDesc,
   getLatestCourseSession,
+  getLectureSessions,
+  getRecentSessionsForLecturer,
+  getStaffDashboardData,
+  getTrendDataByRange,
   lectureSessions,
 } from "@attendiq/db";
 import {
@@ -24,6 +32,7 @@ import {
   NotFoundError,
   UserRole,
   optionalNumber,
+  requireCanonicalCourseId,
   requirePositiveInt,
   requireString,
 } from "@attendiq/shared";
@@ -42,7 +51,164 @@ import {
 } from "../../core/middleware/auth";
 
 export const attendanceRouter = Router();
+export const adminAttendanceRouter = Router();
 export const adminLectureSessionsRouter = Router();
+
+// --- Option A Self-Fetching Student Attendance Endpoints ---
+
+// GET /api/v1/attendance/student/dashboard
+attendanceRouter.get("/student/dashboard", requireStudent, async (req, res) => {
+  const studentId = req.user!.studentId!;
+  const [enrolledRows, attendanceRows] = await Promise.all([
+    Students.getEnrolledCourses(studentId),
+    Students.getAttendanceHistory(studentId),
+  ]);
+  const enrolledCodes = enrolledRows.map((c) => c.code);
+  const sessions =
+    enrolledCodes.length > 0 ? await getLectureSessions(enrolledCodes) : [];
+
+  return sendSuccess(res, {
+    attendanceRows,
+    sessions,
+    courseNames: Object.fromEntries(enrolledRows.map((c) => [c.code, c.name])),
+  });
+});
+
+// GET /api/v1/attendance/student/courses/summary
+attendanceRouter.get(
+  "/student/courses/summary",
+  requireStudent,
+  async (req, res) => {
+    const studentId = req.user!.studentId!;
+    const [enrolledRows, attendanceRows] = await Promise.all([
+      Students.getEnrolledCourses(studentId),
+      Students.getAttendanceHistory(studentId),
+    ]);
+    const enrolledCodes = enrolledRows.map((c) => c.code);
+    const sessions =
+      enrolledCodes.length > 0 ? await getLectureSessions(enrolledCodes) : [];
+
+    return sendSuccess(res, {
+      attendanceRows,
+      sessions,
+    });
+  }
+);
+
+// GET /api/v1/attendance/student/courses/:courseId
+attendanceRouter.get(
+  "/student/courses/:courseId",
+  requireStudent,
+  async (req, res) => {
+    const courseId = requireCanonicalCourseId(req.params.courseId);
+    const [overview, sessions, attendance] = await Promise.all([
+      getCourseApiOverview(courseId),
+      getCourseSessionsDesc(courseId),
+      getCourseAttendanceWithStudents(courseId),
+    ]);
+
+    return sendSuccess(res, {
+      overview,
+      sessions,
+      attendance,
+    });
+  }
+);
+
+// --- Option A Self-Fetching Admin / Lecturer Attendance Endpoints ---
+
+// GET /api/v1/admin/attendance/overview
+adminAttendanceRouter.get("/overview", async (req, res) => {
+  const user = req.user!;
+  if (user.roleId === UserRole.ADMIN) {
+    const raw = await getCampusAdminData();
+    return sendSuccess(res, {
+      scope: "admin",
+      attendance: {
+        formatted: raw.attendance.display,
+        numeric: raw.attendance.numeric,
+      },
+      trendData: raw.trendData,
+      sessionsHeldCount: raw.courseRows.reduce(
+        (acc, c) => acc + c.sessionsCount,
+        0
+      ),
+      recentSessions: [],
+    });
+  }
+
+  const lecturerId = user.lecturerId ?? user.id;
+  const [raw, recentSessions] = await Promise.all([
+    getStaffDashboardData(lecturerId),
+    getRecentSessionsForLecturer(lecturerId, 5),
+  ]);
+
+  return sendSuccess(res, {
+    scope: "staff",
+    attendance: {
+      formatted: raw.attendance.display,
+      numeric: raw.attendance.numeric,
+    },
+    trendData: raw.trendData,
+    sessionsHeldCount: raw.sessionsHeldCount,
+    recentSessions: recentSessions.map((s) => ({
+      ...s,
+      attendance: 0,
+      rate: 0,
+    })),
+  });
+});
+
+// GET /api/v1/admin/attendance/trend?range=weekly|monthly|semester
+adminAttendanceRouter.get("/trend", async (req, res) => {
+  const range = String(req.query.range || "weekly");
+  const trendData = await getTrendDataByRange();
+  const trend =
+    range === "monthly"
+      ? trendData.monthly
+      : range === "semester"
+        ? trendData.semester
+        : trendData.weekly;
+  return sendSuccess(res, trend);
+});
+
+// GET /api/v1/admin/attendance/courses/summary
+adminAttendanceRouter.get("/courses/summary", async (req, res) => {
+  const user = req.user!;
+  const rows =
+    user.roleId === UserRole.ADMIN
+      ? (await getCampusAdminData()).courseRows
+      : (await getStaffDashboardData(user.lecturerId ?? user.id)).courseRows;
+
+  const byCourse: Record<
+    string,
+    { sessionsCount: number; attendanceRate: number | null }
+  > = {};
+  for (const row of rows) {
+    byCourse[row.code] = {
+      sessionsCount: row.sessionsCount,
+      attendanceRate: row.attendanceRate,
+    };
+  }
+
+  return sendSuccess(res, { byCourse });
+});
+
+// GET /api/v1/admin/attendance/courses/:courseId
+adminAttendanceRouter.get("/courses/:courseId", async (req, res) => {
+  const courseId = requireCanonicalCourseId(req.params.courseId);
+  const [overview, sessions, attendance] = await Promise.all([
+    getCourseApiOverview(courseId),
+    getCourseSessionsDesc(courseId),
+    getCourseAttendanceWithStudents(courseId),
+  ]);
+
+  return sendSuccess(res, {
+    overview,
+    sessions,
+    attendance,
+  });
+});
 
 // POST /api/v1/attendance/mark
 attendanceRouter.post("/mark", requireStudent, async (req, res) => {
@@ -166,7 +332,9 @@ attendanceRouter.get("/summary", requireAuth, async (req, res) => {
 adminLectureSessionsRouter.post("/", async (req, res) => {
   const user = req.user!;
   const body = (req.body ?? {}) as Record<string, unknown>;
-  const courseId = requireString(body, "courseId", "Missing courseId");
+  const courseId = requireCanonicalCourseId(
+    requireString(body, "courseId", "Missing courseId")
+  );
   const duration = optionalNumber(body, "duration");
 
   const course = await Courses.getByCode(courseId);

@@ -11,6 +11,7 @@ import {
   AppError,
   BadRequestError,
   NotFoundError,
+  UserRole,
   oneOf,
   optionalString,
   requirePositiveInt,
@@ -83,6 +84,12 @@ function buildDeviceTokenImage(uuid: string): string | undefined {
 }
 
 // --- Student Device Routes (/api/v1/device) ---
+
+// GET /api/v1/device/summary (student self-fetching widget endpoint)
+deviceRouter.get("/summary", requireStudent, async (req, res) => {
+  const device = await AuthorizedDevices.getLatestByUserId(req.user!.id);
+  return sendSuccess(res, { device: device ?? null });
+});
 
 deviceRouter.get("/authorize", requireStudent, async (req, res) => {
   const user = req.user!;
@@ -238,6 +245,37 @@ deviceRouter.post(
 );
 
 // --- Admin Device Routes (/api/v1/admin/devices) ---
+
+// GET /api/v1/admin/devices/summary (admin/staff self-fetching widget endpoint)
+adminDevicesRouter.get("/summary", async (req, res) => {
+  const user = req.user!;
+  const isAdmin = user.roleId === UserRole.ADMIN;
+  const [allDevices, myDevices] = await Promise.all([
+    isAdmin ? AuthorizedDevices.get() : Promise.resolve([]),
+    AuthorizedDevices.getByUserId(user.id),
+  ]);
+
+  const activeAll = allDevices.filter(
+    (d) => (d.status ?? "").toLowerCase() === "active"
+  ).length;
+  const activeMine = myDevices.filter(
+    (d) => (d.status ?? "").toLowerCase() === "active"
+  ).length;
+
+  return sendSuccess(res, {
+    scope: isAdmin ? "admin" : "staff",
+    totalDevices: isAdmin ? allDevices.length : myDevices.length,
+    activeDevices: isAdmin ? activeAll : activeMine,
+    myDevices: myDevices.map((d) => ({
+      id: d.id,
+      name: d.uuid,
+      type: d.type,
+      lastUsed: d.updatedAt,
+      status: d.status,
+      location: "",
+    })),
+  });
+});
 
 adminDevicesRouter.get("/", async (req, res) => {
   const staffDevices = await getStaffDevicesApi(req.user!.id);

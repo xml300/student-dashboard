@@ -3,7 +3,10 @@ import { isModuleEnabled } from "../../core/features";
 import { requireAdmin, requireStaffOrAdmin } from "../../core/middleware/auth";
 import { adminDashboardRouter } from "../../modules/dashboard";
 import { adminCoursesRouter } from "../../modules/courses";
-import { adminLectureSessionsRouter } from "../../modules/attendance";
+import {
+  adminAttendanceRouter,
+  adminLectureSessionsRouter,
+} from "../../modules/attendance";
 import {
   adminDevicesRouter,
   deviceTelemetryRouter,
@@ -35,6 +38,7 @@ if (isModuleEnabled("courses")) {
   adminV1Router.use("/courses", adminCoursesRouter);
 }
 if (isModuleEnabled("attendance")) {
+  adminV1Router.use("/attendance", adminAttendanceRouter);
   adminV1Router.use("/lectureSessions", adminLectureSessionsRouter);
 }
 if (isModuleEnabled("devices")) {

@@ -9,6 +9,7 @@ import {
   BadRequestError,
   optionalNumber,
   optionalString,
+  requireCanonicalCourseId,
   requireNumber,
   requireString,
 } from "@attendiq/shared";
@@ -17,6 +18,18 @@ import { requireStudent } from "../../core/middleware/auth";
 
 export const scheduleRouter = Router();
 export const adminScheduleRouter = Router();
+
+// GET /api/v1/schedule/summary (student self-fetching widget endpoint)
+scheduleRouter.get("/summary", requireStudent, async (req, res) => {
+  const studentId = req.user!.studentId!;
+  const enrolledCourses = await Students.getEnrolledCourses(studentId);
+  const codes = enrolledCourses.map((c) => c.code);
+  const sessions = codes.length > 0 ? await getLectureSessions(codes) : [];
+  const courseNameByCode = Object.fromEntries(
+    enrolledCourses.map((c) => [c.code, c.name])
+  );
+  return sendSuccess(res, { sessions, courseNameByCode });
+});
 
 // GET /api/v1/schedule (student schedule)
 scheduleRouter.get("/", requireStudent, async (req, res) => {
@@ -52,7 +65,9 @@ adminScheduleRouter.post("/", async (req, res) => {
     throw new BadRequestError("Missing required fields");
   }
 
-  const courseId = requireString(body, "courseId", "Missing required fields");
+  const courseId = requireCanonicalCourseId(
+    requireString(body, "courseId", "Missing required fields")
+  );
   const sessionDatetime = requireString(
     body,
     "sessionDatetime",
