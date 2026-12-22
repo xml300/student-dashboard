@@ -3,13 +3,14 @@ import {
   getCourseAttendanceWithStudents,
   getCourseSessionsDesc,
 } from "@attendiq/db";
+import { requireCanonicalCourseId } from "@attendiq/shared";
 import { sendSuccess } from "../../core/response";
 import { requireStaffOrAdmin } from "../../core/middleware/auth";
 
 export const adminReportsRouter = Router();
 
 adminReportsRouter.get("/:courseId", async (req, res) => {
-  const courseId = String(req.params.courseId);
+  const courseId = requireCanonicalCourseId(req.params.courseId);
   const sessions = await getCourseSessionsDesc(courseId);
 
   if (sessions.length === 0) {

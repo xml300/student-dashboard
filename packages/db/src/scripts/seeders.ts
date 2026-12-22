@@ -18,7 +18,7 @@ import {
 } from '../db/schema';
 import { faker } from '@faker-js/faker';
 import * as bcrypt from 'bcrypt';
-import { logger } from '@attendiq/shared';
+import { logger, normalizeCourseId } from '@attendiq/shared';
 
 const main = async () => {
     const client = new Pool({
@@ -124,16 +124,16 @@ const main = async () => {
 
     // 5. Courses
     const courseData = [
-        { name: 'Introduction to Computer Science', code: 'CSC101', unit: 3, semester: 1 },
-        { name: 'Data Structures and Algorithms', code: 'CSC201', unit: 4, semester: 2 },
-        { name: 'Database Management Systems', code: 'CSC305', unit: 3, semester: 1 },
-        { name: 'Operating Systems', code: 'CSC302', unit: 3, semester: 2 },
-        { name: 'Software Engineering', code: 'CSC401', unit: 4, semester: 1 },
+        { name: 'Introduction to Computer Science', code: 'csc-101', unit: 3, semester: 1 },
+        { name: 'Data Structures and Algorithms', code: 'csc-201', unit: 4, semester: 2 },
+        { name: 'Database Management Systems', code: 'csc-305', unit: 3, semester: 1 },
+        { name: 'Operating Systems', code: 'csc-302', unit: 3, semester: 2 },
+        { name: 'Software Engineering', code: 'csc-401', unit: 4, semester: 1 },
     ];
 
     const coursesData = courseData.map((course) => ({
         name: course.name,
-        code: course.code,
+        code: normalizeCourseId(course.code),
         desc: faker.lorem.sentence(),
         unit: course.unit,
         semester: course.semester,
