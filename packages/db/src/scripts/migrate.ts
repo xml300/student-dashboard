@@ -1,7 +1,10 @@
-import "dotenv/config";
+import path from "node:path";
+import dotenv from "dotenv";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { db } from "..";
 import { logger } from "@attendiq/shared";
+
+dotenv.config({ path: path.resolve(__dirname, "../../../../.env") });
 
 async function main() {
   logger.info("Running migrations...");
