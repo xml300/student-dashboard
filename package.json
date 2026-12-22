@@ -8,6 +8,7 @@
     "apps/*"
   ],
   "scripts": {
+    "preinstall": "npm run modules:config -- --all",
     "dev": "turbo run dev",
     "dev:api": "turbo run dev --filter=@attendiq/api",
     "dev:web": "turbo run dev --filter=@attendiq/web",
