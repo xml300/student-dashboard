@@ -1,6 +1,6 @@
-import { Suspense } from "react";
+import React, { Suspense, useMemo } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { AuthProvider } from "@/lib/auth";
+import { AuthProvider, useAuth } from "@/lib/auth";
 import { ThemeProvider } from "@/lib/theme";
 import { SlotProvider, useSlotRegistry } from "@/lib/slots";
 import { ENABLED_MODULES } from "@/modules/registry.generated";
@@ -22,6 +22,7 @@ import StudentSettingsPage from "@/pages/student/StudentSettingsPage";
 import AdminOverviewPage from "@/pages/admin/AdminOverviewPage";
 import AdminProfilePage from "@/pages/admin/AdminProfilePage";
 import AdminSettingsPage from "@/pages/admin/AdminSettingsPage";
+import AdminFeaturesPage from "@/pages/admin/AdminFeaturesPage";
 
 function RouteFallback() {
   return (
@@ -80,6 +81,14 @@ function AppRoutes() {
               />
             );
           })}
+          <Route
+            path="features"
+            element={
+              <AdminOnlyGuard>
+                <AdminFeaturesPage />
+              </AdminOnlyGuard>
+            }
+          />
           <Route path="profile" element={<AdminProfilePage />} />
           <Route path="settings" element={<AdminSettingsPage />} />
         </Route>
@@ -90,15 +99,25 @@ function AppRoutes() {
   );
 }
 
+function RuntimeSlotShell({ children }: { children: React.ReactNode }) {
+  const { enabledModules } = useAuth();
+  const activeModules = useMemo(() => {
+    const activeSet = new Set(enabledModules);
+    return ENABLED_MODULES.filter((mod) => activeSet.has(mod.id));
+  }, [enabledModules]);
+
+  return <SlotProvider modules={activeModules}>{children}</SlotProvider>;
+}
+
 export default function App() {
   return (
     <ThemeProvider defaultTheme="light">
       <AuthProvider>
-        <SlotProvider modules={ENABLED_MODULES}>
+        <RuntimeSlotShell>
           <BrowserRouter>
             <AppRoutes />
           </BrowserRouter>
-        </SlotProvider>
+        </RuntimeSlotShell>
       </AuthProvider>
     </ThemeProvider>
   );

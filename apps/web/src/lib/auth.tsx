@@ -6,11 +6,18 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import type { SessionUser } from "@attendiq/shared";
+import type { AppModuleKey, SessionUser } from "@attendiq/shared";
 import { api } from "./api";
+
+interface AuthResponse {
+  user: SessionUser;
+  enabledModules?: AppModuleKey[];
+}
 
 interface AuthContextValue {
   user: SessionUser | null;
+  enabledModules: AppModuleKey[];
+  setEnabledModules: (modules: AppModuleKey[]) => void;
   loading: boolean;
   login: (username: string, password: string) => Promise<SessionUser>;
   signup: (
@@ -26,15 +33,18 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
+  const [enabledModules, setEnabledModules] = useState<AppModuleKey[]>([]);
   const [loading, setLoading] = useState(true);
 
   const refreshUser = useCallback(async (): Promise<SessionUser | null> => {
     try {
-      const res = await api.get<{ user: SessionUser }>("auth/me");
+      const res = await api.get<AuthResponse>("auth/me");
       setUser(res.user);
+      setEnabledModules(res.enabledModules ?? []);
       return res.user;
     } catch {
       setUser(null);
+      setEnabledModules([]);
       return null;
     } finally {
       setLoading(false);
@@ -46,11 +56,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUser]);
 
   const login = useCallback(async (username: string, password: string) => {
-    const res = await api.post<{ user: SessionUser }>("auth/login", {
+    const res = await api.post<AuthResponse>("auth/login", {
       username,
       password,
     });
     setUser(res.user);
+    setEnabledModules(res.enabledModules ?? []);
     return res.user;
   }, []);
 
@@ -60,12 +71,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       password: string,
       accountType: "student" | "staff"
     ) => {
-      const res = await api.post<{ user: SessionUser }>("auth/signup", {
+      const res = await api.post<AuthResponse>("auth/signup", {
         username,
         password,
         accountType,
       });
       setUser(res.user);
+      setEnabledModules(res.enabledModules ?? []);
       return res.user;
     },
     []
@@ -76,12 +88,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await api.post("auth/logout");
     } finally {
       setUser(null);
+      setEnabledModules([]);
     }
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, signup, logout, refreshUser }),
-    [user, loading, login, signup, logout, refreshUser]
+    () => ({
+      user,
+      enabledModules,
+      setEnabledModules,
+      loading,
+      login,
+      signup,
+      logout,
+      refreshUser,
+    }),
+    [user, enabledModules, loading, login, signup, logout, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -10,6 +10,7 @@ import {
   type SessionUser,
 } from "@attendiq/shared";
 import { config } from "@/config";
+import { getEnabledModules } from "@/lib/featureFlags";
 import { sendSuccess } from "@/lib/response";
 import {
   clearAuthCookies,
@@ -69,7 +70,8 @@ authRouter.post("/login", async (req, res) => {
   }
 
   setAuthCookies(res, sessionUser);
-  return sendSuccess(res, { user: sessionUser });
+  const enabledModules = await getEnabledModules();
+  return sendSuccess(res, { user: sessionUser, enabledModules });
 });
 
 authRouter.post("/signup", async (req, res) => {
@@ -116,7 +118,8 @@ authRouter.post("/signup", async (req, res) => {
   }
 
   setAuthCookies(res, sessionUser);
-  return sendSuccess(res, { user: sessionUser }, { status: 201 });
+  const enabledModules = await getEnabledModules();
+  return sendSuccess(res, { user: sessionUser, enabledModules }, { status: 201 });
 });
 
 authRouter.post("/refresh", async (req, res) => {
@@ -138,7 +141,8 @@ authRouter.post("/refresh", async (req, res) => {
   }
 
   setAuthCookies(res, sessionUser);
-  return sendSuccess(res, { user: sessionUser });
+  const enabledModules = await getEnabledModules();
+  return sendSuccess(res, { user: sessionUser, enabledModules });
 });
 
 authRouter.post("/logout", (_req, res) => {
@@ -152,5 +156,6 @@ authRouter.get("/me", requireAuth, async (req, res) => {
     clearAuthCookies(res);
     throw new UnauthorizedError("User not found");
   }
-  return sendSuccess(res, { user: freshUser });
+  const enabledModules = await getEnabledModules();
+  return sendSuccess(res, { user: freshUser, enabledModules });
 });

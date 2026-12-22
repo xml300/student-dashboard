@@ -22,7 +22,62 @@ export const DEFAULT_MODULES: Readonly<ModuleFlagMap> = Object.freeze({
   auditLogs: true,
 });
 
+export interface AppModuleMetadata {
+  label: string;
+  description: string;
+}
+
+export const APP_MODULE_METADATA: Readonly<
+  Record<AppModuleKey, AppModuleMetadata>
+> = Object.freeze({
+  attendance: {
+    label: "Attendance",
+    description:
+      "Live lecture sessions, student check-ins, and attendance records.",
+  },
+  courses: {
+    label: "Courses",
+    description:
+      "Course catalog, lecturer assignments, and student enrollments.",
+  },
+  devices: {
+    label: "Authorized Devices",
+    description:
+      "Hardware device registration, verification, and telemetry callbacks.",
+  },
+  schedule: {
+    label: "Schedule",
+    description: "Student and staff class timetable views and session calendars.",
+  },
+  activities: {
+    label: "Activities",
+    description: "Recent platform activity feeds for students and staff.",
+  },
+  reports: {
+    label: "Reports & Analytics",
+    description: "Attendance trend analytics, summaries, and CSV exports.",
+  },
+  auditLogs: {
+    label: "Audit Logs",
+    description: "Immutable administrative and security audit trail viewer.",
+  },
+});
+
+export interface FeatureFlagItem {
+  key: AppModuleKey;
+  label: string;
+  description: string;
+  compiledIn: boolean;
+  enabled: boolean;
+  updatedAt: string | null;
+  updatedBy: { id: number; username: string } | null;
+}
+
 const VALID_MODULE_SET = new Set<string>(APP_MODULES);
+
+export function isAppModuleKey(value: string): value is AppModuleKey {
+  return VALID_MODULE_SET.has(value);
+}
 
 /**
  * Parses a JSON object env var (e.g. MODULES='{"devices":false,"reports":false}')

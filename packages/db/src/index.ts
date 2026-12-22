@@ -8,6 +8,7 @@ export { AttendanceRooms } from "./models/attendance-rooms";
 export { AuditLogs } from "./models/audit-logs";
 export { AuthorizedDevices } from "./models/authorized-devices";
 export { Courses } from "./models/courses";
+export { FeatureFlags } from "./models/feature-flags";
 export { Lecturers } from "./models/lecturers";
 export { LectureSessions } from "./models/lecture-sessions";
 export { StudentEnrollments } from "./models/student-enrollments";

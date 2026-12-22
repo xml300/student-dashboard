@@ -10,6 +10,7 @@ const IMPORT_RE =
   /(?:import\s+(?:[\s\S]*?\s+from\s+)?|export\s+(?:[\s\S]*?\s+from\s+)?|import\s*\(\s*)["']([^"']+)["']/g;
 
 const ALLOWED_REGISTRY_CONSUMERS = new Set([
+  "lib/featureFlags.ts",
   "routes/v1/index.ts",
   "routes/v1/admin.routes.ts",
   "routes/v1/me.routes.ts",

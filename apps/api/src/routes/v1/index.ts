@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { ENABLED_API_MODULES } from "@/modules/registry.generated";
+import { requireModule } from "@/middleware/requireModule";
 import { authRouter } from "./auth.routes";
 import { dashboardRouter } from "./dashboard.routes";
 import { studentsRouter } from "./students.routes";
@@ -19,10 +20,10 @@ v1Router.use("/profile", profileRouter);
 v1Router.use("/me", meV1Router);
 v1Router.use("/admin", adminV1Router);
 
-// Toggleable domain base paths (compile-time registry)
+// Toggleable domain base paths (compile-time registry + runtime DB guard)
 for (const mod of ENABLED_API_MODULES) {
   if (!mod.v1) continue;
   for (const mount of mod.v1) {
-    v1Router.use(mount.path, mount.router);
+    v1Router.use(mount.path, requireModule(mod.id), mount.router);
   }
 }

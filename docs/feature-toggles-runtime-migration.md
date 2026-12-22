@@ -60,53 +60,23 @@ Running `npm run modules:config` writes `modules.config.json` and regenerates `a
 
 ---
 
-## 2. Migrating to Runtime Feature Toggles Later
+## 2. Hybrid Runtime Feature Toggles (Implemented)
 
-Because `apps/web` already uses `SlotProvider` + `ModuleManifest[]` with lazy-loaded pages and self-fetching widgets, migrating from compile-time `registry.generated.ts` to **live DB-backed / multi-tenant runtime toggles** requires **zero changes to any page, layout, or module**—only 4 localized infrastructure changes:
+`attendiq-sms` runs in **hybrid mode**: compile-time `modules.config.json` / `registry.generated.ts` acts as the hard build-time ceiling (excluded modules are still 100% tree-shaken out of `dist/`), while all compiled-in modules can be toggled live at runtime via PostgreSQL.
 
-### Step 1: Add a `feature_flags` (or `school_modules`) Table in `@attendiq/db`
-```ts
-export const featureFlags = pgTable("feature_flags", {
-  id: serial("id").primaryKey(),
-  // Optional for multi-tenancy:
-  // schoolId: integer("school_id").references(() => schools.id),
-  moduleKey: varchar("module_key", { length: 50 }).notNull().unique(),
-  enabled: boolean("enabled").notNull().default(true),
-  updatedBy: integer("updated_by").references(() => users.id),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
-```
+### How Runtime Toggles Work
 
-### Step 2: Replace Conditional Mounting with `requireModule(key)` Middleware in `apps/api`
-1. Create `apps/api/src/core/middleware/requireModule.ts` backed by a short-TTL cache over `feature_flags` (falling back to `MODULES[key]` if no DB override exists):
-   ```ts
-   export function requireModule(key: AppModuleKey) {
-     return async (req: Request, _res: Response, next: NextFunction) => {
-       const enabled = await featureFlagService.isEnabled(key /*, req.schoolId */);
-       if (!enabled) {
-         throw new ForbiddenError(`Module '${key}' is disabled`);
-       }
-       next();
-     };
-   }
-   ```
-2. Mount all routers unconditionally in `routes/v1/*` behind `requireModule(key)`.
-3. Add a Super-Admin endpoint (`PATCH /api/v1/admin/features/:moduleKey`) to flip flags live and invalidate the cache.
+1. **Database (`@attendiq/db`):**
+   - `feature_flags` table in `packages/db/src/db/schema.ts` (`module_key` unique, `enabled`, `updated_by`, `created_at`, `updated_at`) with the `FeatureFlags` model in `packages/db/src/models/feature-flags.ts`.
+   - Missing rows default to `enabled = true` (when compiled in).
 
-### Step 3: Expose `enabledModules: AppModuleKey[]` in `GET /api/v1/auth/me`
-Return `enabledModules` alongside `{ user }` in `apps/api/src/modules/auth/auth.routes.ts` (and/or a public `GET /api/v1/config/features` endpoint).
+2. **Express API (`apps/api`):**
+   - `apps/api/src/lib/featureFlags.ts` performs direct DB lookups (no stale cache across Vercel serverless instances) combined with the compile-time `ENABLED_API_MODULES` ceiling.
+   - `apps/api/src/middleware/requireModule.ts` guards every module mount in `routes/v1/index.ts`, `routes/v1/admin.routes.ts` (including `adminPublic`), and `routes/v1/me.routes.ts`, returning `403 Forbidden` when disabled.
+   - `apps/api/src/routes/v1/features.routes.ts` exposes Admin-only `GET /api/v1/admin/features` and `PATCH /api/v1/admin/features/:moduleKey` (which also records an `audit_logs` entry).
+   - `POST /api/v1/auth/login`, `POST /api/v1/auth/signup`, `POST /api/v1/auth/refresh`, and `GET /api/v1/auth/me` return `enabledModules: AppModuleKey[]`.
 
-### Step 4: Switch `SlotProvider` in `apps/web/src/App.tsx` from Compile-Time Registry to Runtime Filtering
-1. Create a static `apps/web/src/modules/allModules.ts` exporting `ALL_MODULES: readonly ModuleManifest[]` (pages inside each manifest are already `React.lazy(...)`, so disabled modules still ship **0 KB** of page code over the network).
-2. In `App.tsx`, filter `ALL_MODULES` using `enabledModules` from `useAuth()` before passing them into `<SlotProvider>`:
-   ```tsx
-   function RuntimeSlotShell({ children }: { children: React.ReactNode }) {
-     const { enabledModules } = useAuth(); // AppModuleKey[] from /api/v1/auth/me
-     const activeModules = useMemo(
-       () => ALL_MODULES.filter((m) => enabledModules.includes(m.id)),
-       [enabledModules]
-     );
-     return <SlotProvider modules={activeModules}>{children}</SlotProvider>;
-   }
-   ```
-3. Every route, sidebar link, KPI tile, course tab, roster column, CSV export column, and notification toggle updates automatically at runtime with **zero** changes to `pages/`, `layouts/`, or `modules/*`.
+3. **React + Vite SPA (`apps/web`):**
+   - `AuthProvider` (`apps/web/src/lib/auth.tsx`) hydrates `enabledModules` from auth responses and exposes `setEnabledModules` for instant updates.
+   - `RuntimeSlotShell` in `apps/web/src/App.tsx` filters `ENABLED_MODULES` by `enabledModules` before passing them to `<SlotProvider>`, so routes, sidebar items, KPI tiles, tabs, and widgets update live without a reload.
+   - Admins manage toggles at `/admin/features` (`apps/web/src/pages/admin/AdminFeaturesPage.tsx`).

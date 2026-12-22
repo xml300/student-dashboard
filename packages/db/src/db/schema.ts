@@ -7,6 +7,7 @@ import {
   varchar,
   jsonb,
   index,
+  boolean,
 } from "drizzle-orm/pg-core"
 
 const timestamps = {
@@ -146,6 +147,14 @@ export const attendanceRooms = pgTable('attendance_rooms', {
   ...timestamps
 });
 
+export const featureFlags = pgTable('feature_flags', {
+  id: serial('id').primaryKey(),
+  moduleKey: varchar('module_key', { length: 50 }).notNull().unique(),
+  enabled: boolean('enabled').notNull().default(true),
+  updatedBy: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  ...timestamps
+});
+
 
 export type User = typeof users.$inferSelect;
 export type Student = typeof students.$inferSelect;
@@ -157,6 +166,7 @@ export type AttendanceRecord = typeof attendanceRecords.$inferSelect;
 export type StudentEnrollment = typeof studentEnrollments.$inferSelect;
 export type AttendanceRoom = typeof attendanceRooms.$inferSelect;
 export type AuditLog = typeof auditLogs.$inferSelect;
+export type FeatureFlag = typeof featureFlags.$inferSelect;
 
 export type NewUser = typeof users.$inferInsert;
 export type NewStudent = typeof students.$inferInsert;
@@ -168,3 +178,4 @@ export type NewAttendanceRecord = typeof attendanceRecords.$inferInsert;
 export type NewStudentEnrollment = typeof studentEnrollments.$inferInsert;
 export type NewAttendanceRoom = typeof attendanceRooms.$inferInsert;
 export type NewAuditLog = typeof auditLogs.$inferInsert;
+export type NewFeatureFlag = typeof featureFlags.$inferInsert;
