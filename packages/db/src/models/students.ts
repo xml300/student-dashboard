@@ -18,6 +18,15 @@ export const Students = {
         const [student] = await db.select().from(students).innerJoin(users, eq(students.userId, users.id)).where(eq(students.userId, id)).limit(1);
         return student;
     },
+    getByStudentId: async (studentId: number) => {
+        const [student] = await db
+            .select()
+            .from(students)
+            .innerJoin(users, eq(students.userId, users.id))
+            .where(eq(students.id, studentId))
+            .limit(1);
+        return student;
+    },
     getByUserId: async (userId: number) => {
         const [student] = await db.select().from(students).innerJoin(users, eq(students.userId, users.id)).where(eq(users.id, userId)).limit(1);
         return student;

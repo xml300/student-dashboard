@@ -18,8 +18,11 @@ import {
 import {
   BadRequestError,
   ConflictError,
+  ForbiddenError,
   NotFoundError,
   UserRole,
+  oneOf,
+  optionalNumber,
   optionalString,
   requireCanonicalCourseId,
   requireNormalizedCourseId,
@@ -470,3 +473,202 @@ adminCoursesRouter.patch(
     return sendSuccess(res, { message: "Edit Successful" });
   }
 );
+
+adminCoursesRouter.patch("/:courseId", async (req, res) => {
+  const user = req.user!;
+  const courseId = requireCanonicalCourseId(req.params.courseId);
+  const existing = await Courses.getById(courseId);
+  if (!existing) {
+    throw new NotFoundError("Course not found");
+  }
+
+  const isAdmin = user.roleId === UserRole.ADMIN;
+  if (!isAdmin) {
+    const isAssigned = await Lecturers.isAssignedCourse(
+      user.lecturerId ?? user.id,
+      courseId
+    );
+    if (!isAssigned) {
+      throw new ForbiddenError("You are not assigned to manage this course");
+    }
+  }
+
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const updates: Partial<typeof existing> = {};
+
+  const name = optionalString(body, "name");
+  if (name !== undefined) {
+    const trimmed = name.trim();
+    if (!trimmed) throw new BadRequestError("Course name cannot be empty");
+    updates.name = trimmed;
+  }
+
+  const desc = optionalString(body, "desc");
+  if (desc !== undefined) {
+    updates.desc = desc.trim();
+  }
+
+  const status = optionalString(body, "status");
+  if (status !== undefined) {
+    updates.status = oneOf(
+      status,
+      ["active", "archived"] as const,
+      "Status must be 'active' or 'archived'"
+    );
+  }
+
+  const unit = optionalNumber(body, "unit");
+  if (unit !== undefined) {
+    if (!Number.isInteger(unit) || unit <= 0) {
+      throw new BadRequestError("Course unit must be a positive integer");
+    }
+    updates.unit = unit;
+  }
+
+  const semester = optionalNumber(body, "semester");
+  if (semester !== undefined) {
+    if (semester !== 1 && semester !== 2) {
+      throw new BadRequestError("Semester must be 1 or 2");
+    }
+    updates.semester = semester;
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return sendSuccess(res, existing);
+  }
+
+  const updated = await Courses.update(courseId, updates);
+
+  await Promise.all([
+    Activities.create({
+      userId: user.id,
+      courseCode: courseId,
+      category: "Course Management",
+      action: "Updated course settings",
+      affectedItem: courseId,
+      details: `Course '${updated.name}' (${courseId}) updated by ${user.name}`,
+    }),
+    recordAuditLog(req, user, {
+      action: "course.updated",
+      entityType: "course",
+      entityId: courseId,
+      metadata: {
+        updatedFields: Object.keys(updates),
+      },
+    }),
+  ]);
+
+  return sendSuccess(res, updated);
+});
+
+adminCoursesRouter.delete("/:courseId", async (req, res) => {
+  const user = req.user!;
+  const courseId = requireCanonicalCourseId(req.params.courseId);
+  const existing = await Courses.getById(courseId);
+  if (!existing) {
+    throw new NotFoundError("Course not found");
+  }
+
+  const isAdmin = user.roleId === UserRole.ADMIN;
+  if (!isAdmin) {
+    const isAssigned = await Lecturers.isAssignedCourse(
+      user.lecturerId ?? user.id,
+      courseId
+    );
+    if (!isAssigned) {
+      throw new ForbiddenError("You are not assigned to delete this course");
+    }
+  }
+
+  const deleted = await Courses.deleteWithRelations(courseId);
+
+  await Promise.all([
+    Activities.create({
+      userId: user.id,
+      courseCode: courseId,
+      category: "Course Management",
+      action: "Deleted course",
+      affectedItem: courseId,
+      details: `Course '${existing.name}' (${courseId}) deleted by ${user.name}`,
+    }),
+    recordAuditLog(req, user, {
+      action: "course.deleted",
+      entityType: "course",
+      entityId: courseId,
+      metadata: {
+        name: existing.name,
+      },
+    }),
+  ]);
+
+  return sendSuccess(res, { deleted: true, code: deleted?.code ?? courseId });
+});
+
+adminCoursesRouter.get("/:courseId/students/:studentId", async (req, res) => {
+  const courseId = requireCanonicalCourseId(req.params.courseId);
+  const studentId = requirePositiveInt(req.params.studentId, "studentId");
+
+  const [course, studentRow, sessions, records] = await Promise.all([
+    Courses.getById(courseId),
+    Students.getByStudentId(studentId),
+    getCourseSessionsDesc(courseId),
+    Students.getAttendanceRecordsByCourse(studentId, courseId),
+  ]);
+
+  if (!course) {
+    throw new NotFoundError("Course not found");
+  }
+  if (!studentRow) {
+    throw new NotFoundError("Student not found");
+  }
+
+  const recordBySession = new Map<
+    number,
+    { record: number; recordedAt: Date | null }
+  >();
+  for (const r of records) {
+    recordBySession.set(r.sessionId, {
+      record: r.record,
+      recordedAt: r.recordedAt,
+    });
+  }
+
+  const sessionHistory = sessions.map((s) => {
+    const rec = recordBySession.get(s.id);
+    const attended = rec ? rec.record === 1 : false;
+    return {
+      sessionId: s.id,
+      startedAt: s.startedAt,
+      endedAt: s.endedAt,
+      duration: s.duration,
+      status: s.status,
+      attended,
+      recordedAt: rec?.recordedAt ?? null,
+    };
+  });
+
+  const totalSessions = sessionHistory.length;
+  const attendedCount = sessionHistory.filter((s) => s.attended).length;
+  const attendanceRate =
+    totalSessions > 0 ? attendedCount / totalSessions : 0;
+
+  return sendSuccess(res, {
+    student: {
+      studentId: studentRow.students.id,
+      username: studentRow.users.username,
+      matricNo: studentRow.students.matricNo,
+      attendedCount,
+      totalSessions,
+      attendanceRate,
+    },
+    course: {
+      code: course.code,
+      name: course.name,
+      desc: course.desc,
+      unit: course.unit,
+      semester: course.semester,
+      status: course.status,
+    },
+    sessions: sessionHistory,
+  });
+});

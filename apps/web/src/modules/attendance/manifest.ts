@@ -31,6 +31,12 @@ const StudentAttendancePage = lazy(
 const AdminCourseAttendancePage = lazy(
   () => import("@/modules/attendance/pages/AdminCourseAttendancePage")
 );
+const AdminCourseSessionsPage = lazy(
+  () => import("@/modules/attendance/pages/AdminCourseSessionsPage")
+);
+const AdminCourseSessionDetailPage = lazy(
+  () => import("@/modules/attendance/pages/AdminCourseSessionDetailPage")
+);
 
 export const attendanceManifest: ModuleManifest = {
   id: "attendance",
@@ -45,11 +51,11 @@ export const attendanceManifest: ModuleManifest = {
       },
       {
         path: "courses/:courseId/sessions/:sessionId",
-        component: AdminCourseAttendancePage,
+        component: AdminCourseSessionDetailPage,
       },
       {
         path: "courses/:courseId/sessions",
-        component: AdminCourseAttendancePage,
+        component: AdminCourseSessionsPage,
       },
     ],
   },

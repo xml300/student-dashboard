@@ -18,6 +18,9 @@ const AdminCoursesPage = lazy(() => import("@/modules/courses/pages/AdminCourses
 const AdminCourseDetailPage = lazy(
   () => import("@/modules/courses/pages/AdminCourseDetailPage")
 );
+const AdminCourseStudentDetailPage = lazy(
+  () => import("@/modules/courses/pages/AdminCourseStudentDetailPage")
+);
 
 export const coursesManifest: ModuleManifest = {
   id: "courses",
@@ -32,7 +35,7 @@ export const coursesManifest: ModuleManifest = {
       { path: "courses/:courseId/students", component: AdminCourseDetailPage },
       {
         path: "courses/:courseId/students/:studentId",
-        component: AdminCourseDetailPage,
+        component: AdminCourseStudentDetailPage,
       },
     ],
   },

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import Link from "@/components/Link";
 import {
   ArrowLeft,
@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Save,
   Search,
+  Trash2,
   Users,
 } from "lucide-react";
 import { UserRole } from "@attendiq/shared";
@@ -40,9 +41,14 @@ interface AdminCourseDetailApi {
 
 export default function AdminCourseDetailPage() {
   const { courseId = "" } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const isAdmin = user?.roleId === UserRole.ADMIN;
   const { adminCourseTabs, adminCourseRosterColumns } = useSlotRegistry();
+  const defaultTab = location.pathname.endsWith("/students")
+    ? "students"
+    : "overview";
 
   const { data, loading, error, refetch } = useApi<AdminCourseDetailApi>(
     () =>
@@ -59,6 +65,8 @@ export default function AdminCourseDetailPage() {
   const [statusDraft, setStatusDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const students = useMemo(() => {
     const map = new Map<
@@ -122,6 +130,27 @@ export default function AdminCourseDetailPage() {
     }
   };
 
+  const handleDeleteCourse = async () => {
+    if (
+      !window.confirm(
+        `Delete ${course.code} (${course.name})? This removes all sessions, enrollments, and attendance records and cannot be undone.`
+      )
+    ) {
+      return;
+    }
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await api.delete(`/admin/courses/${encodeURIComponent(course.code)}`);
+      navigate("/admin/courses", { replace: true });
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : "Failed to delete course."
+      );
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <nav
@@ -171,7 +200,7 @@ export default function AdminCourseDetailPage() {
         </div>
       </section>
 
-      <Tabs defaultValue="overview" className="w-full">
+      <Tabs defaultValue={defaultTab} className="w-full">
         <TabsList className="w-full justify-start overflow-x-auto flex-nowrap">
           <TabsTrigger value="overview" className="min-h-[44px] shrink-0">
             Overview
@@ -277,6 +306,9 @@ export default function AdminCourseDetailPage() {
                         {col.header}
                       </th>
                     ))}
+                    <th scope="col" className="py-3 px-4 text-right">
+                      Details
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -314,6 +346,18 @@ export default function AdminCourseDetailPage() {
                           </td>
                         );
                       })}
+                      <td className="py-3 px-4 text-right">
+                        {student.studentId > 0 ? (
+                          <Link
+                            href={`/admin/courses/${encodeURIComponent(course.code)}/students/${student.studentId}`}
+                            className="text-xs font-medium text-primary hover:underline"
+                          >
+                            View Details
+                          </Link>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -391,6 +435,30 @@ export default function AdminCourseDetailPage() {
               </button>
             </div>
           </form>
+
+          <section className="ledger-surface p-5 sm:p-6 space-y-3 max-w-2xl border-status-absent/30">
+            <h2 className="font-display text-lg font-medium text-status-absent">
+              Danger Zone
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Permanently delete this course along with its lecture sessions,
+              enrollments, and attendance records. This action cannot be undone.
+            </p>
+            {deleteError && (
+              <p className="text-xs text-status-absent">{deleteError}</p>
+            )}
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => void handleDeleteCourse()}
+                disabled={deleting}
+                className="inline-flex items-center gap-2 px-4 min-h-[44px] rounded-[6px] border border-status-absent text-status-absent bg-status-absent/10 hover:bg-status-absent/20 text-sm font-medium cursor-pointer disabled:opacity-50 ledger-motion"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <span>{deleting ? "Deleting…" : "Delete Course"}</span>
+              </button>
+            </div>
+          </section>
 
           <Slot
             name="courses.admin.settings.actions"

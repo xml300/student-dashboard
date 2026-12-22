@@ -8,6 +8,7 @@ import { ENABLED_MODULES } from "@/modules/registry.generated";
 import AuthLayout from "@/layouts/AuthLayout";
 import LoginPage from "@/pages/auth/LoginPage";
 import SignupPage from "@/pages/auth/SignupPage";
+import LogoutPage from "@/pages/auth/LogoutPage";
 import {
   AdminOnlyGuard,
   AdminPortalGuard,
@@ -43,6 +44,7 @@ function AppRoutes() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
         </Route>
+        <Route path="/logout" element={<LogoutPage />} />
 
         {/* Student Portal */}
         <Route element={<StudentPortalGuard />}>

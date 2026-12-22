@@ -1,6 +1,15 @@
-import { eq, getTableColumns } from "drizzle-orm";
+import { eq, getTableColumns, inArray } from "drizzle-orm";
 import { db } from "../db";
-import { Course, courseAssignments, courses, NewCourse, studentEnrollments } from "../db/schema";
+import {
+  attendanceRecords,
+  attendanceRooms,
+  Course,
+  courseAssignments,
+  courses,
+  lectureSessions,
+  NewCourse,
+  studentEnrollments,
+} from "../db/schema";
 
 
 export const Courses = {
@@ -52,5 +61,39 @@ export const Courses = {
     delete: async (code: string) => {
         const [deletedCourse] = await db.delete(courses).where(eq(courses.code, code)).returning();
         return deletedCourse;
+    },
+    deleteWithRelations: async (code: string) => {
+        return await db.transaction(async (tx) => {
+            const sessions = await tx
+                .select({ id: lectureSessions.id })
+                .from(lectureSessions)
+                .where(eq(lectureSessions.courseCode, code));
+            const sessionIds = sessions.map((s) => s.id);
+
+            if (sessionIds.length > 0) {
+                await tx
+                    .delete(attendanceRooms)
+                    .where(inArray(attendanceRooms.sessionId, sessionIds));
+                await tx
+                    .delete(attendanceRecords)
+                    .where(inArray(attendanceRecords.sessionId, sessionIds));
+                await tx
+                    .delete(lectureSessions)
+                    .where(eq(lectureSessions.courseCode, code));
+            }
+
+            await tx
+                .delete(studentEnrollments)
+                .where(eq(studentEnrollments.courseCode, code));
+            await tx
+                .delete(courseAssignments)
+                .where(eq(courseAssignments.courseCode, code));
+
+            const [deletedCourse] = await tx
+                .delete(courses)
+                .where(eq(courses.code, code))
+                .returning();
+            return deletedCourse;
+        });
     }
 }
