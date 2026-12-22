@@ -6,8 +6,6 @@ import * as schema from "./schema";
 
 dotenv.config({ path: path.resolve(__dirname, "../../../../.env") });
 
-console.log(123, process.env.POSTGRES_URL)
-
 export const pool = new Pool({
   connectionString: process.env.POSTGRES_URL || "",
 });
