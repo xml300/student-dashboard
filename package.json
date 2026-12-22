@@ -24,7 +24,6 @@
     "db:seed": "turbo run db:seed --filter=@attendiq/db"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2",
     "turbo": "^2.11.17",
     "typescript": "^5.8.3"
   }
