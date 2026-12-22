@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-stop-beacon"
+description = "Enables the stop_beacon command without any pre-configured scope."
+commands.allow = ["stop_beacon"]
+
+[[permission]]
+identifier = "deny-stop-beacon"
+description = "Denies the stop_beacon command without any pre-configured scope."
+commands.deny = ["stop_beacon"]

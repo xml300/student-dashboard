@@ -9,6 +9,10 @@ import {
   Clock,
   ShieldCheck,
 } from "lucide-react";
+import {
+  BEACON_DISCOVERY_SERVICE_UUID,
+  BEACON_TOKEN_CHARACTERISTIC_UUID,
+} from "@attendiq/shared";
 import { api } from "@/lib/api";
 import { useSlotRegistry } from "@/hooks/useSlots";
 import { logger } from "@/lib/logger";
@@ -150,13 +154,12 @@ export default function AttendancePage() {
         sessionId,
       });
 
-      const CHARACTERISTIC_UUID = "bfc0c92f-317d-4ba9-976b-cc11ce77b4ca";
       logger.debug("Scanning Bluetooth service UUIDs", {
         serviceUuids: SERVICE_UUIDs,
       });
 
       device = await navigator.bluetooth.requestDevice({
-        filters: [{ services: ["5ef2c791-2ed1-4222-80b1-575224a17970"] }],
+        filters: [{ services: [BEACON_DISCOVERY_SERVICE_UUID] }],
         optionalServices: SERVICE_UUIDs,
       });
 
@@ -179,15 +182,18 @@ export default function AttendancePage() {
 
       if (!service) throw new Error("No matching attendance beacon found.");
 
-      const characteristic =
-        await service.getCharacteristic(CHARACTERISTIC_UUID);
+      const characteristic = await service.getCharacteristic(
+        BEACON_TOKEN_CHARACTERISTIC_UUID
+      );
       const value = await characteristic.readValue();
       const decoder = new TextDecoder("utf-8");
-      decoder.decode(value);
+      const beaconToken = decoder.decode(value).trim();
 
       await api.post("/attendance/mark", {
         uuid: deviceUUID,
         sessionId: currentSession?.id,
+        beaconToken,
+        beaconUuid: service.uuid,
       });
 
       setFeedback({

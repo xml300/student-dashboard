@@ -1,0 +1,9 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = "Default permissions for the BLE beacon mobile plugin"
+permissions = [
+  "allow-check-capabilities",
+  "allow-start-beacon",
+  "allow-stop-beacon"
+]

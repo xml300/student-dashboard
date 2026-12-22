@@ -103,6 +103,7 @@ export const authorizedDevices = pgTable('authorized_devices', {
   uuid: varchar('uuid', { length: 100 }).unique().notNull(),
   type: varchar('type', { length: 50, enum: ["Laptop", "Phone"] }),
   status: varchar('status', { length: 30 }).notNull(),
+  secretKey: varchar('secret_key', { length: 128 }),
   authorizedAt: timestamp('authorized_at').defaultNow(),
   ...timestamps
 });

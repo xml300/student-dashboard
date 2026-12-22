@@ -37,6 +37,7 @@ import {
   requireString,
 } from "@attendiq/shared";
 import { recordAuditLog } from "@/lib/audit";
+import { verifyBeaconToken } from "@/lib/beaconCrypto";
 import { sendSuccess } from "@/lib/response";
 import {
   DEFAULT_SESSION_DURATION_MINUTES,
@@ -247,6 +248,44 @@ attendanceRouter.post("/mark", requireStudent, async (req, res) => {
     throw new ConflictError("Attendance already marked");
   }
 
+  // Verify BLE beacon HMAC token when the session's beacon has a persisted secretKey
+  const rooms = await LectureSessions.getAttendanceRooms(sessionId);
+  const beaconToken =
+    typeof body.beaconToken === "string" ? body.beaconToken.trim() : "";
+  const beaconUuid =
+    typeof body.beaconUuid === "string" ? body.beaconUuid.trim() : "";
+
+  if (rooms.length > 0) {
+    const roomDevices = await Promise.all(
+      rooms.map((r) => AuthorizedDevices.getByUuid(r.deviceUUID))
+    );
+    const securedDevices = roomDevices.filter(
+      (d): d is NonNullable<typeof d> & { secretKey: string } =>
+        Boolean(d?.secretKey)
+    );
+
+    if (securedDevices.length > 0) {
+      if (!beaconToken) {
+        throw new BadRequestError("Missing BLE beacon verification token");
+      }
+      const matched = securedDevices.some((device) => {
+        if (
+          beaconUuid &&
+          device.uuid.toLowerCase() !== beaconUuid.toLowerCase()
+        ) {
+          return false;
+        }
+        return verifyBeaconToken(beaconToken, device.secretKey, device.uuid)
+          .valid;
+      });
+      if (!matched) {
+        throw new ForbiddenError(
+          "Invalid or expired BLE beacon verification token"
+        );
+      }
+    }
+  }
+
   await LectureSessions.markRecord(
     sessionId,
     studentId,
@@ -415,6 +454,51 @@ adminLectureSessionsRouter.post("/", async (req, res) => {
     },
     { status: 201 }
   );
+});
+
+// GET /api/v1/admin/lectureSessions/:sessionId
+adminLectureSessionsRouter.get("/:sessionId", async (req, res) => {
+  const sessionId = requirePositiveInt(req.params.sessionId, "sessionId");
+  const session = await LectureSessions.getById(sessionId);
+  if (!session || !session.courseCode) {
+    throw new NotFoundError("Lecture session not found");
+  }
+
+  const [course, attendanceRows] = await Promise.all([
+    Courses.getById(session.courseCode),
+    getCourseAttendanceWithStudents(session.courseCode, session.id),
+  ]);
+
+  const studentRows = attendanceRows.map((row) => ({
+    recordId: row.recordId,
+    studentId: row.studentId ?? 0,
+    username: row.username || row.matricNo,
+    matricNo: row.matricNo,
+    attended: (row.record ?? 0) === 1,
+    recordedAt: row.recordedAt,
+  }));
+
+  const totalStudents = studentRows.length;
+  const attendees = studentRows.filter((s) => s.attended).length;
+  const rate = totalStudents > 0 ? attendees / totalStudents : 0;
+
+  return sendSuccess(res, {
+    session: {
+      id: session.id,
+      courseCode: session.courseCode,
+      courseName: course?.name ?? session.courseCode,
+      startedAt: session.startedAt,
+      endedAt: session.endedAt,
+      duration: session.duration,
+      status: session.status,
+    },
+    summary: {
+      attendees,
+      totalStudents,
+      rate,
+    },
+    students: studentRows,
+  });
 });
 
 // POST /api/v1/admin/lectureSessions/:sessionId/close

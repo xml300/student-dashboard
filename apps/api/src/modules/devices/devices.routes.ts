@@ -4,12 +4,16 @@ import multer from "multer";
 import {
   Activities,
   AuthorizedDevices,
+  Users,
   getDeviceDetailExtras,
   getStaffDevicesApi,
 } from "@attendiq/db";
 import {
   AppError,
+  BEACON_SIGNATURE_HEADER,
+  BEACON_TIMESTAMP_HEADER,
   BadRequestError,
+  ForbiddenError,
   NotFoundError,
   UserRole,
   oneOf,
@@ -18,6 +22,7 @@ import {
   requireString,
 } from "@attendiq/shared";
 import { recordAuditLog } from "@/lib/audit";
+import { verifyDeviceTelemetryRequest } from "@/lib/beaconCrypto";
 import { sendSuccess } from "@/lib/response";
 import {
   requireAuth,
@@ -36,15 +41,40 @@ const upload = multer({
 const MOBILE_UA_RE =
   /android|iphone|ipod|ipad|iemobile|blackberry|opera mini|mobile/i;
 const DEVICE_TYPES = ["Laptop", "Phone"] as const;
-const DEVICE_ACTIONS = ["ping", "restart", "edit", "delete"] as const;
+const DEVICE_ACTIONS = [
+  "ping",
+  "restart",
+  "start",
+  "stop",
+  "rename",
+  "edit",
+  "delete",
+] as const;
 
 // Ephemeral in-memory queues (safe in long-lived Express; ready for Redis if scaled horizontally)
 const deviceMessages: Record<string, { message: string; timestamp: number }[]> =
   {};
 const deviceResponses: Record<
   string,
-  { response: string[]; timestamp: number }[]
+  { response: unknown; timestamp: number }[]
 > = {};
+
+function enqueueDeviceMessage(deviceUuid: string, message: string) {
+  if (!deviceMessages[deviceUuid]) deviceMessages[deviceUuid] = [];
+  deviceMessages[deviceUuid].push({ message, timestamp: Date.now() });
+}
+
+async function assertTelemetryAuth(req: Request, deviceUuid: string) {
+  const device = await AuthorizedDevices.getByUuid(deviceUuid);
+  if (!device?.secretKey) return;
+  const sigHeader = req.headers[BEACON_SIGNATURE_HEADER];
+  const tsHeader = req.headers[BEACON_TIMESTAMP_HEADER];
+  const sig = typeof sigHeader === "string" ? sigHeader : undefined;
+  const ts = typeof tsHeader === "string" ? tsHeader : undefined;
+  if (!verifyDeviceTelemetryRequest(deviceUuid, ts, sig, device.secretKey)) {
+    throw new ForbiddenError("Invalid or expired beacon signature");
+  }
+}
 
 function inferDeviceType(req: Request): "Phone" | "Laptop" {
   const chMobile = req.headers["sec-ch-ua-mobile"];
@@ -305,7 +335,7 @@ adminDevicesRouter.post("/", async (req, res) => {
       category: "Device Management",
       action: "Registered new device",
       affectedItem: newDevice.uuid,
-      details: `Device ${newDevice.uuid} registered for lecturer ${user.name}`,
+      details: `Device ${newDevice.uuid} registered for lecturer #${user}`,
     }),
     recordAuditLog(req, user, {
       action: "device.registered",
@@ -385,17 +415,90 @@ adminDevicesRouter.post(
       throw new BadRequestError("Action required");
     }
     const action = oneOf(body.action, DEVICE_ACTIONS, "Unknown action");
+    const numericId = Number.parseInt(req.params.deviceId, 10);
+    const device = Number.isFinite(numericId)
+      ? await AuthorizedDevices.getById(numericId)
+      : await AuthorizedDevices.getByUuid(req.params.deviceId);
 
     switch (action) {
       case "ping":
+        if (device) enqueueDeviceMessage(device.uuid, "ping");
         return sendSuccess(res, { message: "Ping sent successfully!" });
       case "restart":
-        return sendSuccess(res, { message: "Device restarted successfully!" });
+        if (device) enqueueDeviceMessage(device.uuid, "restart");
+        return sendSuccess(res, { message: "Device restart queued." });
+      case "start":
+        if (device) enqueueDeviceMessage(device.uuid, "start");
+        return sendSuccess(res, { message: "Device start queued." });
+      case "stop":
+        if (device) enqueueDeviceMessage(device.uuid, "stop");
+        return sendSuccess(res, { message: "Device stop queued." });
+      case "rename": {
+        const newName = requireString(body, "name", "New device name required").trim();
+        if (device) enqueueDeviceMessage(device.uuid, `rename:${newName}`);
+        return sendSuccess(res, { message: `Rename to '${newName}' queued.` });
+      }
       case "edit":
         return sendSuccess(res, { message: "Device details updated." });
       case "delete":
+        if (device) {
+          enqueueDeviceMessage(device.uuid, "stop");
+          await AuthorizedDevices.delete(device.id);
+        }
         return sendSuccess(res, { message: "Device deleted." });
     }
+  }
+);
+
+deviceTelemetryRouter.post(
+  "/register",
+  upload.none(),
+  async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const username = requireString(
+      body,
+      "username",
+      "Lecturer username required"
+    ).trim();
+    const rawType = optionalString(body, "deviceType");
+    const deviceType =
+      rawType === "Phone" || rawType === "Laptop" ? rawType : "Laptop";
+
+    const user = await Users.getByUsername(username);
+    if (!user) {
+      throw new NotFoundError("User not found");
+    }
+    if (user.roleId !== UserRole.LECTURER && user.roleId !== UserRole.ADMIN) {
+      throw new NotFoundError("Lecturer not found");
+    }
+
+    const deviceUuid = crypto.randomUUID();
+    const secretKey = crypto.randomBytes(32).toString("hex");
+    const created = await AuthorizedDevices.create({
+      userId: user.id,
+      uuid: deviceUuid,
+      type: deviceType,
+      status: "active",
+      secretKey,
+    });
+
+    await Activities.create({
+      userId: user.id,
+      category: "Device Management",
+      action: "Registered hardware device",
+      affectedItem: deviceUuid,
+      details: `Device ${deviceUuid} (${deviceType}) registered for ${user.username}`,
+    });
+
+    return sendSuccess(
+      res,
+      {
+        deviceId: created.id,
+        deviceUuid,
+        secretKey,
+      },
+      { status: 201 }
+    );
   }
 );
 
@@ -410,8 +513,7 @@ deviceTelemetryRouter.post("/:deviceId/messages", async (req, res) => {
     "Device ID and message required"
   );
 
-  if (!deviceMessages[deviceId]) deviceMessages[deviceId] = [];
-  deviceMessages[deviceId].push({ message, timestamp: Date.now() });
+  enqueueDeviceMessage(deviceId, message);
 
   return sendSuccess(res, { queued: true });
 });
@@ -419,12 +521,14 @@ deviceTelemetryRouter.post("/:deviceId/messages", async (req, res) => {
 deviceTelemetryRouter.get("/:deviceId/messages", async (req, res) => {
   const deviceId = String(req.params.deviceId || "");
   if (!deviceId) throw new BadRequestError("Device ID required");
+  await assertTelemetryAuth(req, deviceId);
 
   const now = Date.now();
   const validMessages = (deviceMessages[deviceId] || []).filter(
     (m) => now - m.timestamp <= 30000
   );
-  deviceMessages[deviceId] = validMessages;
+  // Drain delivered messages so commands are not executed repeatedly
+  deviceMessages[deviceId] = [];
 
   return sendSuccess(res, {
     messages: validMessages.map((m) => m.message),
@@ -434,6 +538,7 @@ deviceTelemetryRouter.get("/:deviceId/messages", async (req, res) => {
 deviceTelemetryRouter.post("/:deviceId/responses", async (req, res) => {
   const deviceId = String(req.params.deviceId || "");
   if (!deviceId) throw new BadRequestError("Device ID required");
+  await assertTelemetryAuth(req, deviceId);
 
   const body = (req.body ?? {}) as Record<string, unknown>;
   if (!Array.isArray(body.response)) {
@@ -441,7 +546,7 @@ deviceTelemetryRouter.post("/:deviceId/responses", async (req, res) => {
   }
 
   if (!deviceResponses[deviceId]) deviceResponses[deviceId] = [];
-  for (const item of body.response as string[][]) {
+  for (const item of body.response) {
     deviceResponses[deviceId].push({ response: item, timestamp: Date.now() });
   }
 
