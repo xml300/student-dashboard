@@ -22,7 +22,7 @@ import {
   StatusBadge,
   type SessionStripCell,
 } from "@/components/CivicPrimitives";
-import { fetchAttendanceCached } from "../utils/cache";
+import { fetchAttendanceCached } from "@/modules/attendance/utils/cache";
 
 interface StudentAttendanceDashboard {
   attendanceRows: Array<{

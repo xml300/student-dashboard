@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { ENABLED_API_MODULES } from "../../modules/registry.generated";
-import { requireAdmin, requireStaffOrAdmin } from "../../middleware/auth";
+import { ENABLED_API_MODULES } from "@/modules/registry.generated";
+import { requireAdmin, requireStaffOrAdmin } from "@/middleware/auth";
 import { adminDashboardRouter } from "./dashboard.routes";
 import { adminStudentsRouter } from "./students.routes";
 import { adminProfileRouter } from "./profile.routes";

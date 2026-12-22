@@ -11,7 +11,7 @@ import { useApi } from "@/lib/useApi";
 import LecturerReportContainer, {
   type AttendanceData,
   type Summary,
-} from "../components/lecturer/LecturerReportContainer";
+} from "@/modules/reports/components/lecturer/LecturerReportContainer";
 
 export default function AdminReportsPage() {
   const { user } = useAuth();

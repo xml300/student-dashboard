@@ -10,7 +10,7 @@ import {
   StudentCourseSessionsTab,
   StudentProfileAttendanceStat,
   StudentRecentAttendanceWidget,
-} from "./widgets/StudentAttendanceWidgets";
+} from "@/modules/attendance/widgets/StudentAttendanceWidgets";
 import {
   AdminAttendanceKpiWidget,
   AdminAttendanceTrendPanel,
@@ -23,13 +23,13 @@ import {
   resolveAdminCourseAttendanceExportRows,
   RosterAttendedCell,
   RosterRateCell,
-} from "./widgets/AdminAttendanceWidgets";
+} from "@/modules/attendance/widgets/AdminAttendanceWidgets";
 
 const StudentAttendancePage = lazy(
-  () => import("./pages/StudentAttendancePage")
+  () => import("@/modules/attendance/pages/StudentAttendancePage")
 );
 const AdminCourseAttendancePage = lazy(
-  () => import("./pages/AdminCourseAttendancePage")
+  () => import("@/modules/attendance/pages/AdminCourseAttendancePage")
 );
 
 export const attendanceManifest: ModuleManifest = {

@@ -67,7 +67,7 @@ export function generateWebRegistry() {
 
   const imports = enabledKeys.map((key) => {
     const { dir, exportName } = MODULE_MAP[key];
-    return `import { ${exportName} } from "./${dir}/manifest";`;
+    return `import { ${exportName} } from "@/modules/${dir}/manifest";`;
   });
 
   const entries = enabledKeys.map((key) => `  ${MODULE_MAP[key].exportName},`);

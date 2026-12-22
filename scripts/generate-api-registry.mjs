@@ -66,14 +66,14 @@ export function generateApiRegistry() {
 
   const imports = enabledKeys.map((key) => {
     const { dir, exportName } = MODULE_MAP[key];
-    return `import { ${exportName} } from "./${dir}";`;
+    return `import { ${exportName} } from "@/modules/${dir}";`;
   });
 
   const entries = enabledKeys.map((key) => `  ${MODULE_MAP[key].exportName},`);
 
   const content = [
     "// AUTO-GENERATED from modules.config.json — DO NOT EDIT",
-    'import type { ApiModuleManifest } from "../lib/moduleTypes";',
+    'import type { ApiModuleManifest } from "@/lib/moduleTypes";',
     ...imports,
     "",
     "export const ENABLED_API_MODULES: readonly ApiModuleManifest[] = [",

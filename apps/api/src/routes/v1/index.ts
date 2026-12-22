@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { ENABLED_API_MODULES } from "../../modules/registry.generated";
+import { ENABLED_API_MODULES } from "@/modules/registry.generated";
 import { authRouter } from "./auth.routes";
 import { dashboardRouter } from "./dashboard.routes";
 import { studentsRouter } from "./students.routes";

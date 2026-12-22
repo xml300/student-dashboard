@@ -2,7 +2,7 @@ import type { DeviceAuthorizeGetResponse } from "@attendiq/shared";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { formatLedgerDate } from "@/lib/format";
-import DeviceClient, { type StudentDeviceData } from "../components/DeviceClient";
+import DeviceClient, { type StudentDeviceData } from "@/modules/devices/components/DeviceClient";
 
 export default function StudentDevicePage() {
   const { data, loading } = useApi<DeviceAuthorizeGetResponse | null>(

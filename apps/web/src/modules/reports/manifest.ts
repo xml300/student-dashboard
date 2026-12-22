@@ -4,9 +4,9 @@ import type { ModuleManifest } from "@/lib/moduleTypes";
 import {
   CourseReportHeaderAction,
   CourseSettingsReportSection,
-} from "./widgets/ReportWidgets";
+} from "@/modules/reports/widgets/ReportWidgets";
 
-const AdminReportsPage = lazy(() => import("./pages/AdminReportsPage"));
+const AdminReportsPage = lazy(() => import("@/modules/reports/pages/AdminReportsPage"));
 
 export const reportsManifest: ModuleManifest = {
   id: "reports",

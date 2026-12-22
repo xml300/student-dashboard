@@ -1,7 +1,7 @@
 import type { Activity } from "@attendiq/shared";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
-import ActivitiesClient from "../components/ActivitiesClient";
+import ActivitiesClient from "@/modules/activities/components/ActivitiesClient";
 
 export default function StudentActivitiesPage() {
   const { data, loading, error } = useApi<Activity[]>(

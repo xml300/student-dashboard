@@ -9,14 +9,14 @@ import {
   requireString,
   type SessionUser,
 } from "@attendiq/shared";
-import { config } from "../../config";
-import { sendSuccess } from "../../lib/response";
+import { config } from "@/config";
+import { sendSuccess } from "@/lib/response";
 import {
   clearAuthCookies,
   requireAuth,
   setAuthCookies,
   verifyRefreshToken,
-} from "../../middleware/auth";
+} from "@/middleware/auth";
 
 export const authRouter = Router();
 

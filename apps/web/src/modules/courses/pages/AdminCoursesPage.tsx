@@ -30,7 +30,7 @@ import {
   SectionHeader,
   StatusBadge,
 } from "@/components/CivicPrimitives";
-import AddCourseModal from "../components/AddCourseModal";
+import AddCourseModal from "@/modules/courses/components/AddCourseModal";
 
 interface ManagedCourse {
   id: string;

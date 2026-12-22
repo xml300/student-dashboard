@@ -2,7 +2,7 @@ import { UserRole, type ScheduleEvent } from "@attendiq/shared";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
-import LecturerScheduleClient from "../components/LecturerScheduleClient";
+import LecturerScheduleClient from "@/modules/schedule/components/LecturerScheduleClient";
 
 export default function AdminSchedulePage() {
   const { user } = useAuth();

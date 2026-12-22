@@ -1,4 +1,4 @@
-import type { ApiModuleManifest } from "../../lib/moduleTypes";
+import type { ApiModuleManifest } from "@/lib/moduleTypes";
 import { adminAuditLogsRouter } from "./auditLogs.routes";
 
 export const auditLogsModule: ApiModuleManifest = {

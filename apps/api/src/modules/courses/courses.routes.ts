@@ -27,13 +27,13 @@ import {
   requirePositiveInt,
   requireString,
 } from "@attendiq/shared";
-import { recordAuditLog } from "../../lib/audit";
-import { sendSuccess } from "../../lib/response";
+import { recordAuditLog } from "@/lib/audit";
+import { sendSuccess } from "@/lib/response";
 import {
   requireAuth,
   requireLecturer,
   requireStudent,
-} from "../../middleware/auth";
+} from "@/middleware/auth";
 
 export const coursesRouter = Router();
 export const meCoursesRouter = Router();

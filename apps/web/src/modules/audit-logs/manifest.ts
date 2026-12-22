@@ -2,7 +2,7 @@ import { lazy } from "react";
 import { ShieldCheck } from "lucide-react";
 import type { ModuleManifest } from "@/lib/moduleTypes";
 
-const AdminAuditLogsPage = lazy(() => import("./pages/AdminAuditLogsPage"));
+const AdminAuditLogsPage = lazy(() => import("@/modules/audit-logs/pages/AdminAuditLogsPage"));
 
 export const auditLogsManifest: ModuleManifest = {
   id: "auditLogs",

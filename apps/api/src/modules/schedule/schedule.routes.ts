@@ -13,8 +13,8 @@ import {
   requireNumber,
   requireString,
 } from "@attendiq/shared";
-import { sendSuccess } from "../../lib/response";
-import { requireStudent } from "../../middleware/auth";
+import { sendSuccess } from "@/lib/response";
+import { requireStudent } from "@/middleware/auth";
 
 export const scheduleRouter = Router();
 export const adminScheduleRouter = Router();

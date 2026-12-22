@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import DevicesManagementClient, {
   type ManagedDeviceItem,
-} from "../components/DevicesManagementClient";
+} from "@/modules/devices/components/DevicesManagementClient";
 
 export default function AdminDevicesPage() {
   const { user } = useAuth();

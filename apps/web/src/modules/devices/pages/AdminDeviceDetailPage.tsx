@@ -2,7 +2,7 @@ import { useParams } from "react-router-dom";
 import type { AdminDeviceByIdGetResponse } from "@attendiq/shared";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
-import DeviceDetailClient from "../components/DeviceDetailClient";
+import DeviceDetailClient from "@/modules/devices/components/DeviceDetailClient";
 
 export default function AdminDeviceDetailPage() {
   const { deviceId = "" } = useParams();

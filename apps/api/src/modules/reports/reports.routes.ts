@@ -4,8 +4,8 @@ import {
   getCourseSessionsDesc,
 } from "@attendiq/db";
 import { requireCanonicalCourseId } from "@attendiq/shared";
-import { sendSuccess } from "../../lib/response";
-import { requireStaffOrAdmin } from "../../middleware/auth";
+import { sendSuccess } from "@/lib/response";
+import { requireStaffOrAdmin } from "@/middleware/auth";
 
 export const adminReportsRouter = Router();
 

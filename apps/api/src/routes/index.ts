@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { healthRouter } from "./health.routes";
-import { v1Router } from "./v1";
+import { v1Router } from "@/routes/v1";
 
 export const apiRouter = Router();
 

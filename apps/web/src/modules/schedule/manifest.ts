@@ -4,10 +4,10 @@ import type { ModuleManifest } from "@/lib/moduleTypes";
 import {
   CourseNextSessionKpiWidget,
   StudentNextClassKpiWidget,
-} from "./widgets/ScheduleWidgets";
+} from "@/modules/schedule/widgets/ScheduleWidgets";
 
-const StudentSchedulePage = lazy(() => import("./pages/StudentSchedulePage"));
-const AdminSchedulePage = lazy(() => import("./pages/AdminSchedulePage"));
+const StudentSchedulePage = lazy(() => import("@/modules/schedule/pages/StudentSchedulePage"));
+const AdminSchedulePage = lazy(() => import("@/modules/schedule/pages/AdminSchedulePage"));
 
 export const scheduleManifest: ModuleManifest = {
   id: "schedule",

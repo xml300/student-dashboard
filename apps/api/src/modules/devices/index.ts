@@ -1,4 +1,4 @@
-import type { ApiModuleManifest } from "../../lib/moduleTypes";
+import type { ApiModuleManifest } from "@/lib/moduleTypes";
 import {
   deviceRouter,
   adminDevicesRouter,

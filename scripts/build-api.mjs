@@ -27,6 +27,7 @@ async function main() {
       path.join(API_DIR, "src", "app.ts"),
     ],
     outdir: DIST_DIR,
+    tsconfig: path.join(API_DIR, "tsconfig.json"),
     bundle: true,
     treeShaking: true,
     platform: "node",

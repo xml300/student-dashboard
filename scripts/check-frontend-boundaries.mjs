@@ -22,6 +22,20 @@ function walk(dir, acc = []) {
   return acc;
 }
 
+function isSameFolderFile(fileDir, spec) {
+  if (!spec.startsWith("./")) return false;
+  const rest = spec.slice(2);
+  if (!rest || rest.includes("/")) return false;
+  const target = path.resolve(fileDir, spec);
+  if (fs.existsSync(target) && fs.statSync(target).isFile()) return true;
+  for (const ext of [".ts", ".tsx", ".d.ts", ".js", ".jsx", ".mjs", ".cjs", ".json", ".css"]) {
+    if (fs.existsSync(target + ext) && fs.statSync(target + ext).isFile()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const files = walk(WEB_SRC);
 const violations = [];
 
@@ -62,14 +76,23 @@ for (const file of files) {
       continue;
     }
 
-    if (currentModule && spec.startsWith(".")) {
+    if (spec.startsWith(".")) {
       const resolved = path.resolve(path.dirname(file), spec);
       const resolvedRel = path.relative(WEB_SRC, resolved).replace(/\\/g, "/");
-      const targetMatch = resolvedRel.match(/^modules\/([^/]+)(?:\/|$)/);
-      if (targetMatch && targetMatch[1] !== currentModule) {
+
+      if (!isSameFolderFile(path.dirname(file), spec) && !resolvedRel.startsWith("..")) {
         violations.push(
-          `${rel}: forbidden cross-module relative import "${spec}" -> modules/${targetMatch[1]}`
+          `${rel}: cross-folder relative import "${spec}" (use "@/${resolvedRel}" instead; "./" is for same-folder files only)`
         );
+      }
+
+      if (currentModule) {
+        const targetMatch = resolvedRel.match(/^modules\/([^/]+)(?:\/|$)/);
+        if (targetMatch && targetMatch[1] !== currentModule) {
+          violations.push(
+            `${rel}: forbidden cross-module relative import "${spec}" -> modules/${targetMatch[1]}`
+          );
+        }
       }
     }
   }

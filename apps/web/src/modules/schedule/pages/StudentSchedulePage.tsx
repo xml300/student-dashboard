@@ -6,7 +6,7 @@ import {
   formatLedgerDate,
   formatLedgerTime,
 } from "@/lib/format";
-import ScheduleClient, { type ScheduleSessionItem } from "../components/ScheduleClient";
+import ScheduleClient, { type ScheduleSessionItem } from "@/modules/schedule/components/ScheduleClient";
 
 interface StudentScheduleResponse {
   enrolledCourses: Array<{ code: string; name: string }>;

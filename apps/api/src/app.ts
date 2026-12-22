@@ -4,10 +4,10 @@ import helmet from "helmet";
 import compression from "compression";
 import cookieParser from "cookie-parser";
 import { NotFoundError } from "@attendiq/shared";
-import { config } from "./config";
-import { requestContext } from "./middleware/requestContext";
-import { errorHandler } from "./middleware/errorHandler";
-import { apiRouter } from "./routes";
+import { config } from "@/config";
+import { requestContext } from "@/middleware/requestContext";
+import { errorHandler } from "@/middleware/errorHandler";
+import { apiRouter } from "@/routes";
 
 export function createApp() {
   const app = express();

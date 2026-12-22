@@ -10,7 +10,7 @@ import {
 } from "@/components/CivicPrimitives";
 import StaffCourseClaimPanel, {
   type ClaimableCourseItem,
-} from "../components/StaffCourseClaimPanel";
+} from "@/modules/courses/components/StaffCourseClaimPanel";
 
 interface StudentCoursesSummary {
   enrolledCourses: Array<{

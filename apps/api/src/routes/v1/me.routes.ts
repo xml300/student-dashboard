@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { ENABLED_API_MODULES } from "../../modules/registry.generated";
-import { requireStudent } from "../../middleware/auth";
+import { ENABLED_API_MODULES } from "@/modules/registry.generated";
+import { requireStudent } from "@/middleware/auth";
 
 export const meV1Router = Router();
 

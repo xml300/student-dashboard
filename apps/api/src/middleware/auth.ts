@@ -6,7 +6,7 @@ import {
   UserRole,
   type SessionUser,
 } from "@attendiq/shared";
-import { config } from "../config";
+import { config } from "@/config";
 
 export interface JwtUserPayload {
   id: number;

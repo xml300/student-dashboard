@@ -5,7 +5,7 @@ import { useApi } from "@/hooks/useApi";
 import AttendanceClient, {
   type AttendanceEnrolledStudent,
   type AttendanceSessionPayload,
-} from "../components/AttendanceClient";
+} from "@/modules/attendance/components/AttendanceClient";
 
 interface CourseDetailForAttendance {
   course: {

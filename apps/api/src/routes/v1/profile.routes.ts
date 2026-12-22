@@ -5,12 +5,12 @@ import {
   Users,
 } from "@attendiq/db";
 import { NotFoundError, requireString } from "@attendiq/shared";
-import { recordAuditLog } from "../../lib/audit";
-import { sendSuccess } from "../../lib/response";
+import { recordAuditLog } from "@/lib/audit";
+import { sendSuccess } from "@/lib/response";
 import {
   requireLecturer,
   requireStudent,
-} from "../../middleware/auth";
+} from "@/middleware/auth";
 
 export const profileRouter = Router();
 export const adminProfileRouter = Router();

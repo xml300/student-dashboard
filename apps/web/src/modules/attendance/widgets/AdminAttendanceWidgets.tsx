@@ -20,8 +20,8 @@ import {
   KpiTile,
   StatusBadge,
 } from "@/components/CivicPrimitives";
-import DashboardAttendanceTrendLoader from "../components/DashboardAttendanceTrendLoader";
-import { fetchAttendanceCached } from "../utils/cache";
+import DashboardAttendanceTrendLoader from "@/modules/attendance/components/DashboardAttendanceTrendLoader";
+import { fetchAttendanceCached } from "@/modules/attendance/utils/cache";
 
 interface AdminAttendanceOverview {
   scope: "admin" | "staff";

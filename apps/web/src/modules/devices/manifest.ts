@@ -7,12 +7,12 @@ import {
   ClaimDeviceReadinessBadge,
   StudentDeviceKpiWidget,
   StudentProfileDeviceStat,
-} from "./widgets/DeviceWidgets";
+} from "@/modules/devices/widgets/DeviceWidgets";
 
-const StudentDevicePage = lazy(() => import("./pages/StudentDevicePage"));
-const AdminDevicesPage = lazy(() => import("./pages/AdminDevicesPage"));
+const StudentDevicePage = lazy(() => import("@/modules/devices/pages/StudentDevicePage"));
+const AdminDevicesPage = lazy(() => import("@/modules/devices/pages/AdminDevicesPage"));
 const AdminDeviceDetailPage = lazy(
-  () => import("./pages/AdminDeviceDetailPage")
+  () => import("@/modules/devices/pages/AdminDeviceDetailPage")
 );
 
 export const devicesManifest: ModuleManifest = {

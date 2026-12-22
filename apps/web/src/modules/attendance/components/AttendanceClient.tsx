@@ -17,7 +17,7 @@ import {
 import Pagination from "@/components/Pagination";
 import { api } from "@/lib/api";
 import { useSlotRegistry } from "@/hooks/useSlots";
-import { isSessionOpen } from "../utils/sessions";
+import { isSessionOpen } from "@/modules/attendance/utils/sessions";
 import type {
   AdminLectureSessionClosePostResponse,
   AdminLectureSessionPostResponse,

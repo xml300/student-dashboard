@@ -8,15 +8,15 @@ import {
   StudentCoursesKpiWidget,
   StudentDashboardCoursesSection,
   StudentProfileCoursesStat,
-} from "./widgets/CoursesWidgets";
+} from "@/modules/courses/widgets/CoursesWidgets";
 
-const StudentCoursesPage = lazy(() => import("./pages/StudentCoursesPage"));
+const StudentCoursesPage = lazy(() => import("@/modules/courses/pages/StudentCoursesPage"));
 const StudentCourseDetailPage = lazy(
-  () => import("./pages/StudentCourseDetailPage")
+  () => import("@/modules/courses/pages/StudentCourseDetailPage")
 );
-const AdminCoursesPage = lazy(() => import("./pages/AdminCoursesPage"));
+const AdminCoursesPage = lazy(() => import("@/modules/courses/pages/AdminCoursesPage"));
 const AdminCourseDetailPage = lazy(
-  () => import("./pages/AdminCourseDetailPage")
+  () => import("@/modules/courses/pages/AdminCourseDetailPage")
 );
 
 export const coursesManifest: ModuleManifest = {

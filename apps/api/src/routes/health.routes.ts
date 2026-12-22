@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { sendSuccess } from "../lib/response";
+import { sendSuccess } from "@/lib/response";
 
 export const healthRouter = Router();
 

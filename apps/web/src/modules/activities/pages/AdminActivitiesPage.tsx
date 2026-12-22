@@ -2,7 +2,7 @@ import { UserRole, type ActivityItem } from "@attendiq/shared";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
-import LecturerAdminActivitiesClient from "../components/LecturerAdminActivitiesClient";
+import LecturerAdminActivitiesClient from "@/modules/activities/components/LecturerAdminActivitiesClient";
 
 export default function AdminActivitiesPage() {
   const { user } = useAuth();

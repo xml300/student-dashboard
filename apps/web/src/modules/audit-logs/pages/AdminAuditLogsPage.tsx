@@ -1,7 +1,7 @@
 import type { AuditLogItem } from "@attendiq/shared";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
-import AuditLogsClient from "../components/AuditLogsClient";
+import AuditLogsClient from "@/modules/audit-logs/components/AuditLogsClient";
 
 export default function AdminAuditLogsPage() {
   const { data, loading, error } = useApi<AuditLogItem[]>(
