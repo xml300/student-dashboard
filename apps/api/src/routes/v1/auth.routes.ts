@@ -53,7 +53,7 @@ authRouter.post("/login", validate(loginSchema), async (req, res) => {
   const {
     body: { username, password },
   } = getValidated(req, loginSchema);
-  
+
   const user = await Users.getByUsername(username);
   if (!user) {
     throw new UnauthorizedError("Invalid credentials");
