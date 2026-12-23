@@ -6,7 +6,6 @@
   "permissions": [
     "core:default",
     "store:default",
-    "autostart:default",
     "ble-beacon:default"
   ]
 }
