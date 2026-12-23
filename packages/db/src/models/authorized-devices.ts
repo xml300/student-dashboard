@@ -17,7 +17,7 @@ export const AuthorizedDevices = {
         return device;
     },
     getByUserId: async (userId: number) => {
-        const devices = await db.select().from(authorizedDevices).where(eq(authorizedDevices.userId, userId)).limit(1);
+        const devices = await db.select().from(authorizedDevices).where(eq(authorizedDevices.userId, userId));
         return devices;
     },
     getLatestByUserId: async (userId: number) => {

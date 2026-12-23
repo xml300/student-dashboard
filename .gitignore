@@ -59,3 +59,5 @@ ble-server/src/config/*.txt
 apps/beacon/src-tauri/target/
 apps/beacon/plugins/*/target/
 apps/beacon/src-tauri/gen/android/
+apps/beacon/plugins/tauri-plugin-ble-beacon/android/build/
+
