@@ -25,10 +25,15 @@ impl Default for BeaconMode {
 #[serde(rename_all = "lowercase")]
 pub enum BeaconLifecycleState {
     Unregistered,
+    Disconnected,
     Idle,
     Starting,
     Advertising,
     Error,
+}
+
+fn default_connected() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -36,12 +41,15 @@ pub enum BeaconLifecycleState {
 pub struct BeaconProfile {
     pub api_base_url: String,
     pub username: String,
+    #[serde(default)]
     pub device_id: i64,
     pub device_uuid: String,
     pub server_name: String,
     pub device_type: String,
     pub mode: BeaconMode,
     pub auto_start_advertising: bool,
+    #[serde(default = "default_connected")]
+    pub connected: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

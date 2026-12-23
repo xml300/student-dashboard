@@ -211,23 +211,34 @@ export interface AttendanceTrendPoint {
 export type AdminDashboardAttendanceTrendGetResponse = AttendanceTrendPoint[];
 
 export interface AdminDeviceListItem {
-  id: number;
+  uuid: string;
   name: string | null;
   type: DeviceType | null;
-  model: string;
   status: string;
   owner: string | null;
+  ownerRole: string | null;
+  authorizedAt: string | null;
+  updatedAt: string | null;
 }
 
 export type AdminDevicesGetResponse = AdminDeviceListItem[];
 
 export interface AdminDevicePostRequest {
-  uuid: string;
+  name: string;
   type?: DeviceType | null;
   status: string;
 }
 
-export type AdminDevicePostResponse = Array<{ deviceId: number }>;
+export interface AdminDevicePostResponse {
+  uuid: string;
+  name: string | null;
+  type: DeviceType | null;
+  status: string;
+  owner: string | null;
+  ownerRole: string | null;
+  authorizedAt: string | null;
+  updatedAt: string | null;
+}
 
 export interface AdminDeviceActivityItem {
   event: string;
@@ -238,25 +249,42 @@ export interface AdminDeviceActivityItem {
 }
 
 export interface AdminDeviceByIdGetResponse {
-  id: number;
+  uuid: string;
   name: string;
   type: string;
-  model: string;
   status: string;
+  owner: string;
+  ownerRole: string;
+  authorizedAt: string | null;
+  updatedAt: string | null;
   lastSync: string | null;
   lastUsed: string | null;
   assignedCourses: string[];
   recentActivity: AdminDeviceActivityItem[];
 }
 
-export type AdminDeviceActionType = "ping" | "restart" | "edit" | "delete";
+export type AdminDeviceActionType = "ping" | "restart" | "edit" | "delete" | "rename" | "start" | "stop";
 
 export interface AdminDeviceActionPostRequest {
   action: AdminDeviceActionType;
+  name?: string;
+  data?: {
+    name?: string;
+    type?: DeviceType;
+    status?: string;
+  };
 }
 
 export interface AdminDeviceActionPostResponse {
   message: string;
+  device?: {
+    uuid: string;
+    name: string | null;
+    type: DeviceType | null;
+    status: string;
+    authorizedAt: string | null;
+    updatedAt: string | null;
+  };
 }
 
 export interface AdminDeviceMessagesGetResponse {
@@ -313,7 +341,7 @@ export interface AdminProfileCourseItem {
 }
 
 export interface AdminProfileDeviceItem {
-  id: number;
+  uuid: string;
   name: string;
   type: DeviceType | null;
   lastUsed: string | null;

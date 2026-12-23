@@ -87,7 +87,7 @@ export function App() {
     };
   }, []);
 
-  const isRegistered = Boolean(snapshot?.profile);
+  const isConnected = Boolean(snapshot?.profile?.connected);
 
   const fetchSession = useCallback(async (silent = false) => {
     if (!silent) setSessionLoading(true);
@@ -102,9 +102,9 @@ export function App() {
     }
   }, []);
 
-  // Poll active session & student check-ins while registered and on main screen
+  // Poll active session & student check-ins while connected and on main screen
   useEffect(() => {
-    if (!isRegistered) {
+    if (!isConnected) {
       setSessionData(null);
       setSessionError(null);
       setView("main");
@@ -119,7 +119,7 @@ export function App() {
     }, 5000);
 
     return () => window.clearInterval(interval);
-  }, [isRegistered, fetchSession]);
+  }, [isConnected, fetchSession]);
 
   const runAction = async (fn: () => Promise<BeaconSnapshot>) => {
     setBusy(true);
@@ -166,8 +166,8 @@ export function App() {
     }
   };
 
-  const handleUnregister = async () => {
-    await runAction(() => beaconApi.unregisterDevice());
+  const handleDisconnect = async () => {
+    await runAction(() => beaconApi.disconnectDevice());
     setView("main");
   };
 
@@ -274,10 +274,11 @@ export function App() {
         >
           Loading...
         </div>
-      ) : !snapshot.profile ? (
+      ) : !snapshot.profile || !snapshot.profile.connected ? (
         <OnboardingView
           platform={platform}
           capabilities={snapshot.capabilities}
+          initialProfile={snapshot.profile}
           busy={busy}
           onRegister={handleRegister}
           onRecheckCaps={handleRecheckCaps}
@@ -292,7 +293,7 @@ export function App() {
           onThemeChange={setThemePref}
           onModeChange={handleModeChange}
           onRecheckCaps={handleRecheckCaps}
-          onUnregister={handleUnregister}
+          onDisconnect={handleDisconnect}
           onClose={() => setView("main")}
         />
       ) : (

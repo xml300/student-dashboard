@@ -83,6 +83,9 @@ impl BleController {
                 .profile
                 .clone()
                 .ok_or_else(|| "Device is not registered yet.".to_string())?;
+            if !profile.connected {
+                return Err("Device is disconnected. Reconnect before broadcasting.".to_string());
+            }
             let secret_key = guard
                 .secret_key
                 .clone()
@@ -151,10 +154,10 @@ impl BleController {
         let mut guard = state.write().await;
         match result {
             Ok(()) => {
-                guard.state = if guard.profile.is_some() {
-                    BeaconLifecycleState::Idle
-                } else {
-                    BeaconLifecycleState::Unregistered
+                guard.state = match &guard.profile {
+                    Some(p) if p.connected => BeaconLifecycleState::Idle,
+                    Some(_) => BeaconLifecycleState::Disconnected,
+                    None => BeaconLifecycleState::Unregistered,
                 };
                 guard.push_log("info", "BLE beacon stopped.");
                 let snap = guard.snapshot();

@@ -30,15 +30,14 @@ export default function AdminDevicesPage() {
   }
 
   const initialDevices: ManagedDeviceItem[] = (data ?? []).map((d) => ({
-    id: d.id,
-    name: d.name || `Device #${d.id}`,
-    uuid: d.model || d.name || String(d.id),
+    uuid: d.uuid,
+    name: d.name || d.type || "Unnamed Device",
     type: d.type || "Laptop",
     status: d.status,
     owner: d.owner || user?.name || "",
-    ownerRole: isAdmin ? "Admin" : "Lecturer",
-    authorizedAt: null,
-    lastSync: null,
+    ownerRole: d.ownerRole || (isAdmin ? "Admin" : "Lecturer"),
+    authorizedAt: d.authorizedAt ?? null,
+    updatedAt: d.updatedAt ?? null,
   }));
 
   return (

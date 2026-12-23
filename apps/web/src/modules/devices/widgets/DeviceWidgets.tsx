@@ -6,9 +6,9 @@ import { KpiTile, StatusBadge } from "@/components/CivicPrimitives";
 
 interface StudentDeviceSummary {
   device: {
-    id: number;
-    type: string;
     uuid: string;
+    name?: string | null;
+    type: string;
     status: string;
   } | null;
 }

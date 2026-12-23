@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { Radio, AlertTriangle, RefreshCw } from "lucide-react";
-import type { BleCapabilities, RegisterArgs } from "../lib/tauri";
+import type { BeaconProfile, BleCapabilities, RegisterArgs } from "../lib/tauri";
 
 interface OnboardingViewProps {
   platform: "android" | "desktop";
   capabilities: BleCapabilities;
+  initialProfile: BeaconProfile | null;
   busy: boolean;
   onRegister: (args: RegisterArgs) => Promise<void>;
   onRecheckCaps: () => Promise<void>;
@@ -13,16 +14,23 @@ interface OnboardingViewProps {
 export function OnboardingView({
   platform,
   capabilities,
+  initialProfile,
   busy,
   onRegister,
   onRecheckCaps,
 }: OnboardingViewProps) {
-  const [apiBaseUrl, setApiBaseUrl] = useState("http://localhost:4000");
-  const [username, setUsername] = useState("");
-  const [serverName, setServerName] = useState(
-    platform === "android" ? "Lecturer Phone" : "Room Beacon"
+  const [apiBaseUrl, setApiBaseUrl] = useState(
+    initialProfile?.apiBaseUrl ?? "http://localhost:4000"
   );
-  const [classroomMode, setClassroomMode] = useState(false);
+  const [username, setUsername] = useState(initialProfile?.username ?? "");
+  const [serverName, setServerName] = useState(
+    initialProfile?.serverName ??
+      (platform === "android" ? "Lecturer Phone" : "Room Beacon")
+  );
+  const [classroomMode, setClassroomMode] = useState(
+    initialProfile?.mode === "classroom"
+  );
+  const isReconnecting = Boolean(initialProfile);
 
   const hardwareReady =
     capabilities.bluetoothAvailable &&
@@ -62,7 +70,9 @@ export function OnboardingView({
               className="text-xs mt-0.5"
               style={{ color: "var(--ink-secondary)" }}
             >
-              Connect this device to broadcast attendance.
+              {isReconnecting
+                ? "Reconnect this device using its saved credentials."
+                : "Connect this device to broadcast attendance."}
             </p>
           </div>
         </div>
@@ -178,7 +188,13 @@ export function OnboardingView({
                   : "var(--radius-control)",
             }}
           >
-            {busy ? "Connecting..." : "Connect"}
+            {busy
+              ? isReconnecting
+                ? "Reconnecting..."
+                : "Connecting..."
+              : isReconnecting
+                ? "Reconnect"
+                : "Connect"}
           </button>
         </form>
       </div>

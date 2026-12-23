@@ -32,15 +32,14 @@ export default function AdminDeviceDetailPage() {
   return (
     <DeviceDetailClient
       initialDevice={{
-        id: data.id,
+        uuid: data.uuid,
         name: data.name,
-        uuid: data.model || data.name,
         type: data.type,
         status: data.status,
-        owner: "",
-        ownerRole: "Staff",
-        authorizedAt: null,
-        lastSync: data.lastSync || null,
+        owner: data.owner || "",
+        ownerRole: data.ownerRole || "Staff",
+        authorizedAt: data.authorizedAt ?? null,
+        updatedAt: data.updatedAt ?? data.lastSync ?? null,
       }}
     />
   );

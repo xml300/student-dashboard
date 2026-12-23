@@ -7,16 +7,14 @@ interface AddDeviceModalProps {
   onClose: () => void;
   onAdd: (device: {
     deviceName: string;
-    deviceType: string;
-    deviceUUID: string;
+    deviceType: "Laptop" | "Phone";
     status: string;
   }) => Promise<void>;
 }
 
 const AddDeviceModal: React.FC<AddDeviceModalProps> = ({ open, onClose, onAdd }) => {
   const [deviceName, setDeviceName] = useState("");
-  const [deviceType, setDeviceType] = useState("Tablet");
-  const [deviceUUID, setDeviceUUID] = useState("");
+  const [deviceType, setDeviceType] = useState<"Laptop" | "Phone">("Laptop");
   const [status, setStatus] = useState("active");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -32,16 +30,15 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({ open, onClose, onAdd })
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!deviceName.trim() || !deviceUUID.trim()) {
-      setError("Device name and UUID are required.");
+    if (!deviceName.trim()) {
+      setError("Device name is required.");
       return;
     }
     setError("");
     setSubmitting(true);
     try {
-      await onAdd({ deviceName, deviceType, deviceUUID, status });
+      await onAdd({ deviceName: deviceName.trim(), deviceType, status });
       setDeviceName("");
-      setDeviceUUID("");
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to register device.");
@@ -117,9 +114,8 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({ open, onClose, onAdd })
                 id="add-device-type"
                 className="admin-input"
                 value={deviceType}
-                onChange={(e) => setDeviceType(e.target.value)}
+                onChange={(e) => setDeviceType(e.target.value as "Laptop" | "Phone")}
               >
-                <option value="Tablet">Tablet</option>
                 <option value="Laptop">Laptop</option>
                 <option value="Phone">Phone</option>
               </select>
@@ -141,24 +137,6 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({ open, onClose, onAdd })
                 <option value="inactive">Inactive</option>
               </select>
             </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="add-device-uuid"
-              className="block text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground mb-1.5"
-            >
-              Device UUID
-            </label>
-            <input
-              id="add-device-uuid"
-              type="text"
-              className="admin-input font-mono-tabular"
-              value={deviceUUID}
-              onChange={(e) => setDeviceUUID(e.target.value)}
-              required
-              placeholder="Unique hardware identifier"
-            />
           </div>
 
           {error ? (

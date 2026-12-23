@@ -669,7 +669,7 @@ export async function getAdminDashboardApiSummary() {
       .leftJoin(attendanceRecords, eq(attendanceRecords.studentId, students.id)),
     db
       .select({
-        numDevices: count(authorizedDevices.id),
+        numDevices: count(authorizedDevices.uuid),
       })
       .from(users)
       .leftJoin(authorizedDevices, eq(authorizedDevices.userId, users.id))

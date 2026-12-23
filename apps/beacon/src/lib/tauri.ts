@@ -4,6 +4,7 @@ import type { BeaconMode } from "@attendiq/shared";
 
 export type BeaconLifecycleState =
   | "unregistered"
+  | "disconnected"
   | "idle"
   | "starting"
   | "advertising"
@@ -26,6 +27,7 @@ export interface BeaconProfile {
   deviceType: string;
   mode: BeaconMode;
   autoStartAdvertising: boolean;
+  connected: boolean;
 }
 
 export interface BeaconLogEntry {
@@ -223,39 +225,49 @@ export const beaconApi = {
     if (isNativeTauri()) {
       return invoke<BeaconSnapshot>("register_device", { args });
     }
+    const existingUuid = mockState.profile?.deviceUuid;
     const uuid =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
+      existingUuid ??
+      (typeof crypto !== "undefined" && "randomUUID" in crypto
         ? crypto.randomUUID()
-        : "3b9c855e-e529-49c7-bd95-9573b7b580a3";
+        : "3b9c855e-e529-49c7-bd95-9573b7b580a3");
     mockState.profile = {
       apiBaseUrl: args.apiBaseUrl.trim(),
       username: args.username.trim(),
-      deviceId: 101,
+      deviceId: 0,
       deviceUuid: uuid,
       serverName: args.serverName.trim(),
       deviceType: "Laptop",
       mode: args.mode,
       autoStartAdvertising: args.autoStartAdvertising,
+      connected: true,
     };
     mockState.state = args.autoStartAdvertising ? "advertising" : "idle";
     mockState.lastSyncAt = nowSec();
     mockState.lastSyncOk = true;
-    pushMockLog("info", `Registered '${args.serverName.trim()}'.`);
+    pushMockLog(
+      "info",
+      `${existingUuid ? "Reconnected" : "Registered"} '${args.serverName.trim()}'.`
+    );
     if (args.autoStartAdvertising) {
       return beaconApi.startBeacon();
     }
     return emitMock();
   },
 
-  unregisterDevice: async (): Promise<BeaconSnapshot> => {
-    if (isNativeTauri()) return invoke<BeaconSnapshot>("unregister_device");
+  disconnectDevice: async (): Promise<BeaconSnapshot> => {
+    if (isNativeTauri()) return invoke<BeaconSnapshot>("disconnect_device");
     stopMockReads();
-    mockState.profile = null;
-    mockState.state = "unregistered";
+    if (mockState.profile) {
+      mockState.profile = { ...mockState.profile, connected: false };
+      mockState.state = "disconnected";
+    } else {
+      mockState.state = "unregistered";
+    }
     mockState.readCount = 0;
     mockState.lastSyncAt = null;
     mockState.lastSyncOk = null;
-    pushMockLog("info", "Device unregistered.");
+    pushMockLog("info", "Disconnected. Local device credentials retained.");
     return emitMock();
   },
 
@@ -280,7 +292,11 @@ export const beaconApi = {
   stopBeacon: async (): Promise<BeaconSnapshot> => {
     if (isNativeTauri()) return invoke<BeaconSnapshot>("stop_beacon");
     stopMockReads();
-    mockState.state = mockState.profile ? "idle" : "unregistered";
+    mockState.state = mockState.profile
+      ? mockState.profile.connected
+        ? "idle"
+        : "disconnected"
+      : "unregistered";
     pushMockLog("info", "Broadcasting stopped.");
     return emitMock();
   },

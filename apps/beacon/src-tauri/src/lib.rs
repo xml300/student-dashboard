@@ -41,6 +41,7 @@ struct ApiEnvelope<T> {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RegisterApiResponse {
+    #[serde(default)]
     device_id: i64,
     device_uuid: String,
     secret_key: String,
@@ -146,14 +147,35 @@ async fn register_device(
         "Laptop"
     };
 
+    let (existing_uuid, existing_secret) = {
+        let guard = managed.state.read().await;
+        (
+            guard.profile.as_ref().map(|p| p.device_uuid.clone()),
+            guard.secret_key.clone(),
+        )
+    };
+
     let client = reqwest::Client::new();
     let url = format!("{api_base}/api/v1/admin/devices/register");
-    let response = client
-        .post(&url)
-        .json(&serde_json::json!({
-            "username": username,
-            "deviceType": device_type,
-        }))
+    let mut payload = serde_json::json!({
+        "username": username,
+        "deviceType": device_type,
+        "name": server_name,
+    });
+    if let Some(ref uuid) = existing_uuid {
+        payload["deviceUuid"] = serde_json::Value::String(uuid.clone());
+    }
+
+    let mut request = client.post(&url).json(&payload);
+    if let (Some(ref uuid), Some(ref secret)) = (&existing_uuid, &existing_secret) {
+        let ts = unix_timestamp_secs();
+        let sig = sign_telemetry_request(uuid, ts, secret);
+        request = request
+            .header(TIMESTAMP_HEADER, ts.to_string())
+            .header(SIGNATURE_HEADER, sig);
+    }
+
+    let response = request
         .send()
         .await
         .map_err(|e| format!("Failed to reach AttendIQ server: {e}"))?;
@@ -169,6 +191,8 @@ async fn register_device(
         .await
         .map_err(|e| format!("Invalid registration response from server: {e}"))?;
 
+    let is_reconnect = existing_uuid.as_deref() == Some(envelope.data.device_uuid.as_str());
+
     let profile = BeaconProfile {
         api_base_url: api_base,
         username,
@@ -178,6 +202,7 @@ async fn register_device(
         device_type: device_type.to_string(),
         mode: args.mode,
         auto_start_advertising: args.auto_start_advertising,
+        connected: true,
     };
 
     storage::save_profile(&app, &profile)?;
@@ -192,8 +217,10 @@ async fn register_device(
         guard.push_log(
             "info",
             format!(
-                "Registered beacon '{}' with UUID {}",
-                profile.server_name, profile.device_uuid
+                "{} beacon '{}' with UUID {}",
+                if is_reconnect { "Reconnected" } else { "Registered" },
+                profile.server_name,
+                profile.device_uuid
             ),
         );
     }
@@ -208,20 +235,67 @@ async fn register_device(
 }
 
 #[tauri::command]
-async fn unregister_device(
+async fn disconnect_device(
     app: AppHandle,
     managed: State<'_, ManagedApp>,
 ) -> Result<BeaconSnapshot, String> {
     let _ = managed.ble.stop_from_state(&app, &managed.state).await;
-    storage::clear_profile(&app)?;
+
+    let remote_info = {
+        let guard = managed.state.read().await;
+        match (&guard.profile, &guard.secret_key) {
+            (Some(p), Some(s)) => Some((
+                p.api_base_url.trim_end_matches('/').to_string(),
+                p.device_uuid.clone(),
+                s.clone(),
+            )),
+            _ => None,
+        }
+    };
+
+    if let Some((api_base, device_uuid, secret_key)) = remote_info {
+        let ts = unix_timestamp_secs();
+        let sig = sign_telemetry_request(&device_uuid, ts, &secret_key);
+        let url = format!("{api_base}/api/v1/admin/devices/{device_uuid}/disconnect");
+        if let Ok(client) = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(5))
+            .build()
+        {
+            let _ = client
+                .post(&url)
+                .header(TIMESTAMP_HEADER, ts.to_string())
+                .header(SIGNATURE_HEADER, sig)
+                .send()
+                .await;
+        }
+    }
+
+    let updated_profile = {
+        let mut guard = managed.state.write().await;
+        if let Some(profile) = guard.profile.as_mut() {
+            profile.connected = false;
+            Some(profile.clone())
+        } else {
+            None
+        }
+    };
+
+    if let Some(ref profile) = updated_profile {
+        storage::save_profile(&app, profile)?;
+    }
 
     let mut guard = managed.state.write().await;
-    guard.profile = None;
-    guard.secret_key = None;
-    guard.state = BeaconLifecycleState::Unregistered;
+    guard.state = if guard.profile.is_some() {
+        BeaconLifecycleState::Disconnected
+    } else {
+        BeaconLifecycleState::Unregistered
+    };
     guard.read_count = 0;
     guard.last_error = None;
-    guard.push_log("info", "Device unregistered and local credentials cleared.");
+    guard.push_log(
+        "info",
+        "Disconnected from server. Local device credentials retained.",
+    );
     let snap = guard.snapshot();
     drop(guard);
     let _ = app.emit("beacon:state", snap.clone());
@@ -465,7 +539,11 @@ pub fn run() {
                             let is_classroom = state_for_close
                                 .try_read()
                                 .ok()
-                                .and_then(|g| g.profile.as_ref().map(|p| p.mode == BeaconMode::Classroom))
+                                .and_then(|g| {
+                                    g.profile.as_ref().map(|p| {
+                                        p.connected && p.mode == BeaconMode::Classroom
+                                    })
+                                })
                                 .unwrap_or(false);
                             if is_classroom {
                                 api.prevent_close();
@@ -485,11 +563,23 @@ pub fn run() {
                     let mut guard = state_clone.write().await;
                     guard.capabilities = caps;
                     if let (Some(profile), Some(secret)) = (saved_profile, saved_secret) {
-                        let auto = profile.auto_start_advertising;
+                        let auto = profile.connected && profile.auto_start_advertising;
+                        let is_connected = profile.connected;
                         guard.profile = Some(profile);
                         guard.secret_key = Some(secret);
-                        guard.state = BeaconLifecycleState::Idle;
-                        guard.push_log("info", "Loaded saved beacon configuration.");
+                        guard.state = if is_connected {
+                            BeaconLifecycleState::Idle
+                        } else {
+                            BeaconLifecycleState::Disconnected
+                        };
+                        guard.push_log(
+                            "info",
+                            if is_connected {
+                                "Loaded saved beacon configuration."
+                            } else {
+                                "Loaded saved beacon credentials (disconnected)."
+                            },
+                        );
                         auto
                     } else {
                         guard.state = BeaconLifecycleState::Unregistered;
@@ -513,7 +603,7 @@ pub fn run() {
             get_snapshot,
             check_capabilities,
             register_device,
-            unregister_device,
+            disconnect_device,
             start_beacon,
             stop_beacon,
             rename_beacon,

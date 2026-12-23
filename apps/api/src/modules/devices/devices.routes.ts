@@ -11,6 +11,7 @@ import {
   attendanceRooms,
   courses,
   db,
+  getAuthorizedDeviceWithOwnerById,
   getCourseAttendanceWithStudents,
   getDeviceDetailExtras,
   getStaffDevicesApi,
@@ -302,8 +303,8 @@ adminDevicesRouter.get("/summary", async (req, res) => {
     totalDevices: isAdmin ? allDevices.length : myDevices.length,
     activeDevices: isAdmin ? activeAll : activeMine,
     myDevices: myDevices.map((d) => ({
-      id: d.id,
-      name: d.uuid,
+      uuid: d.uuid,
+      name: d.name || d.type || "Unnamed Device",
       type: d.type,
       lastUsed: d.updatedAt,
       status: d.status,
@@ -313,45 +314,60 @@ adminDevicesRouter.get("/summary", async (req, res) => {
 });
 
 adminDevicesRouter.get("/", async (req, res) => {
-  const staffDevices = await getStaffDevicesApi(req.user!.id);
+  const user = req.user!;
+  const isAdmin = user.roleId === UserRole.ADMIN;
+  const staffDevices = await getStaffDevicesApi(isAdmin ? undefined : user.id);
   return sendSuccess(res, staffDevices);
 });
 
 adminDevicesRouter.post("/", validate(createAdminDeviceSchema), async (req, res) => {
   const user = req.user!;
   const {
-    body: { type, status },
+    body: { name, type, status },
   } = getValidated(req, createAdminDeviceSchema);
 
   const created = await AuthorizedDevices.create({
     userId: user.id,
     uuid: crypto.randomUUID(),
+    name,
     type,
     status,
   });
-  const newDevice = { deviceId: created.id, uuid: created.uuid };
 
   await Promise.all([
     Activities.create({
       userId: user.id,
       category: "Device Management",
       action: "Registered new device",
-      affectedItem: newDevice.uuid,
-      details: `Device ${newDevice.uuid} registered for lecturer #${user}`,
+      affectedItem: created.uuid,
+      details: `Device '${created.name ?? created.uuid}' (${created.uuid}) registered for ${user.name}`,
     }),
     recordAuditLog(req, user, {
       action: "device.registered",
       entityType: "device",
-      entityId: newDevice.uuid,
+      entityId: created.uuid,
       metadata: {
-        deviceId: newDevice.deviceId,
+        name: created.name ?? null,
         type: type ?? null,
         status,
       },
     }),
   ]);
 
-  return sendSuccess(res, newDevice, { status: 201 });
+  return sendSuccess(
+    res,
+    {
+      uuid: created.uuid,
+      name: created.name,
+      type: created.type,
+      status: created.status,
+      owner: user.name,
+      ownerRole: user.roleId === UserRole.ADMIN ? "Admin" : "Lecturer",
+      authorizedAt: created.authorizedAt,
+      updatedAt: created.updatedAt,
+    },
+    { status: 201 }
+  );
 });
 
 adminDevicesRouter.get(
@@ -362,7 +378,7 @@ adminDevicesRouter.get(
       params: { deviceId },
     } = getValidated(req, adminDeviceIdParamsSchema);
 
-  const device = await AuthorizedDevices.getById(deviceId);
+  const device = await getAuthorizedDeviceWithOwnerById(deviceId);
   if (!device) {
     throw new NotFoundError("Device not found");
   }
@@ -395,13 +411,16 @@ adminDevicesRouter.get(
   }
 
   return sendSuccess(res, {
-    id: device.id,
-    name: device.uuid,
-    type: device.type || "Tablet",
-    model: device.uuid,
+    uuid: device.uuid,
+    name: device.name || device.type || "Unnamed Device",
+    type: device.type || "Laptop",
     status: device.status || "active",
-    lastSync: recentActivity.length ? recentActivity[0].timestamp : "",
-    lastUsed: recentActivity.length ? recentActivity[0].timestamp : "",
+    owner: device.ownerName || "",
+    ownerRole: device.ownerRoleName || "Staff",
+    authorizedAt: device.authorizedAt,
+    updatedAt: device.updatedAt,
+    lastSync: device.updatedAt,
+    lastUsed: recentActivity.length ? recentActivity[0].timestamp : device.updatedAt,
     assignedCourses,
     recentActivity,
   });
@@ -415,36 +434,60 @@ adminDevicesRouter.post(
       params: { deviceId },
       body,
     } = getValidated(req, deviceActionSchema);
-    const numericId = Number.parseInt(deviceId, 10);
-    const device = Number.isFinite(numericId)
-      ? await AuthorizedDevices.getById(numericId)
-      : await AuthorizedDevices.getByUuid(deviceId);
+    const device = await AuthorizedDevices.getByUuid(deviceId);
+    if (!device) {
+      throw new NotFoundError("Device not found");
+    }
 
     switch (body.action) {
       case "ping":
-        if (device) enqueueDeviceMessage(device.uuid, "ping");
+        enqueueDeviceMessage(device.uuid, "ping");
         return sendSuccess(res, { message: "Ping sent successfully!" });
       case "restart":
-        if (device) enqueueDeviceMessage(device.uuid, "restart");
+        enqueueDeviceMessage(device.uuid, "restart");
         return sendSuccess(res, { message: "Device restart queued." });
       case "start":
-        if (device) enqueueDeviceMessage(device.uuid, "start");
+        enqueueDeviceMessage(device.uuid, "start");
         return sendSuccess(res, { message: "Device start queued." });
       case "stop":
-        if (device) enqueueDeviceMessage(device.uuid, "stop");
+        enqueueDeviceMessage(device.uuid, "stop");
         return sendSuccess(res, { message: "Device stop queued." });
       case "rename": {
         const newName = body.name;
-        if (device) enqueueDeviceMessage(device.uuid, `rename:${newName}`);
-        return sendSuccess(res, { message: `Rename to '${newName}' queued.` });
+        const updated = await AuthorizedDevices.update(device.uuid, {
+          name: newName,
+        });
+        enqueueDeviceMessage(device.uuid, `rename:${newName}`);
+        return sendSuccess(res, {
+          message: `Renamed to '${newName}'.`,
+          device: updated,
+        });
       }
-      case "edit":
-        return sendSuccess(res, { message: "Device details updated." });
-      case "delete":
-        if (device) {
-          enqueueDeviceMessage(device.uuid, "stop");
-          await AuthorizedDevices.delete(device.id);
+      case "edit": {
+        const updates: Partial<{
+          name: string;
+          type: "Laptop" | "Phone";
+          status: string;
+        }> = {};
+        if (body.data?.name !== undefined) updates.name = body.data.name;
+        if (body.data?.type !== undefined) updates.type = body.data.type;
+        if (body.data?.status !== undefined) updates.status = body.data.status;
+
+        const updated =
+          Object.keys(updates).length > 0
+            ? await AuthorizedDevices.update(device.uuid, updates)
+            : device;
+        if (updates.name && updates.name !== device.name) {
+          enqueueDeviceMessage(device.uuid, `rename:${updates.name}`);
         }
+        return sendSuccess(res, {
+          message: "Device details updated.",
+          device: updated,
+        });
+      }
+      case "delete":
+        enqueueDeviceMessage(device.uuid, "stop");
+        await AuthorizedDevices.delete(device.uuid);
         return sendSuccess(res, { message: "Device deleted." });
     }
   }
@@ -456,7 +499,7 @@ deviceTelemetryRouter.post(
   validate(registerHardwareDeviceSchema),
   async (req, res) => {
     const {
-      body: { username, deviceType },
+      body: { username, deviceType, deviceUuid: requestedUuid, name },
     } = getValidated(req, registerHardwareDeviceSchema);
 
     const user = await Users.getByUsername(username);
@@ -467,11 +510,44 @@ deviceTelemetryRouter.post(
       throw new NotFoundError("Lecturer not found");
     }
 
-    const deviceUuid = crypto.randomUUID();
+    if (requestedUuid) {
+      const existing = await AuthorizedDevices.getByUuid(requestedUuid);
+      if (existing) {
+        await assertTelemetryAuth(req, requestedUuid);
+
+        const secretKey =
+          existing.secretKey || crypto.randomBytes(32).toString("hex");
+        const deviceName = name || existing.name || `${user.username} ${deviceType}`;
+        const updated = await AuthorizedDevices.update(requestedUuid, {
+          userId: user.id,
+          name: deviceName,
+          type: deviceType,
+          status: "active",
+          secretKey,
+        });
+
+        await Activities.create({
+          userId: user.id,
+          category: "Device Management",
+          action: "Reconnected hardware device",
+          affectedItem: requestedUuid,
+          details: `Device '${deviceName}' (${deviceType}) reconnected for ${user.username}`,
+        });
+
+        return sendSuccess(res, {
+          deviceId: 0,
+          deviceUuid: updated.uuid,
+          secretKey,
+        });
+      }
+    }
+
+    const deviceUuid = requestedUuid ?? crypto.randomUUID();
     const secretKey = crypto.randomBytes(32).toString("hex");
-    const created = await AuthorizedDevices.create({
+    await AuthorizedDevices.create({
       userId: user.id,
       uuid: deviceUuid,
+      name: name || `${user.username} ${deviceType}`,
       type: deviceType,
       status: "active",
       secretKey,
@@ -482,18 +558,46 @@ deviceTelemetryRouter.post(
       category: "Device Management",
       action: "Registered hardware device",
       affectedItem: deviceUuid,
-      details: `Device ${deviceUuid} (${deviceType}) registered for ${user.username}`,
+      details: `Device '${name || deviceUuid}' (${deviceType}) registered for ${user.username}`,
     });
 
     return sendSuccess(
       res,
       {
-        deviceId: created.id,
+        deviceId: 0,
         deviceUuid,
         secretKey,
       },
       { status: 201 }
     );
+  }
+);
+
+deviceTelemetryRouter.post(
+  "/:deviceId/disconnect",
+  validate(deviceIdStringParamsSchema),
+  async (req, res) => {
+    const {
+      params: { deviceId },
+    } = getValidated(req, deviceIdStringParamsSchema);
+    await assertTelemetryAuth(req, deviceId);
+
+    const existing = await AuthorizedDevices.getByUuid(deviceId);
+    if (existing) {
+      await AuthorizedDevices.update(deviceId, { status: "inactive" });
+      await Activities.create({
+        userId: existing.userId,
+        category: "Device Management",
+        action: "Disconnected hardware device",
+        affectedItem: deviceId,
+        details: `Device '${existing.name || deviceId}' disconnected`,
+      });
+    }
+
+    return sendSuccess(res, {
+      disconnected: true,
+      deviceUuid: deviceId,
+    });
   }
 );
 

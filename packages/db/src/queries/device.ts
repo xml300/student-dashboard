@@ -13,9 +13,9 @@ import {
 export async function getAuthorizedDevicesWithOwner(userId?: number) {
   const baseQuery = db
     .select({
-      id: authorizedDevices.id,
-      userId: authorizedDevices.userId,
       uuid: authorizedDevices.uuid,
+      userId: authorizedDevices.userId,
+      name: authorizedDevices.name,
       type: authorizedDevices.type,
       status: authorizedDevices.status,
       authorizedAt: authorizedDevices.authorizedAt,
@@ -29,17 +29,19 @@ export async function getAuthorizedDevicesWithOwner(userId?: number) {
     .leftJoin(roles, eq(users.roleId, roles.id));
 
   if (userId !== undefined) {
-    return await baseQuery.where(eq(authorizedDevices.userId, userId));
+    return await baseQuery
+      .where(eq(authorizedDevices.userId, userId))
+      .orderBy(desc(authorizedDevices.updatedAt));
   }
-  return await baseQuery;
+  return await baseQuery.orderBy(desc(authorizedDevices.updatedAt));
 }
 
-export async function getAuthorizedDeviceWithOwnerById(deviceId: number) {
+export async function getAuthorizedDeviceWithOwnerById(deviceUuid: string) {
   const [row] = await db
     .select({
-      id: authorizedDevices.id,
-      userId: authorizedDevices.userId,
       uuid: authorizedDevices.uuid,
+      userId: authorizedDevices.userId,
+      name: authorizedDevices.name,
       type: authorizedDevices.type,
       status: authorizedDevices.status,
       authorizedAt: authorizedDevices.authorizedAt,
@@ -51,25 +53,34 @@ export async function getAuthorizedDeviceWithOwnerById(deviceId: number) {
     .from(authorizedDevices)
     .leftJoin(users, eq(authorizedDevices.userId, users.id))
     .leftJoin(roles, eq(users.roleId, roles.id))
-    .where(eq(authorizedDevices.id, deviceId))
+    .where(eq(authorizedDevices.uuid, deviceUuid))
     .limit(1);
 
   return row ?? null;
 }
 
-export async function getStaffDevicesApi(userId: number) {
-  return await db
+export async function getStaffDevicesApi(userId?: number) {
+  const baseQuery = db
     .select({
-      id: authorizedDevices.id,
-      name: users.username,
+      uuid: authorizedDevices.uuid,
+      name: authorizedDevices.name,
       type: authorizedDevices.type,
-      model: authorizedDevices.uuid,
       status: authorizedDevices.status,
       owner: users.username,
+      ownerRole: roles.name,
+      authorizedAt: authorizedDevices.authorizedAt,
+      updatedAt: authorizedDevices.updatedAt,
     })
     .from(authorizedDevices)
     .leftJoin(users, eq(authorizedDevices.userId, users.id))
-    .where(eq(authorizedDevices.userId, userId));
+    .leftJoin(roles, eq(users.roleId, roles.id));
+
+  if (userId !== undefined) {
+    return await baseQuery
+      .where(eq(authorizedDevices.userId, userId))
+      .orderBy(desc(authorizedDevices.updatedAt));
+  }
+  return await baseQuery.orderBy(desc(authorizedDevices.updatedAt));
 }
 
 export async function getDeviceDetailExtras(

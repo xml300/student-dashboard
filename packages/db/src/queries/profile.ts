@@ -22,7 +22,7 @@ export async function getAdminProfileStats() {
   ] = await Promise.all([
     Courses.get(),
     db.select({ id: students.id }).from(students),
-    db.select({ id: authorizedDevices.id }).from(authorizedDevices),
+    db.select({ uuid: authorizedDevices.uuid }).from(authorizedDevices),
     db
       .select({
         id: lectureSessions.id,
@@ -75,7 +75,7 @@ export async function getLecturerProfileStats(
   const courseCodes = assignedRows.map((c) => c.code);
   const [myDevices, sessionRows, enrollmentRows] = await Promise.all([
     db
-      .select({ id: authorizedDevices.id })
+      .select({ uuid: authorizedDevices.uuid })
       .from(authorizedDevices)
       .where(eq(authorizedDevices.userId, userId)),
     courseCodes.length > 0

@@ -20,16 +20,17 @@ import {
   EmptyState,
 } from "@/components/CivicPrimitives";
 
+import type { AdminDevicePostResponse } from "@attendiq/shared";
+
 export interface ManagedDeviceItem {
-  id: number;
-  name: string;
   uuid: string;
+  name: string;
   type: string;
   status: string;
   owner: string;
   ownerRole: string;
   authorizedAt: string | null;
-  lastSync: string | null;
+  updatedAt: string | null;
 }
 
 interface DevicesManagementClientProps {
@@ -91,39 +92,32 @@ export default function DevicesManagementClient({
         device.type.toLowerCase().includes(q) ||
         device.uuid.toLowerCase().includes(q) ||
         device.owner.toLowerCase().includes(q) ||
-        device.ownerRole.toLowerCase().includes(q) ||
-        String(device.id).includes(q);
+        device.ownerRole.toLowerCase().includes(q);
       return tabMatch && queryMatch;
     });
   }, [devices, activeTab, searchQuery]);
 
   const handleAddDevice = async (device: {
     deviceName: string;
-    deviceType: string;
-    deviceUUID: string;
+    deviceType: "Laptop" | "Phone";
     status: string;
   }) => {
-    const created = await api.post<
-      Array<{ deviceId?: number; id?: number }> | { deviceId?: number; id?: number }
-    >("/admin/devices", {
-      uuid: device.deviceUUID,
+    const created = await api.post<AdminDevicePostResponse>("/admin/devices", {
+      name: device.deviceName,
       type: device.deviceType,
       status: device.status,
     });
-    const first = Array.isArray(created) ? created[0] : created;
-    const newId = first?.deviceId ?? first?.id;
-    if (newId) {
+    if (created?.uuid) {
       setDevices((prev) => [
         {
-          id: newId,
-          name: device.deviceName || `${device.deviceType} #${newId}`,
-          uuid: device.deviceUUID,
-          type: device.deviceType,
-          status: device.status,
-          owner: isAdmin ? "Campus Registry" : "You",
-          ownerRole: isAdmin ? "Admin" : "Lecturer",
-          authorizedAt: new Date().toISOString(),
-          lastSync: new Date().toISOString(),
+          uuid: created.uuid,
+          name: created.name || device.deviceName,
+          type: created.type || device.deviceType,
+          status: created.status || device.status,
+          owner: created.owner || (isAdmin ? "Campus Registry" : "You"),
+          ownerRole: created.ownerRole || (isAdmin ? "Admin" : "Lecturer"),
+          authorizedAt: created.authorizedAt ?? new Date().toISOString(),
+          updatedAt: created.updatedAt ?? new Date().toISOString(),
         },
         ...prev,
       ]);
@@ -268,7 +262,7 @@ export default function DevicesManagementClient({
                     normStatus(device.status)
                   );
                   return (
-                    <tr key={device.id} className="hover:bg-surface-muted/40 ledger-motion">
+                    <tr key={device.uuid} className="hover:bg-surface-muted/40 ledger-motion">
                       <td className="py-2.5 px-4">
                         <div className="flex items-center gap-2.5">
                           <span className="h-7 w-7 rounded-[6px] border border-border bg-surface-muted text-foreground flex items-center justify-center shrink-0">
@@ -277,7 +271,7 @@ export default function DevicesManagementClient({
                           <div className="leading-tight">
                             <div className="font-medium text-foreground text-sm">{device.name}</div>
                             <div className="font-mono-tabular text-[11px] text-muted-foreground">
-                              DEV_{device.id} · {device.type}
+                              {device.type}
                             </div>
                           </div>
                         </div>
@@ -302,17 +296,19 @@ export default function DevicesManagementClient({
                         )}
                       </td>
                       <td className="py-2.5 px-4 font-mono-tabular text-xs text-muted-foreground whitespace-nowrap">
-                        {device.lastSync
-                          ? new Date(device.lastSync).toLocaleDateString("en-US", {
+                        {device.updatedAt
+                          ? new Date(device.updatedAt).toLocaleString("en-US", {
                               year: "numeric",
                               month: "short",
                               day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
                             })
                           : "—"}
                       </td>
                       <td className="py-2.5 px-4 text-right">
                         <Link
-                          href={`/admin/devices/${device.id}`}
+                          href={`/admin/devices/${encodeURIComponent(device.uuid)}`}
                           className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline whitespace-nowrap"
                         >
                           Manage
@@ -329,7 +325,7 @@ export default function DevicesManagementClient({
           {/* Mobile Stacked Cards */}
           <div className="md:hidden divide-y divide-border">
             {filteredDevices.slice(0, mobileVisibleCount).map((device) => (
-              <div key={device.id} className="p-4 space-y-3">
+              <div key={device.uuid} className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="h-9 w-9 rounded-[6px] border border-border bg-surface-muted text-foreground flex items-center justify-center shrink-0">
@@ -349,10 +345,17 @@ export default function DevicesManagementClient({
 
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-border text-xs">
                   <span className="font-mono-tabular text-muted-foreground truncate max-w-[60%]">
-                    {device.uuid}
+                    {device.updatedAt
+                      ? new Date(device.updatedAt).toLocaleString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
+                      : device.type}
                   </span>
                   <Link
-                    href={`/admin/devices/${device.id}`}
+                    href={`/admin/devices/${encodeURIComponent(device.uuid)}`}
                     className="inline-flex items-center gap-1 min-h-[44px] px-2 font-medium text-primary hover:underline shrink-0"
                   >
                     Manage

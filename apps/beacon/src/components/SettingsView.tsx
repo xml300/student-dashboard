@@ -7,7 +7,7 @@ import {
   RefreshCw,
   ChevronRight,
   ChevronDown,
-  Trash2,
+  Unplug,
 } from "lucide-react";
 import type { BeaconProfile, BeaconSnapshot } from "../lib/tauri";
 import { ToggleSwitch } from "./ToggleSwitch";
@@ -23,7 +23,7 @@ interface SettingsViewProps {
   onThemeChange: (pref: ThemePreference) => void;
   onModeChange: (mode: BeaconMode, autoStart: boolean) => Promise<void>;
   onRecheckCaps: () => Promise<void>;
-  onUnregister: () => Promise<void>;
+  onDisconnect: () => Promise<void>;
   onClose: () => void;
 }
 
@@ -44,12 +44,12 @@ export function SettingsView({
   onThemeChange,
   onModeChange,
   onRecheckCaps,
-  onUnregister,
+  onDisconnect,
   onClose,
 }: SettingsViewProps) {
   const [diagOpen, setDiagOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [confirmUnregister, setConfirmUnregister] = useState(false);
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
   const isAndroid = platform === "android";
   const isClassroom = profile.mode === "classroom";
@@ -277,20 +277,22 @@ export function SettingsView({
           )}
         </section>
 
-        {/* Unregister */}
+        {/* Disconnect */}
         <section className="native-card px-4 py-3">
-          {confirmUnregister ? (
+          {confirmDisconnect ? (
             <div className="space-y-2.5">
               <p className="text-xs" style={{ color: "var(--ink-secondary)" }}>
-                Disconnect this device and remove its local credentials?
+                Disconnect this device from the server? Local credentials will
+                be kept so you can reconnect without creating a duplicate
+                device.
               </p>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => {
-                    setConfirmUnregister(false);
-                    void onUnregister();
+                    setConfirmDisconnect(false);
+                    void onDisconnect();
                   }}
                   className="px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer"
                   style={{ backgroundColor: "var(--danger)", color: "#fff" }}
@@ -299,7 +301,7 @@ export function SettingsView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setConfirmUnregister(false)}
+                  onClick={() => setConfirmDisconnect(false)}
                   className="px-3 py-1.5 rounded-md text-xs border cursor-pointer"
                   style={{ borderColor: "var(--border-strong)" }}
                 >
@@ -311,11 +313,11 @@ export function SettingsView({
             <button
               type="button"
               disabled={busy}
-              onClick={() => setConfirmUnregister(true)}
+              onClick={() => setConfirmDisconnect(true)}
               className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer"
               style={{ color: "var(--danger)" }}
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Unplug className="h-3.5 w-3.5" />
               Disconnect device
             </button>
           )}

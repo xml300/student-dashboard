@@ -13,6 +13,7 @@ export const validateDeviceImageSchema = {
 
 export const createAdminDeviceSchema = {
   body: z.object({
+    name: trimmedString("Device name required"),
     type: z.preprocess(
       (val) => (val === null ? undefined : val),
       z
@@ -27,7 +28,7 @@ export const createAdminDeviceSchema = {
 
 export const adminDeviceIdParamsSchema = {
   params: z.object({
-    deviceId: positiveInt("deviceId", "Device ID required"),
+    deviceId: nonEmptyString("Device UUID required"),
   }),
 } satisfies ValidationSchemas;
 
@@ -39,7 +40,7 @@ export const deviceIdStringParamsSchema = {
 
 export const deviceActionSchema = {
   params: z.object({
-    deviceId: nonEmptyString("Device ID required"),
+    deviceId: nonEmptyString("Device UUID required"),
   }),
   body: z.discriminatedUnion("action", [
     z.object({
@@ -47,7 +48,21 @@ export const deviceActionSchema = {
       name: trimmedString("New device name required"),
     }),
     z.object({
-      action: z.enum(["ping", "restart", "start", "stop", "edit", "delete"], {
+      action: z.literal("edit"),
+      data: z
+        .object({
+          name: trimmedString("Device name required").optional(),
+          type: z
+            .enum(DEVICE_TYPES, {
+              error: "Device type must be Laptop or Phone",
+            })
+            .optional(),
+          status: trimmedString("Status required").optional(),
+        })
+        .optional(),
+    }),
+    z.object({
+      action: z.enum(["ping", "restart", "start", "stop", "delete"], {
         error: "Unknown action",
       }),
     }),
@@ -58,6 +73,12 @@ export const registerHardwareDeviceSchema = {
   body: z.object({
     username: trimmedString("Lecturer username required"),
     deviceType: z.enum(DEVICE_TYPES).catch("Laptop"),
+    deviceUuid: z.string().uuid("Invalid device UUID").optional(),
+    name: z
+      .string()
+      .trim()
+      .max(100)
+      .optional(),
   }),
 } satisfies ValidationSchemas;
 

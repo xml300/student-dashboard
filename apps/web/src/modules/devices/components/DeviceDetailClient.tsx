@@ -62,7 +62,7 @@ export default function DeviceDetailClient({
     setActionMessage(null);
     try {
       const data = await api.post<{ message: string }>(
-        `/admin/devices/${device.id}/actions`,
+        `/admin/devices/${encodeURIComponent(device.uuid)}/actions`,
         { action }
       );
       setActionMessage({
@@ -82,15 +82,24 @@ export default function DeviceDetailClient({
     setActionLoading("edit");
     setActionMessage(null);
     try {
-      const data = await api.post<{ message: string }>(
-        `/admin/devices/${device.id}/actions`,
-        { action: "edit", data: { name: editName, type: editType, status: editStatus } }
-      );
+      const data = await api.post<{
+        message: string;
+        device?: {
+          name?: string | null;
+          type?: string | null;
+          status?: string;
+          updatedAt?: string | null;
+        };
+      }>(`/admin/devices/${encodeURIComponent(device.uuid)}/actions`, {
+        action: "edit",
+        data: { name: editName, type: editType, status: editStatus },
+      });
       setDevice((prev) => ({
         ...prev,
-        name: editName,
-        type: editType,
-        status: editStatus,
+        name: data.device?.name ?? editName,
+        type: data.device?.type ?? editType,
+        status: data.device?.status ?? editStatus,
+        updatedAt: data.device?.updatedAt ?? new Date().toISOString(),
       }));
       setShowEdit(false);
       setActionMessage({
@@ -110,7 +119,10 @@ export default function DeviceDetailClient({
     setActionLoading("delete");
     setActionMessage(null);
     try {
-      await api.post(`/admin/devices/${device.id}/actions`, { action: "delete" });
+      await api.post(
+        `/admin/devices/${encodeURIComponent(device.uuid)}/actions`,
+        { action: "delete" }
+      );
       setShowDeleteConfirm(false);
       navigate("/admin/devices");
     } catch (err) {
@@ -157,7 +169,7 @@ export default function DeviceDetailClient({
                   {device.name}
                 </h1>
                 <p className="font-mono-tabular text-xs text-muted-foreground mt-0.5">
-                  DEV_{device.id} · {device.type}
+                  {device.type}
                 </p>
               </div>
             </div>
@@ -267,7 +279,7 @@ export default function DeviceDetailClient({
                   Last Updated
                 </div>
                 <div className="font-mono-tabular text-sm text-foreground mt-1">
-                  {device.lastSync ? new Date(device.lastSync).toLocaleString() : "Never"}
+                  {device.updatedAt ? new Date(device.updatedAt).toLocaleString() : "Never"}
                 </div>
               </div>
             </div>
@@ -332,7 +344,6 @@ export default function DeviceDetailClient({
                 >
                   <option value="Laptop">Laptop</option>
                   <option value="Phone">Phone</option>
-                  <option value="Tablet">Tablet</option>
                 </select>
               </div>
               <div>

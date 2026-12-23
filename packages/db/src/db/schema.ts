@@ -98,9 +98,9 @@ export const studentEnrollments = pgTable('student_enrollments', {
 });
 
 export const authorizedDevices = pgTable('authorized_devices', {
-  id: serial('id').primaryKey(),
+  uuid: varchar('uuid', { length: 100 }).primaryKey(),
   userId: integer('user_id').notNull().references(() => users.id),
-  uuid: varchar('uuid', { length: 100 }).unique().notNull(),
+  name: varchar('name', { length: 100 }),
   type: varchar('type', { length: 50, enum: ["Laptop", "Phone"] }),
   status: varchar('status', { length: 30 }).notNull(),
   secretKey: varchar('secret_key', { length: 128 }),

@@ -8,8 +8,8 @@ export const AuthorizedDevices = {
         const devices = await db.select().from(authorizedDevices);
         return devices;
     },
-    getById: async (id: number) => {
-        const [device] = await db.select().from(authorizedDevices).where(eq(authorizedDevices.id, id)).limit(1);
+    getById: async (uuid: string) => {
+        const [device] = await db.select().from(authorizedDevices).where(eq(authorizedDevices.uuid, uuid)).limit(1);
         return device;
     },
     getByUuid: async (uuid: string) => {
@@ -33,12 +33,12 @@ export const AuthorizedDevices = {
         const [newDevice] = await db.insert(authorizedDevices).values(data).returning();
         return newDevice;
     },
-    update: async (id: number, data: Partial<AuthorizedDevice>) => {
-        const [updatedDevice] = await db.update(authorizedDevices).set(data).where(eq(authorizedDevices.id, id)).returning();
+    update: async (uuid: string, data: Partial<AuthorizedDevice>) => {
+        const [updatedDevice] = await db.update(authorizedDevices).set(data).where(eq(authorizedDevices.uuid, uuid)).returning();
         return updatedDevice;
     },
-    delete: async (id: number) => {
-        const [deletedDevice] = await db.delete(authorizedDevices).where(eq(authorizedDevices.id, id)).returning();
+    delete: async (uuid: string) => {
+        const [deletedDevice] = await db.delete(authorizedDevices).where(eq(authorizedDevices.uuid, uuid)).returning();
         return deletedDevice;
     },
     deleteByUserId: async (userId: number) => {

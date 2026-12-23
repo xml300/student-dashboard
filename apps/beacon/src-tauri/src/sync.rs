@@ -45,7 +45,7 @@ pub fn spawn_sync_loop(app: AppHandle, state: SharedAppState, ble: BleController
             let (api_base, device_uuid, secret_key) = {
                 let guard = state.read().await;
                 match (&guard.profile, &guard.secret_key) {
-                    (Some(p), Some(s)) => (
+                    (Some(p), Some(s)) if p.connected => (
                         p.api_base_url.trim_end_matches('/').to_string(),
                         p.device_uuid.clone(),
                         s.clone(),
