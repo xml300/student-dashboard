@@ -1,15 +1,24 @@
 import crypto from "node:crypto";
 import { Router, type Request } from "express";
+import { and, desc, eq } from "drizzle-orm";
 import multer from "multer";
 import {
   Activities,
   AuthorizedDevices,
+  LectureSessions,
   Users,
+  attendanceRecords,
+  attendanceRooms,
+  courses,
+  db,
+  getCourseAttendanceWithStudents,
   getDeviceDetailExtras,
   getStaffDevicesApi,
+  lectureSessions,
 } from "@attendiq/db";
 import {
   AppError,
+  AttendanceStatus,
   BEACON_SIGNATURE_HEADER,
   BEACON_TIMESTAMP_HEADER,
   BadRequestError,
@@ -24,6 +33,7 @@ import {
 import { recordAuditLog } from "@/lib/audit";
 import { verifyDeviceTelemetryRequest } from "@/lib/beaconCrypto";
 import { sendSuccess } from "@/lib/response";
+import { isSessionOpen } from "@/utils/sessions";
 import {
   requireAuth,
   requireStudent,
@@ -567,3 +577,170 @@ deviceTelemetryRouter.get("/:deviceId/responses", async (req, res) => {
     responses: validResponses.map((r) => r.response),
   });
 });
+
+// GET /api/v1/admin/devices/:deviceId/active-session
+// Beacon-authenticated (HMAC) read-only view of the currently open session & roster
+deviceTelemetryRouter.get("/:deviceId/active-session", async (req, res) => {
+  const deviceId = String(req.params.deviceId || "");
+  if (!deviceId) throw new BadRequestError("Device ID required");
+  await assertTelemetryAuth(req, deviceId);
+
+  const candidates = await db
+    .select({
+      session: lectureSessions,
+      course: courses,
+    })
+    .from(attendanceRooms)
+    .innerJoin(
+      lectureSessions,
+      eq(attendanceRooms.sessionId, lectureSessions.id)
+    )
+    .leftJoin(courses, eq(lectureSessions.courseCode, courses.code))
+    .where(eq(attendanceRooms.deviceUUID, deviceId))
+    .orderBy(desc(lectureSessions.createdAt))
+    .limit(5);
+
+  const active = candidates.find((row) => isSessionOpen(row.session));
+  if (!active || !active.session.courseCode) {
+    return sendSuccess(res, {
+      session: null,
+      summary: { attendees: 0, totalStudents: 0 },
+      students: [],
+    });
+  }
+
+  const { session, course } = active;
+  const rows = await getCourseAttendanceWithStudents(
+    session.courseCode!,
+    session.id
+  );
+
+  const students = rows
+    .map((row) => ({
+      recordId: row.recordId,
+      studentId: row.studentId ?? 0,
+      username: row.username || row.matricNo,
+      matricNo: row.matricNo,
+      attended: (row.record ?? 0) === AttendanceStatus.PRESENT,
+      recordedAt: row.recordedAt ? row.recordedAt.toISOString() : null,
+    }))
+    .sort((a, b) => a.username.localeCompare(b.username));
+
+  const totalStudents = students.length;
+  const attendees = students.filter((s) => s.attended).length;
+
+  return sendSuccess(res, {
+    session: {
+      id: session.id,
+      courseCode: session.courseCode,
+      courseName: course?.name ?? session.courseCode,
+      startedAt: session.startedAt.toISOString(),
+      duration: session.duration,
+      status: session.status,
+    },
+    summary: {
+      attendees,
+      totalStudents,
+    },
+    students,
+  });
+});
+
+// PATCH /api/v1/admin/devices/:deviceId/sessions/:sessionId/attendance
+// Beacon-authenticated (HMAC) manual override for a student's check-in status
+deviceTelemetryRouter.patch(
+  "/:deviceId/sessions/:sessionId/attendance",
+  async (req, res) => {
+    const deviceId = String(req.params.deviceId || "");
+    if (!deviceId) throw new BadRequestError("Device ID required");
+    await assertTelemetryAuth(req, deviceId);
+
+    const sessionId = requirePositiveInt(req.params.sessionId, "sessionId");
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const studentId = requirePositiveInt(body.studentId, "studentId");
+    if (typeof body.attended !== "boolean") {
+      throw new BadRequestError("attended (boolean) is required");
+    }
+    const attended = body.attended;
+
+    const [room] = await db
+      .select({ id: attendanceRooms.id })
+      .from(attendanceRooms)
+      .where(
+        and(
+          eq(attendanceRooms.sessionId, sessionId),
+          eq(attendanceRooms.deviceUUID, deviceId)
+        )
+      )
+      .limit(1);
+
+    if (!room) {
+      throw new ForbiddenError("This beacon is not linked to that session");
+    }
+
+    const session = await LectureSessions.getById(sessionId);
+    if (!session || !isSessionOpen(session)) {
+      throw new BadRequestError("Attendance session is closed");
+    }
+
+    const statusValue = attended
+      ? AttendanceStatus.PRESENT
+      : AttendanceStatus.ABSENT;
+    const now = new Date();
+    const existing = await LectureSessions.getRecordByStudentId(
+      sessionId,
+      studentId
+    );
+
+    if (existing) {
+      await db
+        .update(attendanceRecords)
+        .set({
+          record: statusValue,
+          recordedAt: attended ? now : null,
+        })
+        .where(eq(attendanceRecords.id, existing.id));
+    } else {
+      await LectureSessions.markRecord(sessionId, studentId, statusValue);
+    }
+
+    const device = await AuthorizedDevices.getByUuid(deviceId);
+    const owner = device ? await Users.getById(device.userId) : null;
+    if (owner) {
+      await Promise.all([
+        Activities.create({
+          userId: owner.id,
+          courseCode: session.courseCode ?? undefined,
+          category: "Attendance",
+          action: attended
+            ? "Manual check-in override (Beacon)"
+            : "Manual absence override (Beacon)",
+          affectedItem: `session:${sessionId}/student:${studentId}`,
+          details: `Beacon ${deviceId} marked student #${studentId} as ${attended ? "present" : "absent"} in session ${sessionId}`,
+        }),
+        recordAuditLog(
+          req,
+          { id: owner.id, roleId: owner.roleId },
+          {
+            action: "attendance.manual_override",
+            entityType: "attendance",
+            entityId: `${sessionId}:${studentId}`,
+            metadata: {
+              sessionId,
+              studentId,
+              attended,
+              deviceUuid: deviceId,
+            },
+          }
+        ),
+      ]);
+    }
+
+    return sendSuccess(res, {
+      sessionId,
+      studentId,
+      attended,
+      recordedAt: attended ? now.toISOString() : null,
+    });
+  }
+);

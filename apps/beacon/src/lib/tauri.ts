@@ -53,8 +53,59 @@ export interface RegisterArgs {
   autoStartAdvertising: boolean;
 }
 
+export interface ActiveSessionInfo {
+  id: number;
+  courseCode: string;
+  courseName: string;
+  startedAt: string;
+  duration: number;
+  status: string;
+}
+
+export interface ActiveSessionSummary {
+  attendees: number;
+  totalStudents: number;
+}
+
+export interface SessionStudentRow {
+  recordId: number;
+  studentId: number;
+  username: string;
+  matricNo: string;
+  attended: boolean;
+  recordedAt: string | null;
+}
+
+export interface ActiveSessionPayload {
+  session: ActiveSessionInfo | null;
+  summary: ActiveSessionSummary;
+  students: SessionStudentRow[];
+}
+
+export interface OverrideAttendanceArgs {
+  sessionId: number;
+  studentId: number;
+  attended: boolean;
+}
+
+export interface OverrideAttendanceResult {
+  sessionId: number;
+  studentId: number;
+  attended: boolean;
+  recordedAt: string | null;
+}
+
 export const isNativeTauri = (): boolean =>
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+export function detectPlatform(capabilities?: BleCapabilities | null): "android" | "desktop" {
+  const plat = capabilities?.platform?.toLowerCase() ?? "";
+  if (plat === "android" || plat === "ios") return "android";
+  if (typeof navigator !== "undefined" && /android/i.test(navigator.userAgent)) {
+    return "android";
+  }
+  return "desktop";
+}
 
 // ---------------------------------------------------------------------------
 // Interactive Browser Preview Mock (used only when viewing Vite in a browser)
@@ -65,12 +116,11 @@ let mockState: BeaconSnapshot = {
   state: "unregistered",
   profile: null,
   capabilities: {
-    platform: "browser-preview",
+    platform: "windows",
     bluetoothAvailable: true,
     peripheralRoleSupported: true,
     permissionsGranted: true,
-    detail:
-      "Running in Browser Preview Mode (simulated BLE). Launch the native Windows or Android app for live GATT advertising.",
+    detail: "Browser preview (simulated BLE).",
   },
   readCount: 0,
   lastSyncAt: null,
@@ -80,10 +130,53 @@ let mockState: BeaconSnapshot = {
     {
       timestamp: nowSec(),
       level: "info",
-      message: "Browser preview initialized. Register a beacon to test the dashboard.",
+      message: "Preview initialized.",
     },
   ],
 };
+
+let mockStudents: SessionStudentRow[] = [
+  {
+    recordId: 1,
+    studentId: 101,
+    username: "Amina Okafor",
+    matricNo: "CSC/2023/001",
+    attended: true,
+    recordedAt: new Date(Date.now() - 4 * 60 * 1000).toISOString(),
+  },
+  {
+    recordId: 2,
+    studentId: 102,
+    username: "Chidi Eze",
+    matricNo: "CSC/2023/014",
+    attended: true,
+    recordedAt: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
+  },
+  {
+    recordId: 3,
+    studentId: 103,
+    username: "Fatima Bello",
+    matricNo: "CSC/2023/022",
+    attended: false,
+    recordedAt: null,
+  },
+  {
+    recordId: 4,
+    studentId: 104,
+    username: "Tunde Adeyemi",
+    matricNo: "CSC/2023/039",
+    attended: false,
+    recordedAt: null,
+  },
+  {
+    recordId: 5,
+    studentId: 105,
+    username: "Zainab Musa",
+    matricNo: "CSC/2023/047",
+    attended: true,
+    recordedAt: new Date(Date.now() - 60 * 1000).toISOString(),
+  },
+];
 
 const mockListeners = new Set<(snap: BeaconSnapshot) => void>();
 let mockReadInterval: number | null = null;
@@ -121,7 +214,7 @@ export const beaconApi = {
 
   checkCapabilities: async (): Promise<BleCapabilities> => {
     if (isNativeTauri()) return invoke<BleCapabilities>("check_capabilities");
-    pushMockLog("info", "Checked simulated Bluetooth capabilities.");
+    pushMockLog("info", "Checked Bluetooth capabilities.");
     emitMock();
     return mockState.capabilities;
   },
@@ -147,10 +240,7 @@ export const beaconApi = {
     mockState.state = args.autoStartAdvertising ? "advertising" : "idle";
     mockState.lastSyncAt = nowSec();
     mockState.lastSyncOk = true;
-    pushMockLog(
-      "info",
-      `Registered preview beacon '${args.serverName.trim()}' (${uuid}).`
-    );
+    pushMockLog("info", `Registered '${args.serverName.trim()}'.`);
     if (args.autoStartAdvertising) {
       return beaconApi.startBeacon();
     }
@@ -165,7 +255,7 @@ export const beaconApi = {
     mockState.readCount = 0;
     mockState.lastSyncAt = null;
     mockState.lastSyncOk = null;
-    pushMockLog("info", "Preview beacon unregistered.");
+    pushMockLog("info", "Device unregistered.");
     return emitMock();
   },
 
@@ -176,16 +266,12 @@ export const beaconApi = {
     mockState.lastSyncOk = true;
     pushMockLog(
       "info",
-      `Simulated BLE advertising active as '${mockState.profile?.serverName ?? "Beacon"}'.`
+      `Broadcasting as '${mockState.profile?.serverName ?? "Beacon"}'.`
     );
     stopMockReads();
     mockReadInterval = window.setInterval(() => {
       mockState.readCount += 1;
       mockState.lastSyncAt = nowSec();
-      pushMockLog(
-        "info",
-        `Served signed HMAC beacon token (simulated read #${mockState.readCount}).`
-      );
       emitMock();
     }, 6000);
     return emitMock();
@@ -195,7 +281,7 @@ export const beaconApi = {
     if (isNativeTauri()) return invoke<BeaconSnapshot>("stop_beacon");
     stopMockReads();
     mockState.state = mockState.profile ? "idle" : "unregistered";
-    pushMockLog("info", "Simulated BLE advertising stopped.");
+    pushMockLog("info", "Broadcasting stopped.");
     return emitMock();
   },
 
@@ -205,7 +291,7 @@ export const beaconApi = {
     }
     if (mockState.profile) {
       mockState.profile.serverName = newName.trim();
-      pushMockLog("info", `Renamed beacon to '${newName.trim()}'.`);
+      pushMockLog("info", `Renamed to '${newName.trim()}'.`);
     }
     return emitMock();
   },
@@ -222,12 +308,56 @@ export const beaconApi = {
     if (mockState.profile) {
       mockState.profile.mode = mode;
       mockState.profile.autoStartAdvertising = autoStartAdvertising;
-      pushMockLog(
-        "info",
-        `Updated profile to ${mode} (autoStart=${autoStartAdvertising}).`
-      );
+      pushMockLog("info", `Updated mode to ${mode}.`);
     }
     return emitMock();
+  },
+
+  getActiveSession: async (): Promise<ActiveSessionPayload> => {
+    if (isNativeTauri()) {
+      return invoke<ActiveSessionPayload>("get_active_session");
+    }
+    const attendees = mockStudents.filter((s) => s.attended).length;
+    return {
+      session: {
+        id: 42,
+        courseCode: "CSC 301",
+        courseName: "Data Structures & Algorithms",
+        startedAt: new Date(Date.now() - 12 * 60 * 1000).toISOString(),
+        duration: 45,
+        status: "open",
+      },
+      summary: {
+        attendees,
+        totalStudents: mockStudents.length,
+      },
+      students: mockStudents.map((s) => ({ ...s })),
+    };
+  },
+
+  overrideAttendance: async (
+    args: OverrideAttendanceArgs
+  ): Promise<OverrideAttendanceResult> => {
+    if (isNativeTauri()) {
+      return invoke<OverrideAttendanceResult>("override_attendance", { args });
+    }
+    const recordedAt = args.attended ? new Date().toISOString() : null;
+    mockStudents = mockStudents.map((s) =>
+      s.studentId === args.studentId
+        ? { ...s, attended: args.attended, recordedAt }
+        : s
+    );
+    pushMockLog(
+      "info",
+      `Manual override: student #${args.studentId} marked ${args.attended ? "present" : "absent"}.`
+    );
+    emitMock();
+    return {
+      sessionId: args.sessionId,
+      studentId: args.studentId,
+      attended: args.attended,
+      recordedAt,
+    };
   },
 
   subscribeState: async (

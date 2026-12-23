@@ -5,7 +5,7 @@ pub mod sync;
 pub mod token;
 pub mod tray;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::RwLock;
@@ -13,6 +13,9 @@ use tokio::sync::RwLock;
 use crate::ble::{BleCapabilities, BleController};
 use crate::state::{
     AppStateInner, BeaconLifecycleState, BeaconMode, BeaconProfile, BeaconSnapshot, SharedAppState,
+};
+use crate::token::{
+    sign_telemetry_request, unix_timestamp_secs, SIGNATURE_HEADER, TIMESTAMP_HEADER,
 };
 
 struct ManagedApp {
@@ -48,6 +51,60 @@ struct RegisterApiResponse {
 struct UpdateSettingsArgs {
     mode: BeaconMode,
     auto_start_advertising: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ActiveSessionInfo {
+    id: i64,
+    course_code: String,
+    course_name: String,
+    started_at: String,
+    duration: i64,
+    status: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ActiveSessionSummary {
+    attendees: i64,
+    total_students: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SessionStudentRow {
+    record_id: i64,
+    student_id: i64,
+    username: String,
+    matric_no: String,
+    attended: bool,
+    recorded_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ActiveSessionPayload {
+    session: Option<ActiveSessionInfo>,
+    summary: ActiveSessionSummary,
+    students: Vec<SessionStudentRow>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OverrideAttendanceArgs {
+    session_id: i64,
+    student_id: i64,
+    attended: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OverrideAttendanceResult {
+    session_id: i64,
+    student_id: i64,
+    attended: bool,
+    recorded_at: Option<String>,
 }
 
 #[tauri::command]
@@ -249,6 +306,125 @@ async fn update_settings(
     Ok(snap)
 }
 
+#[tauri::command]
+async fn get_active_session(
+    managed: State<'_, ManagedApp>,
+) -> Result<ActiveSessionPayload, String> {
+    let (api_base, device_uuid, secret_key) = {
+        let guard = managed.state.read().await;
+        match (&guard.profile, &guard.secret_key) {
+            (Some(p), Some(s)) => (
+                p.api_base_url.trim_end_matches('/').to_string(),
+                p.device_uuid.clone(),
+                s.clone(),
+            ),
+            _ => return Err("Device is not registered.".to_string()),
+        }
+    };
+
+    let ts = unix_timestamp_secs();
+    let sig = sign_telemetry_request(&device_uuid, ts, &secret_key);
+    let url = format!("{api_base}/api/v1/admin/devices/{device_uuid}/active-session");
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| format!("HTTP client error: {e}"))?;
+
+    let resp = client
+        .get(&url)
+        .header(TIMESTAMP_HEADER, ts.to_string())
+        .header(SIGNATURE_HEADER, sig)
+        .send()
+        .await
+        .map_err(|e| format!("Failed to reach server: {e}"))?;
+
+    if !resp.status().is_success() {
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        return Err(format!("Failed to load session (HTTP {status}): {body}"));
+    }
+
+    let envelope = resp
+        .json::<ApiEnvelope<ActiveSessionPayload>>()
+        .await
+        .map_err(|e| format!("Invalid session response: {e}"))?;
+
+    Ok(envelope.data)
+}
+
+#[tauri::command]
+async fn override_attendance(
+    app: AppHandle,
+    managed: State<'_, ManagedApp>,
+    args: OverrideAttendanceArgs,
+) -> Result<OverrideAttendanceResult, String> {
+    let (api_base, device_uuid, secret_key) = {
+        let guard = managed.state.read().await;
+        match (&guard.profile, &guard.secret_key) {
+            (Some(p), Some(s)) => (
+                p.api_base_url.trim_end_matches('/').to_string(),
+                p.device_uuid.clone(),
+                s.clone(),
+            ),
+            _ => return Err("Device is not registered.".to_string()),
+        }
+    };
+
+    let ts = unix_timestamp_secs();
+    let sig = sign_telemetry_request(&device_uuid, ts, &secret_key);
+    let url = format!(
+        "{api_base}/api/v1/admin/devices/{device_uuid}/sessions/{}/attendance",
+        args.session_id
+    );
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| format!("HTTP client error: {e}"))?;
+
+    let resp = client
+        .patch(&url)
+        .header(TIMESTAMP_HEADER, ts.to_string())
+        .header(SIGNATURE_HEADER, sig)
+        .json(&serde_json::json!({
+            "studentId": args.student_id,
+            "attended": args.attended,
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("Failed to reach server: {e}"))?;
+
+    if !resp.status().is_success() {
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        return Err(format!("Override failed (HTTP {status}): {body}"));
+    }
+
+    let envelope = resp
+        .json::<ApiEnvelope<OverrideAttendanceResult>>()
+        .await
+        .map_err(|e| format!("Invalid override response: {e}"))?;
+
+    {
+        let mut guard = managed.state.write().await;
+        guard.push_log(
+            "info",
+            format!(
+                "Manual override: student #{} marked {} (session #{})",
+                args.student_id,
+                if args.attended { "present" } else { "absent" },
+                args.session_id
+            ),
+        );
+        let snap = guard.snapshot();
+        drop(guard);
+        let _ = app.emit("beacon:state", snap);
+    }
+
+    Ok(envelope.data)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let shared_state: SharedAppState = Arc::new(RwLock::new(AppStateInner::default()));
@@ -342,6 +518,8 @@ pub fn run() {
             stop_beacon,
             rename_beacon,
             update_settings,
+            get_active_session,
+            override_attendance,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AttendIQ Beacon");
