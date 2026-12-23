@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import Link from "@/components/Link";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import {
   CheckCircle2,
   AlertCircle,
@@ -8,10 +8,17 @@ import {
   Radio,
   Clock,
   ShieldCheck,
+  QrCode,
+  ClipboardList,
+  MapPin,
 } from "lucide-react";
 import {
+  AttendanceStatus,
   BEACON_DISCOVERY_SERVICE_UUID,
   BEACON_TOKEN_CHARACTERISTIC_UUID,
+  type AttendanceMarkPostResponse,
+  type AttendanceSummaryGetResponse,
+  type CheckInMethod,
 } from "@attendiq/shared";
 import { api } from "@/lib/api";
 import { useSlotRegistry } from "@/hooks/useSlots";
@@ -42,26 +49,26 @@ const validateDeviceAuthorization = async (imageData: string) => {
 export default function AttendancePage() {
   const navigate = useNavigate();
   const params = useParams();
+  const [searchParams] = useSearchParams();
   const sessionId = params?.sessionId as string;
+  const qrFromUrl = searchParams.get("qr")?.trim() || "";
+
   const [deviceUUID, setDeviceUUID] = useState<string | null>(null);
-  const [currentRoom, setCurrentRoom] = useState<{
-    id: string;
-    name: string;
-    status: string;
-  } | null>(null);
-  const [currentSession, setCurrentSession] = useState<{
-    id: string;
-    name: string;
-    time: string;
-    status: string;
-  } | null>(null);
+  const [summary, setSummary] = useState<AttendanceSummaryGetResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [pinInput, setPinInput] = useState("");
+  const [qrTokenInput, setQrTokenInput] = useState(qrFromUrl);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     message: string;
   } | null>(null);
   const intervalRef = useRef<number | null>(null);
+  const autoSubmittedQrRef = useRef(false);
+
+  const currentRoom = summary?.room ?? null;
+  const currentSession = summary?.session ?? null;
+  const checkInMethod: CheckInMethod = currentSession?.checkInMethod ?? "ble";
 
   useEffect(() => {
     let active = true;
@@ -69,13 +76,11 @@ export default function AttendancePage() {
     async function fetchAttendanceData() {
       if (!sessionId) return;
       try {
-        const data = await api.get<{
-          room: { id: string; name: string; status: string };
-          session: { id: string; name: string; time: string; status: string };
-        }>(`/attendance/summary?sessionId=${sessionId}`);
+        const data = await api.get<AttendanceSummaryGetResponse>(
+          `/attendance/summary?sessionId=${sessionId}`
+        );
         if (active) {
-          setCurrentRoom(data.room);
-          setCurrentSession(data.session);
+          setSummary(data);
         }
       } catch (err) {
         logger.debug("Attendance summary poll failed", { err, sessionId });
@@ -86,6 +91,19 @@ export default function AttendancePage() {
 
     fetchAttendanceData();
     intervalRef.current = window.setInterval(fetchAttendanceData, 5000);
+
+    return () => {
+      active = false;
+      if (intervalRef.current) {
+        window.clearInterval(intervalRef.current);
+      }
+    };
+  }, [sessionId]);
+
+  // Only require authorized student device check when session uses BLE
+  useEffect(() => {
+    if (!currentSession || currentSession.checkInMethod !== "ble") return;
+    let active = true;
 
     api
       .get<{ uuid?: string; image?: string }>("/device/authorize")
@@ -122,13 +140,70 @@ export default function AttendancePage() {
 
     return () => {
       active = false;
-      if (intervalRef.current) {
-        window.clearInterval(intervalRef.current);
-      }
     };
-  }, [sessionId]);
+  }, [currentSession?.checkInMethod]);
 
-  const handleTakeAttendance = async () => {
+  const handleSuccess = (res: AttendanceMarkPostResponse) => {
+    const isLate = res.status === AttendanceStatus.LATE;
+    setFeedback({
+      type: "success",
+      message: isLate
+        ? "Attendance marked (Late). Redirecting..."
+        : "Attendance marked successfully! Redirecting...",
+    });
+    setTimeout(() => navigate("/dashboard"), 1200);
+  };
+
+  const handleQrCheckIn = async (overrideToken?: string) => {
+    if (!currentSession) return;
+    const token = (overrideToken ?? qrTokenInput).trim();
+    const pin = pinInput.replace(/\s+/g, "").trim();
+
+    if (!token && !pin) {
+      setFeedback({
+        type: "error",
+        message: "Enter the 6-digit code shown on the projector or scan the QR code.",
+      });
+      return;
+    }
+
+    setFeedback(null);
+    setSubmitting(true);
+    try {
+      const res = await api.post<AttendanceMarkPostResponse>("/attendance/mark", {
+        sessionId: currentSession.id,
+        qrToken: token || undefined,
+        pin: !token ? pin : undefined,
+      });
+      handleSuccess(res);
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Could not verify QR code or PIN.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Auto-submit if student opened the page by scanning a rotating QR URL
+  useEffect(() => {
+    if (
+      qrFromUrl &&
+      currentSession &&
+      currentSession.checkInMethod === "qr" &&
+      currentSession.status === "ongoing" &&
+      !autoSubmittedQrRef.current
+    ) {
+      autoSubmittedQrRef.current = true;
+      handleQrCheckIn(qrFromUrl);
+    }
+  }, [qrFromUrl, currentSession?.id, currentSession?.checkInMethod, currentSession?.status]);
+
+  const handleBleCheckIn = async () => {
     let device: BluetoothDevice | undefined;
     setFeedback(null);
     setSubmitting(true);
@@ -154,10 +229,6 @@ export default function AttendancePage() {
         sessionId,
       });
 
-      logger.debug("Scanning Bluetooth service UUIDs", {
-        serviceUuids: SERVICE_UUIDs,
-      });
-
       device = await navigator.bluetooth.requestDevice({
         filters: [{ services: [BEACON_DISCOVERY_SERVICE_UUID] }],
         optionalServices: SERVICE_UUIDs,
@@ -170,7 +241,6 @@ export default function AttendancePage() {
       for (const uuid of SERVICE_UUIDs) {
         try {
           service = await server.getPrimaryService(uuid);
-          logger.debug("Matched Bluetooth primary service", { uuid });
           if (service) break;
         } catch (e) {
           logger.warn("Bluetooth service not found, trying next", {
@@ -189,18 +259,14 @@ export default function AttendancePage() {
       const decoder = new TextDecoder("utf-8");
       const beaconToken = decoder.decode(value).trim();
 
-      await api.post("/attendance/mark", {
-        uuid: deviceUUID,
+      const res = await api.post<AttendanceMarkPostResponse>("/attendance/mark", {
+        uuid: deviceUUID || "",
         sessionId: currentSession?.id,
         beaconToken,
         beaconUuid: service.uuid,
       });
 
-      setFeedback({
-        type: "success",
-        message: "Attendance marked successfully! Redirecting...",
-      });
-      setTimeout(() => navigate("/dashboard"), 1200);
+      handleSuccess(res);
     } catch (error) {
       logger.error("Attendance capture failed", { err: error, sessionId });
       setFeedback({
@@ -233,6 +299,14 @@ export default function AttendancePage() {
   const hasCourses = isEnabled("courses");
   const roomOpen = (currentRoom?.status ?? "").toLowerCase() === "open";
 
+  const methodHeader =
+    checkInMethod === "qr"
+      ? { icon: QrCode, label: "Rotating QR / 6-Digit Code" }
+      : checkInMethod === "manual"
+        ? { icon: ClipboardList, label: "Manual Roll Call" }
+        : { icon: Radio, label: "Classroom BLE Beacon" };
+  const MethodIcon = methodHeader.icon;
+
   return (
     <div className="max-w-xl mx-auto space-y-6">
       <div>
@@ -247,7 +321,13 @@ export default function AttendancePage() {
         <SectionHeader
           eyebrow={`Session #${sessionId}`}
           title="Attendance Check-In"
-          subtitle="Verify your physical presence via the classroom Bluetooth Low Energy beacon."
+          subtitle={
+            checkInMethod === "qr"
+              ? "Scan the rotating QR code or enter the 6-digit code displayed in class."
+              : checkInMethod === "manual"
+                ? "Your lecturer is recording attendance manually for this session."
+                : "Verify your physical presence via the classroom Bluetooth Low Energy beacon."
+          }
           headingLevel="h1"
           bordered
         />
@@ -263,15 +343,9 @@ export default function AttendancePage() {
           }`}
         >
           {feedback.type === "success" ? (
-            <CheckCircle2
-              className="h-5 w-5 shrink-0 mt-0.5"
-              aria-hidden="true"
-            />
+            <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
           ) : (
-            <AlertCircle
-              className="h-5 w-5 shrink-0 mt-0.5"
-              aria-hidden="true"
-            />
+            <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
           )}
           <span>{feedback.message}</span>
         </div>
@@ -280,8 +354,8 @@ export default function AttendancePage() {
       <section className="ledger-surface overflow-hidden">
         <div className="px-5 py-4 border-b border-border bg-surface-muted flex items-center justify-between gap-3">
           <div className="inline-flex items-center gap-2 text-xs font-mono-tabular uppercase tracking-[0.06em] text-muted-foreground">
-            <Radio className="h-4 w-4 text-primary" aria-hidden="true" />
-            <span>Classroom Beacon</span>
+            <MethodIcon className="h-4 w-4 text-primary" aria-hidden="true" />
+            <span>{methodHeader.label}</span>
           </div>
           {currentRoom ? (
             <StatusBadge
@@ -297,20 +371,26 @@ export default function AttendancePage() {
             <>
               <div>
                 <p className="font-mono-tabular text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
-                  Course Session
+                  {currentSession.sessionType.toUpperCase()} SESSION
                 </p>
                 <h2 className="font-display text-2xl font-medium text-foreground mt-1">
-                  {currentRoom.name}
+                  {currentSession.title || currentRoom.name}
                 </h2>
+                {currentSession.title && (
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {currentRoom.name}
+                  </p>
+                )}
               </div>
 
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-border rounded-[6px] border border-border overflow-hidden">
                 <div className="bg-surface px-4 py-3.5">
                   <dt className="font-mono-tabular text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
-                    Room ID
+                    Location / Room
                   </dt>
-                  <dd className="font-mono-tabular text-sm font-medium text-foreground mt-1">
-                    #{currentRoom.id}
+                  <dd className="font-mono-tabular text-sm font-medium text-foreground mt-1 inline-flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                    <span>{currentSession.location || `Room #${currentRoom.id}`}</span>
                   </dd>
                 </div>
                 <div className="bg-surface px-4 py-3.5">
@@ -318,14 +398,17 @@ export default function AttendancePage() {
                     Session Time
                   </dt>
                   <dd className="font-mono-tabular text-sm text-foreground mt-1 inline-flex items-center gap-1.5">
-                    <Clock
-                      className="h-3.5 w-3.5 text-muted-foreground"
-                      aria-hidden="true"
-                    />
+                    <Clock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                     <span>{sessionTimeLabel} UTC</span>
                   </dd>
                 </div>
               </dl>
+
+              {currentSession.lateAfterMinutes != null && roomOpen && (
+                <p className="text-xs text-muted-foreground">
+                  On-time cutoff: <span className="font-medium text-foreground">{currentSession.lateAfterMinutes} min</span> after start (later check-ins are marked Late).
+                </p>
+              )}
             </>
           ) : loading ? (
             <div className="space-y-4">
@@ -341,23 +424,63 @@ export default function AttendancePage() {
                 Session details unavailable
               </p>
               <p className="text-xs text-muted-foreground">
-                This session may have closed or does not have an active room
-                beacon yet.
+                This session may have closed or does not exist.
               </p>
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={handleTakeAttendance}
-            disabled={!currentRoom || !currentSession || submitting}
-            className="btn-primary w-full min-h-[48px] inline-flex items-center justify-center gap-2 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-            <span>
-              {submitting ? "Scanning & Verifying..." : "Mark Attendance"}
-            </span>
-          </button>
+          {checkInMethod === "qr" ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleQrCheckIn();
+              }}
+              className="space-y-3"
+            >
+              <label className="block space-y-1.5">
+                <span className="text-xs font-medium text-foreground">
+                  6-Digit Projector Code
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={7}
+                  placeholder="e.g. 482 910"
+                  value={pinInput}
+                  onChange={(e) => {
+                    setPinInput(e.target.value);
+                    setQrTokenInput("");
+                  }}
+                  disabled={!roomOpen || submitting}
+                  className="admin-input font-mono-tabular text-center text-2xl tracking-[0.2em] py-3"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={!currentSession || !roomOpen || submitting}
+                className="btn-primary w-full min-h-[48px] inline-flex items-center justify-center gap-2 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <QrCode className="h-4 w-4" aria-hidden="true" />
+                <span>{submitting ? "Verifying Code..." : "Submit Check-In Code"}</span>
+              </button>
+            </form>
+          ) : checkInMethod === "manual" ? (
+            <div className="rounded-[6px] border border-border bg-surface-muted/50 p-4 text-xs text-muted-foreground leading-relaxed">
+              Self check-in is disabled for this session. Your lecturer or teaching assistant will record attendance directly in the roll.
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handleBleCheckIn}
+              disabled={!currentRoom || !currentSession || !roomOpen || submitting}
+              className="btn-primary w-full min-h-[48px] inline-flex items-center justify-center gap-2 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {submitting ? "Scanning & Verifying..." : "Mark Attendance"}
+              </span>
+            </button>
+          )}
 
           <div className="flex items-start gap-2.5 text-xs text-muted-foreground pt-2 border-t border-border">
             <ShieldCheck
@@ -365,8 +488,11 @@ export default function AttendancePage() {
               aria-hidden="true"
             />
             <p className="leading-relaxed">
-              Keep Bluetooth enabled and stay inside the lecture hall while
-              AttendIQ verifies the classroom beacon UUID.
+              {checkInMethod === "qr"
+                ? "Codes rotate automatically every few seconds to verify in-person classroom presence."
+                : checkInMethod === "manual"
+                  ? "Manual roll call updates appear in your attendance history as soon as your lecturer saves them."
+                  : "Keep Bluetooth enabled and stay inside the lecture hall while AttendIQ verifies the classroom beacon UUID."}
             </p>
           </div>
         </div>

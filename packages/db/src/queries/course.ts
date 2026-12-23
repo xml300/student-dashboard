@@ -3,6 +3,7 @@ import { db } from "../db";
 import {
   attendanceRecords,
   courseAssignments,
+  courseAttendanceSettings,
   courses,
   lectureSessions,
   studentEnrollments,
@@ -131,6 +132,9 @@ export async function getCourseAttendanceWithStudents(
       studentId: attendanceRecords.studentId,
       record: attendanceRecords.record,
       recordedAt: attendanceRecords.recordedAt,
+      checkInMethod: attendanceRecords.checkInMethod,
+      remarks: attendanceRecords.remarks,
+      updatedBy: attendanceRecords.updatedBy,
       sessionCreatedAt: lectureSessions.createdAt,
       username: users.username,
       matricNo: students.matricNo,
@@ -154,6 +158,9 @@ export async function getLatestCourseAttendanceWithStudents(courseCode: string) 
       studentId: attendanceRecords.studentId,
       record: attendanceRecords.record,
       recordedAt: attendanceRecords.recordedAt,
+      checkInMethod: attendanceRecords.checkInMethod,
+      remarks: attendanceRecords.remarks,
+      updatedBy: attendanceRecords.updatedBy,
       sessionCreatedAt: lectureSessions.createdAt,
       username: users.username,
       matricNo: students.matricNo,
@@ -254,9 +261,31 @@ export async function getCourseApiOverview(courseCode: string) {
     }>(sql`
       SELECT
         (
-          SELECT avg(ar.record) * 100
+          SELECT
+            CASE
+              WHEN COUNT(*) FILTER (
+                WHERE NOT (ar.record = 2 AND COALESCE(cas.excused_policy, 'exclude') = 'exclude')
+              ) = 0 THEN NULL
+              ELSE (
+                SUM(
+                  CASE
+                    WHEN ar.record = 1 THEN 1.0
+                    WHEN ar.record = 3 THEN COALESCE(cas.late_weight, 0.5)
+                    WHEN ar.record = 2 AND COALESCE(cas.excused_policy, 'exclude') = 'present' THEN 1.0
+                    ELSE 0.0
+                  END
+                )::float
+                / NULLIF(
+                  COUNT(*) FILTER (
+                    WHERE NOT (ar.record = 2 AND COALESCE(cas.excused_policy, 'exclude') = 'exclude')
+                  ),
+                  0
+                )
+              ) * 100
+            END
           FROM ${attendanceRecords} ar
-          LEFT JOIN ${lectureSessions} ls ON ar.session_id = ls.id
+          INNER JOIN ${lectureSessions} ls ON ar.session_id = ls.id
+          LEFT JOIN ${courseAttendanceSettings} cas ON cas.course_code = ls.course_code
           WHERE ls.course_code = ${courseCode}
         ) AS attendance_rate,
         (

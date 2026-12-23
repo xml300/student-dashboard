@@ -37,7 +37,16 @@ export const LectureSessions = {
             .limit(1);
         return record;
     },
-    markRecord: async (id: number,  studentId: number, attendanceRecord: number) => {
+    markRecord: async (
+        id: number,
+        studentId: number,
+        attendanceRecord: number,
+        options?: {
+            checkInMethod?: string | null;
+            remarks?: string | null;
+            updatedBy?: number | null;
+        }
+    ) => {
         const [existing] = await db.select({ id: attendanceRecords.id })
         .from(attendanceRecords)
         .where(and(
@@ -46,9 +55,22 @@ export const LectureSessions = {
         ));
 
         if(existing){
-            return await db.update(attendanceRecords).set({
+            const updatePayload: Partial<typeof attendanceRecords.$inferInsert> = {
                 record: attendanceRecord,
-            }).where(eq(attendanceRecords.id, existing.id)).returning({recordId: attendanceRecords.id});
+                recordedAt: new Date(),
+            };
+            if (options?.checkInMethod !== undefined) {
+                updatePayload.checkInMethod = options.checkInMethod;
+            }
+            if (options?.remarks !== undefined) {
+                updatePayload.remarks = options.remarks;
+            }
+            if (options?.updatedBy !== undefined) {
+                updatePayload.updatedBy = options.updatedBy;
+            }
+            return await db.update(attendanceRecords).set(updatePayload)
+                .where(eq(attendanceRecords.id, existing.id))
+                .returning({recordId: attendanceRecords.id});
         }
 
         
@@ -56,6 +78,9 @@ export const LectureSessions = {
             sessionId: id,
             studentId: studentId,
             record: attendanceRecord,
+            checkInMethod: options?.checkInMethod ?? null,
+            remarks: options?.remarks ?? null,
+            updatedBy: options?.updatedBy ?? null,
         }).returning({ recordId: attendanceRecords.id });
         return newRecord;
     },

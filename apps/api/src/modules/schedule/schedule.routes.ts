@@ -1,16 +1,32 @@
 import { Router } from "express";
 import {
+  CourseSchedules,
+  Courses,
   LectureSessions,
+  Lecturers,
   Students,
   getAdminScheduleApiRows,
   getLectureSessions,
 } from "@attendiq/db";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UserRole,
+} from "@attendiq/shared";
+import { recordAuditLog } from "@/lib/audit";
 import { sendSuccess } from "@/lib/response";
+import { spawnSessionFromSchedule } from "@/lib/sessionScheduler";
 import { requireStudent } from "@/middleware/auth";
 import { getValidated, validate } from "@/middleware/validate";
 import {
+  createRecurringScheduleSchema,
   createScheduleSchema,
   deleteScheduleSchema,
+  listRecurringSchedulesQuerySchema,
+  recurringScheduleIdParamsSchema,
+  updateRecurringScheduleSchema,
   updateScheduleSchema,
 } from "./schedule.schemas";
 
@@ -102,5 +118,200 @@ adminScheduleRouter.delete(
     } = getValidated(req, deleteScheduleSchema);
     await LectureSessions.delete(sessionId);
     return sendSuccess(res, { deleted: true });
+  }
+);
+
+// --- Recurring Course Schedules ---
+
+// GET /api/v1/admin/schedule/recurring?courseCode=...
+adminScheduleRouter.get(
+  "/recurring",
+  validate(listRecurringSchedulesQuerySchema),
+  async (req, res) => {
+    const user = req.user!;
+    const {
+      query: { courseCode },
+    } = getValidated(req, listRecurringSchedulesQuerySchema);
+
+    if (user.roleId === UserRole.ADMIN) {
+      const rows = courseCode
+        ? await CourseSchedules.getByCourseCode(courseCode)
+        : await CourseSchedules.getAll();
+      return sendSuccess(res, rows);
+    }
+
+    const assigned = await Lecturers.getCourses(
+      user.lecturerId ?? user.id
+    );
+    const assignedCodes = assigned.map((c) => c.courses.code);
+    if (courseCode) {
+      if (!assignedCodes.includes(courseCode)) {
+        throw new ForbiddenError("You are not assigned to this course");
+      }
+      const rows = await CourseSchedules.getByCourseCode(courseCode);
+      return sendSuccess(res, rows);
+    }
+
+    const rows = await CourseSchedules.getByCourseCodes(assignedCodes);
+    return sendSuccess(res, rows);
+  }
+);
+
+// POST /api/v1/admin/schedule/recurring
+adminScheduleRouter.post(
+  "/recurring",
+  validate(createRecurringScheduleSchema),
+  async (req, res) => {
+    const user = req.user!;
+    const { body } = getValidated(req, createRecurringScheduleSchema);
+
+    const course = await Courses.getByCode(body.courseCode);
+    if (!course) {
+      throw new NotFoundError("Course not found");
+    }
+
+    if (user.roleId !== UserRole.ADMIN) {
+      const isAssigned = await Lecturers.isAssignedCourse(
+        user.lecturerId ?? user.id,
+        course.code
+      );
+      if (!isAssigned) {
+        throw new ForbiddenError("You are not assigned to this course");
+      }
+    }
+
+    const created = await CourseSchedules.create({
+      courseCode: course.code,
+      dayOfWeek: body.dayOfWeek,
+      startTime: body.startTime,
+      duration: body.duration,
+      lateAfterMinutes: body.lateAfterMinutes ?? null,
+      checkInMethod: body.checkInMethod,
+      location: body.location ?? null,
+      sessionType: body.sessionType,
+      title: body.title ?? null,
+      autoOpen: body.autoOpen,
+      active: body.active,
+      createdBy: user.id,
+    });
+
+    await recordAuditLog(req, user, {
+      action: "schedule.recurring.created",
+      entityType: "session",
+      entityId: created.id,
+      metadata: {
+        courseCode: created.courseCode,
+        dayOfWeek: created.dayOfWeek,
+        startTime: created.startTime,
+        checkInMethod: created.checkInMethod,
+        autoOpen: created.autoOpen,
+      },
+    });
+
+    return sendSuccess(res, created, { status: 201 });
+  }
+);
+
+// PUT /api/v1/admin/schedule/recurring/:scheduleId
+adminScheduleRouter.put(
+  "/recurring/:scheduleId",
+  validate(updateRecurringScheduleSchema),
+  async (req, res) => {
+    const user = req.user!;
+    const {
+      params: { scheduleId },
+      body,
+    } = getValidated(req, updateRecurringScheduleSchema);
+
+    const existing = await CourseSchedules.getById(scheduleId);
+    if (!existing) {
+      throw new NotFoundError("Recurring schedule not found");
+    }
+
+    if (user.roleId !== UserRole.ADMIN) {
+      const isAssigned = await Lecturers.isAssignedCourse(
+        user.lecturerId ?? user.id,
+        existing.courseCode
+      );
+      if (!isAssigned) {
+        throw new ForbiddenError("You are not assigned to this course");
+      }
+    }
+
+    const updated = await CourseSchedules.update(scheduleId, body);
+    return sendSuccess(res, updated);
+  }
+);
+
+// DELETE /api/v1/admin/schedule/recurring/:scheduleId
+adminScheduleRouter.delete(
+  "/recurring/:scheduleId",
+  validate(recurringScheduleIdParamsSchema),
+  async (req, res) => {
+    const user = req.user!;
+    const {
+      params: { scheduleId },
+    } = getValidated(req, recurringScheduleIdParamsSchema);
+
+    const existing = await CourseSchedules.getById(scheduleId);
+    if (!existing) {
+      throw new NotFoundError("Recurring schedule not found");
+    }
+
+    if (user.roleId !== UserRole.ADMIN) {
+      const isAssigned = await Lecturers.isAssignedCourse(
+        user.lecturerId ?? user.id,
+        existing.courseCode
+      );
+      if (!isAssigned) {
+        throw new ForbiddenError("You are not assigned to this course");
+      }
+    }
+
+    await CourseSchedules.delete(scheduleId);
+    return sendSuccess(res, { deleted: true });
+  }
+);
+
+// POST /api/v1/admin/schedule/recurring/:scheduleId/start
+adminScheduleRouter.post(
+  "/recurring/:scheduleId/start",
+  validate(recurringScheduleIdParamsSchema),
+  async (req, res) => {
+    const user = req.user!;
+    const {
+      params: { scheduleId },
+    } = getValidated(req, recurringScheduleIdParamsSchema);
+
+    const schedule = await CourseSchedules.getById(scheduleId);
+    if (!schedule) {
+      throw new NotFoundError("Recurring schedule not found");
+    }
+
+    if (user.roleId !== UserRole.ADMIN) {
+      const isAssigned = await Lecturers.isAssignedCourse(
+        user.lecturerId ?? user.id,
+        schedule.courseCode
+      );
+      if (!isAssigned) {
+        throw new ForbiddenError("You are not assigned to this course");
+      }
+    }
+
+    const spawned = await spawnSessionFromSchedule(schedule, {
+      actorUserId: user.id,
+    });
+    if (!spawned) {
+      if (schedule.checkInMethod === "ble") {
+        throw new BadRequestError(
+          "Could not start session. Ensure no session is already open and you have an active authorized BLE device."
+        );
+      }
+      throw new ConflictError(
+        "An attendance window is already open for this course."
+      );
+    }
+
+    return sendSuccess(res, spawned, { status: 201 });
   }
 );

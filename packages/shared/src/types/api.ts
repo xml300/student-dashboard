@@ -1,4 +1,11 @@
 import type { ErrorCode } from "../errors";
+import type {
+  CheckInMethod,
+  CourseAttendancePolicy,
+  ExcusedPolicy,
+  ExcuseStatus,
+  SessionType,
+} from "./attendance";
 
 export type { ErrorCode };
 
@@ -166,6 +173,7 @@ export interface AdminCourseAttendancePostRequest {
   studentId: number;
   sessionId: number;
   attendanceRecord: number;
+  remarks?: string;
 }
 
 export interface AdminCourseAttendancePostResponse {
@@ -175,6 +183,7 @@ export interface AdminCourseAttendancePostResponse {
 export interface AdminCourseAttendancePatchRequest {
   recordId: number;
   attendanceRecord: number;
+  remarks?: string;
 }
 
 export interface AdminCourseAttendancePatchResponse {
@@ -314,6 +323,12 @@ export interface AdminDeviceResponsesPostResponse {
 export interface AdminLectureSessionPostRequest {
   courseId: string;
   duration?: number;
+  checkInMethod?: CheckInMethod;
+  lateAfterMinutes?: number | null;
+  qrRotationSeconds?: number;
+  title?: string | null;
+  location?: string | null;
+  sessionType?: SessionType;
 }
 
 export interface AdminLectureSessionPostResponse {
@@ -323,6 +338,12 @@ export interface AdminLectureSessionPostResponse {
   status: string;
   duration: number;
   expiresAt: string;
+  checkInMethod: CheckInMethod;
+  lateAfterMinutes: number | null;
+  qrRotationSeconds: number;
+  title: string | null;
+  location: string | null;
+  sessionType: SessionType;
 }
 
 export interface AdminLectureSessionClosePostResponse {
@@ -330,6 +351,67 @@ export interface AdminLectureSessionClosePostResponse {
   status: string;
   endedAt: string | null;
   alreadyClosed: boolean;
+}
+
+export interface AdminLectureSessionQrGetResponse {
+  sessionId: number;
+  qrPayload: string;
+  pin: string;
+  expiresAt: string;
+  rotationSeconds: number;
+}
+
+export interface AdminLectureSessionExtendPostResponse {
+  sessionId: number;
+  duration: number;
+  status: string;
+  endedAt: string | null;
+  expiresAt: string;
+}
+
+export interface AdminCourseAttendanceSettingsPutRequest {
+  lateWeight?: number;
+  excusedPolicy?: ExcusedPolicy;
+  defaultCheckInMethod?: CheckInMethod;
+  defaultDuration?: number;
+  defaultLateAfterMinutes?: number | null;
+}
+
+export type AdminCourseAttendanceSettingsResponse = CourseAttendancePolicy;
+
+export interface AttendanceExcuseItem {
+  id: number;
+  studentId: number;
+  studentName?: string;
+  matricNo?: string;
+  sessionId: number;
+  courseCode: string | null;
+  courseName: string | null;
+  sessionStartedAt: string;
+  reason: string;
+  attachmentName: string | null;
+  attachmentMime: string | null;
+  attachmentSize: number | null;
+  hasAttachment: boolean;
+  status: ExcuseStatus;
+  reviewNote: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+export interface CourseScheduleItem {
+  id: number;
+  courseCode: string;
+  dayOfWeek: number;
+  startTime: string;
+  duration: number;
+  lateAfterMinutes: number | null;
+  checkInMethod: CheckInMethod;
+  location: string | null;
+  sessionType: SessionType;
+  title: string | null;
+  autoOpen: boolean;
+  active: boolean;
 }
 
 export interface AdminProfileCourseItem {
@@ -451,12 +533,18 @@ export interface AdminStudentListItem {
 export type AdminStudentsGetResponse = AdminStudentListItem[];
 
 export interface AttendanceMarkPostRequest {
-  uuid: string;
+  uuid?: string;
   sessionId: number;
+  beaconToken?: string;
+  beaconUuid?: string;
+  qrToken?: string;
+  pin?: string;
 }
 
 export interface AttendanceMarkPostResponse {
   marked: true;
+  status: number;
+  checkInMethod: CheckInMethod;
 }
 
 export interface AttendanceRoomsPostRequest {
@@ -480,6 +568,13 @@ export interface AttendanceSummaryGetResponse {
     name: string;
     time: string;
     status: "ongoing" | "closed";
+    checkInMethod: CheckInMethod;
+    lateAfterMinutes: number | null;
+    duration: number;
+    expiresAt: string;
+    title: string | null;
+    location: string | null;
+    sessionType: SessionType;
   };
 }
 

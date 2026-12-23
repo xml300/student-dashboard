@@ -21,6 +21,11 @@ interface CourseDetailForAttendance {
     endedAt: string | null;
     duration: number;
     status: string;
+    checkInMethod?: "ble" | "qr" | "manual";
+    lateAfterMinutes?: number | null;
+    title?: string | null;
+    location?: string | null;
+    sessionType?: "lecture" | "lab" | "tutorial" | "exam";
   }>;
   attendance: Array<{
     recordId: number;
@@ -30,6 +35,8 @@ interface CourseDetailForAttendance {
     username: string | null;
     record: number | null;
     recordedAt: string | null;
+    checkInMethod?: string | null;
+    remarks?: string | null;
   }>;
 }
 
@@ -90,6 +97,8 @@ export default function AdminCourseAttendancePage() {
         matricNo: a.matricNo,
         attendanceRecord: a.record ?? 0,
         recordedAt: a.recordedAt,
+        checkInMethod: a.checkInMethod ?? null,
+        remarks: a.remarks ?? null,
       }));
 
     return {
@@ -99,6 +108,11 @@ export default function AdminCourseAttendancePage() {
       endedAt: s.endedAt,
       duration: s.duration,
       status: s.status,
+      checkInMethod: s.checkInMethod ?? "ble",
+      lateAfterMinutes: s.lateAfterMinutes ?? null,
+      title: s.title ?? null,
+      location: s.location ?? null,
+      sessionType: s.sessionType ?? "lecture",
       records,
     };
   });

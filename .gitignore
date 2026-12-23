@@ -61,3 +61,6 @@ apps/beacon/plugins/*/target/
 apps/beacon/src-tauri/gen/android/
 apps/beacon/plugins/tauri-plugin-ble-beacon/android/build/
 
+# Local storage adapter uploads
+uploads/
+

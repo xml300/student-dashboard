@@ -2,8 +2,10 @@ import { pool } from "@attendiq/db";
 import { logger } from "@attendiq/shared";
 import { createApp } from "./app";
 import { config } from "@/config";
+import { startSessionScheduler } from "@/lib/sessionScheduler";
 
 const app = createApp();
+const stopScheduler = startSessionScheduler();
 
 const server = app.listen(config.port, () => {
   logger.info("AttendIQ Express API listening", {
@@ -14,6 +16,7 @@ const server = app.listen(config.port, () => {
 
 async function shutdown(signal: string) {
   logger.info("Shutting down Express API", { signal });
+  stopScheduler();
   server.close(async () => {
     try {
       await pool.end();

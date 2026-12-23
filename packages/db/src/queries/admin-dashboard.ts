@@ -21,12 +21,37 @@ import {
   attendanceRecords,
   authorizedDevices,
   courseAssignments,
+  courseAttendanceSettings,
   courses,
   lectureSessions,
   studentEnrollments,
   students,
   users,
 } from "../db/schema";
+
+const weightedRateDrizzleExpr = sql<string | null>`
+  CASE
+    WHEN COUNT(${attendanceRecords.id}) FILTER (
+      WHERE NOT (${attendanceRecords.record} = 2 AND COALESCE(${courseAttendanceSettings.excusedPolicy}, 'exclude') = 'exclude')
+    ) = 0 THEN NULL
+    ELSE (
+      SUM(
+        CASE
+          WHEN ${attendanceRecords.record} = 1 THEN 1.0
+          WHEN ${attendanceRecords.record} = 3 THEN COALESCE(${courseAttendanceSettings.lateWeight}, 0.5)
+          WHEN ${attendanceRecords.record} = 2 AND COALESCE(${courseAttendanceSettings.excusedPolicy}, 'exclude') = 'present' THEN 1.0
+          ELSE 0.0
+        END
+      )::float
+      / NULLIF(
+        COUNT(${attendanceRecords.id}) FILTER (
+          WHERE NOT (${attendanceRecords.record} = 2 AND COALESCE(${courseAttendanceSettings.excusedPolicy}, 'exclude') = 'exclude')
+        ),
+        0
+      )
+    )
+  END
+`;
 
 export type TrendDataByRange = Record<TrendRange, AttendanceTrendPoint[]>;
 
@@ -141,12 +166,16 @@ export async function getTrendDataByRange(
     .select({
       sessionId: lectureSessions.id,
       startedAt: lectureSessions.startedAt,
-      avgRate: avg(attendanceRecords.record),
+      avgRate: weightedRateDrizzleExpr,
     })
     .from(lectureSessions)
     .innerJoin(
       attendanceRecords,
       eq(attendanceRecords.sessionId, lectureSessions.id)
+    )
+    .leftJoin(
+      courseAttendanceSettings,
+      eq(courseAttendanceSettings.courseCode, lectureSessions.courseCode)
     )
     .where(and(...conditions))
     .groupBy(lectureSessions.id, lectureSessions.startedAt);
@@ -176,9 +205,25 @@ export async function getCampusAdminData() {
       student_watch: number;
       student_critical: number;
     }>(sql`
-      WITH student_rates AS (
-        SELECT student_id, avg(record) * 100 AS pct
-        FROM ${attendanceRecords}
+      WITH weighted_records AS (
+        SELECT
+          ar.student_id,
+          CASE
+            WHEN ar.record = 1 THEN 1.0
+            WHEN ar.record = 3 THEN COALESCE(cas.late_weight, 0.5)
+            WHEN ar.record = 2 AND COALESCE(cas.excused_policy, 'exclude') = 'present' THEN 1.0
+            ELSE 0.0
+          END AS score,
+          NOT (ar.record = 2 AND COALESCE(cas.excused_policy, 'exclude') = 'exclude') AS counted
+        FROM ${attendanceRecords} ar
+        INNER JOIN ${lectureSessions} ls ON ar.session_id = ls.id
+        LEFT JOIN ${courseAttendanceSettings} cas ON cas.course_code = ls.course_code
+      ),
+      student_rates AS (
+        SELECT
+          student_id,
+          (SUM(CASE WHEN counted THEN score ELSE 0 END)::float / NULLIF(COUNT(*) FILTER (WHERE counted), 0)) * 100 AS pct
+        FROM weighted_records
         GROUP BY student_id
       ),
       device_agg AS (
@@ -193,7 +238,7 @@ export async function getCampusAdminData() {
       )
       SELECT
         (SELECT count(*)::int FROM ${students}) AS total_students,
-        (SELECT avg(record) FROM ${attendanceRecords}) AS overall_attendance,
+        (SELECT SUM(CASE WHEN counted THEN score ELSE 0 END)::float / NULLIF(COUNT(*) FILTER (WHERE counted), 0) FROM weighted_records) AS overall_attendance,
         (SELECT authorized_count FROM device_agg) AS authorized_device_count,
         (SELECT revoked_count FROM device_agg) AS revoked_device_count,
         (SELECT count(*) FILTER (WHERE pct >= 75)::int FROM student_rates) AS student_compliant,
@@ -239,9 +284,25 @@ export async function getCampusAdminData() {
         GROUP BY course_code
       ) s ON s.course_code = c.code
       LEFT JOIN (
-        SELECT ls.course_code, avg(ar.record) AS avg_rate
+        SELECT
+          ls.course_code,
+          SUM(
+            CASE
+              WHEN ar.record = 1 THEN 1.0
+              WHEN ar.record = 3 THEN COALESCE(cas.late_weight, 0.5)
+              WHEN ar.record = 2 AND COALESCE(cas.excused_policy, 'exclude') = 'present' THEN 1.0
+              ELSE 0.0
+            END
+          )::float
+          / NULLIF(
+            COUNT(*) FILTER (
+              WHERE NOT (ar.record = 2 AND COALESCE(cas.excused_policy, 'exclude') = 'exclude')
+            ),
+            0
+          ) AS avg_rate
         FROM ${lectureSessions} ls
         INNER JOIN ${attendanceRecords} ar ON ar.session_id = ls.id
+        LEFT JOIN ${courseAttendanceSettings} cas ON cas.course_code = ls.course_code
         GROUP BY ls.course_code
       ) a ON a.course_code = c.code
       ORDER BY c.code
@@ -284,7 +345,7 @@ export async function getCampusAdminData() {
         endedAt: lectureSessions.endedAt,
         duration: lectureSessions.duration,
         status: lectureSessions.status,
-        avgRate: avg(attendanceRecords.record),
+        avgRate: weightedRateDrizzleExpr,
         recordsCount: count(attendanceRecords.id),
       })
       .from(lectureSessions)
@@ -292,6 +353,10 @@ export async function getCampusAdminData() {
       .leftJoin(
         attendanceRecords,
         eq(attendanceRecords.sessionId, lectureSessions.id)
+      )
+      .leftJoin(
+        courseAttendanceSettings,
+        eq(courseAttendanceSettings.courseCode, lectureSessions.courseCode)
       )
       .groupBy(
         lectureSessions.id,
@@ -431,12 +496,16 @@ export async function getClaimableCourses(): Promise<ClaimableCourseItem[]> {
       db
         .select({
           courseCode: lectureSessions.courseCode,
-          value: avg(attendanceRecords.record),
+          value: weightedRateDrizzleExpr,
         })
         .from(lectureSessions)
         .innerJoin(
           attendanceRecords,
           eq(attendanceRecords.sessionId, lectureSessions.id)
+        )
+        .leftJoin(
+          courseAttendanceSettings,
+          eq(courseAttendanceSettings.courseCode, lectureSessions.courseCode)
         )
         .groupBy(lectureSessions.courseCode),
     ]);
@@ -499,9 +568,25 @@ export async function getStaffDashboardData(assigneeId: number) {
           GROUP BY course_code
         ) s ON s.course_code = c.code
         LEFT JOIN (
-          SELECT ls.course_code, avg(ar.record) AS avg_rate
+          SELECT
+            ls.course_code,
+            SUM(
+              CASE
+                WHEN ar.record = 1 THEN 1.0
+                WHEN ar.record = 3 THEN COALESCE(cas.late_weight, 0.5)
+                WHEN ar.record = 2 AND COALESCE(cas.excused_policy, 'exclude') = 'present' THEN 1.0
+                ELSE 0.0
+              END
+            )::float
+            / NULLIF(
+              COUNT(*) FILTER (
+                WHERE NOT (ar.record = 2 AND COALESCE(cas.excused_policy, 'exclude') = 'exclude')
+              ),
+              0
+            ) AS avg_rate
           FROM ${lectureSessions} ls
           INNER JOIN ${attendanceRecords} ar ON ar.session_id = ls.id
+          LEFT JOIN ${courseAttendanceSettings} cas ON cas.course_code = ls.course_code
           GROUP BY ls.course_code
         ) a ON a.course_code = c.code
         WHERE ca.assignee_id = ${assigneeId}
@@ -518,17 +603,32 @@ export async function getStaffDashboardData(assigneeId: number) {
           FROM ${courseAssignments}
           WHERE assignee_id = ${assigneeId}
         ),
-        student_rates AS (
-          SELECT ar.student_id, avg(ar.record) * 100 AS pct
+        weighted_records AS (
+          SELECT
+            ar.student_id,
+            CASE
+              WHEN ar.record = 1 THEN 1.0
+              WHEN ar.record = 3 THEN COALESCE(cas.late_weight, 0.5)
+              WHEN ar.record = 2 AND COALESCE(cas.excused_policy, 'exclude') = 'present' THEN 1.0
+              ELSE 0.0
+            END AS score,
+            NOT (ar.record = 2 AND COALESCE(cas.excused_policy, 'exclude') = 'exclude') AS counted
           FROM ${attendanceRecords} ar
           INNER JOIN ${lectureSessions} ls ON ar.session_id = ls.id
+          LEFT JOIN ${courseAttendanceSettings} cas ON cas.course_code = ls.course_code
           WHERE ls.course_code IN (SELECT course_code FROM assigned)
-          GROUP BY ar.student_id
+        ),
+        student_rates AS (
+          SELECT
+            student_id,
+            (SUM(CASE WHEN counted THEN score ELSE 0 END)::float / NULLIF(COUNT(*) FILTER (WHERE counted), 0)) * 100 AS pct
+          FROM weighted_records
+          GROUP BY student_id
         )
         SELECT
           (SELECT count(*)::int FROM ${authorizedDevices} WHERE user_id = ${assigneeId}) AS my_devices_count,
           (SELECT count(DISTINCT student_id)::int FROM ${studentEnrollments} WHERE course_code IN (SELECT course_code FROM assigned)) AS enrolled_students_count,
-          (SELECT avg(ar.record) FROM ${attendanceRecords} ar INNER JOIN ${lectureSessions} ls ON ar.session_id = ls.id WHERE ls.course_code IN (SELECT course_code FROM assigned)) AS overall_attendance,
+          (SELECT SUM(CASE WHEN counted THEN score ELSE 0 END)::float / NULLIF(COUNT(*) FILTER (WHERE counted), 0) FROM weighted_records) AS overall_attendance,
           (SELECT count(*)::int FROM student_rates WHERE pct < 75) AS at_risk_students_count
       `),
       db
@@ -540,7 +640,7 @@ export async function getStaffDashboardData(assigneeId: number) {
           endedAt: lectureSessions.endedAt,
           duration: lectureSessions.duration,
           status: lectureSessions.status,
-          avgRate: avg(attendanceRecords.record),
+          avgRate: weightedRateDrizzleExpr,
           recordsCount: count(attendanceRecords.id),
         })
         .from(lectureSessions)
@@ -552,6 +652,10 @@ export async function getStaffDashboardData(assigneeId: number) {
         .leftJoin(
           attendanceRecords,
           eq(attendanceRecords.sessionId, lectureSessions.id)
+        )
+        .leftJoin(
+          courseAttendanceSettings,
+          eq(courseAttendanceSettings.courseCode, lectureSessions.courseCode)
         )
         .where(eq(courseAssignments.assigneeId, assigneeId))
         .groupBy(
@@ -569,7 +673,7 @@ export async function getStaffDashboardData(assigneeId: number) {
         .select({
           sessionId: lectureSessions.id,
           startedAt: lectureSessions.startedAt,
-          avgRate: avg(attendanceRecords.record),
+          avgRate: weightedRateDrizzleExpr,
         })
         .from(lectureSessions)
         .innerJoin(
@@ -579,6 +683,10 @@ export async function getStaffDashboardData(assigneeId: number) {
         .innerJoin(
           attendanceRecords,
           eq(attendanceRecords.sessionId, lectureSessions.id)
+        )
+        .leftJoin(
+          courseAttendanceSettings,
+          eq(courseAttendanceSettings.courseCode, lectureSessions.courseCode)
         )
         .where(
           and(

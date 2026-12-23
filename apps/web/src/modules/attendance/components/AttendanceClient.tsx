@@ -5,8 +5,13 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
+  Clock,
   ExternalLink,
+  FileText,
+  QrCode,
   Radio,
+  RotateCcw,
+  SlidersHorizontal,
   Smartphone,
   SquarePen,
   X,
@@ -18,9 +23,14 @@ import Pagination from "@/components/Pagination";
 import { api } from "@/lib/api";
 import { useSlotRegistry } from "@/hooks/useSlots";
 import { isSessionOpen } from "@/modules/attendance/utils/sessions";
-import type {
-  AdminLectureSessionClosePostResponse,
-  AdminLectureSessionPostResponse,
+import {
+  AttendanceStatus,
+  type AdminCourseAttendanceSettingsResponse,
+  type AdminLectureSessionClosePostResponse,
+  type AdminLectureSessionExtendPostResponse,
+  type AdminLectureSessionPostResponse,
+  type CheckInMethod,
+  type SessionType,
 } from "@attendiq/shared";
 import {
   SectionHeader,
@@ -28,6 +38,10 @@ import {
   EmptyState,
   KpiStrip,
 } from "@/components/CivicPrimitives";
+import QrProjectorModal from "./QrProjectorModal";
+import CourseAttendanceSettingsPanel from "./CourseAttendanceSettingsPanel";
+import ExcuseQueuePanel from "./ExcuseQueuePanel";
+import RecurringSchedulesPanel from "./RecurringSchedulesPanel";
 
 export interface AttendanceEnrolledStudent {
   studentId: number;
@@ -42,6 +56,8 @@ export interface AttendanceRowItem {
   matricNo: string;
   attendanceRecord: number | null;
   recordedAt: string | null;
+  checkInMethod?: string | null;
+  remarks?: string | null;
 }
 
 export interface AttendanceSessionPayload {
@@ -51,6 +67,11 @@ export interface AttendanceSessionPayload {
   endedAt?: string | null;
   duration?: number;
   status: string;
+  checkInMethod?: CheckInMethod;
+  lateAfterMinutes?: number | null;
+  title?: string | null;
+  location?: string | null;
+  sessionType?: SessionType;
   records: AttendanceRowItem[];
 }
 
@@ -84,15 +105,49 @@ export default function AttendanceClient({
   );
   const [creating, setCreating] = useState(false);
   const [closingSessionId, setClosingSessionId] = useState<number | null>(null);
+  const [extendingSessionId, setExtendingSessionId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
     null
   );
+  const [activeTab, setActiveTab] = useState<"roll" | "excuses" | "policy" | "schedule">("roll");
+  const [showInitiateModal, setShowInitiateModal] = useState(false);
+  const [qrModalSessionId, setQrModalSessionId] = useState<number | null>(null);
+
+  // Initiate modal form state
+  const [newMethod, setNewMethod] = useState<CheckInMethod>(hasActiveDevice ? "ble" : "qr");
+  const [newDuration, setNewDuration] = useState<number>(30);
+  const [newLateAfter, setNewLateAfter] = useState<string>("");
+  const [newTitle, setNewTitle] = useState<string>("");
+  const [newLocation, setNewLocation] = useState<string>("");
+  const [newSessionType, setNewSessionType] = useState<SessionType>("lecture");
+
   const [currentPage, setCurrentPage] = useState(1);
   const [editingRow, setEditingRow] = useState<AttendanceRowItem | null>(null);
-  const [modalStatus, setModalStatus] = useState<"Present" | "Absent" | "Excused">("Present");
+  const [modalStatus, setModalStatus] = useState<"Present" | "Late" | "Absent" | "Excused">("Present");
   const [modalRemarks, setModalRemarks] = useState("");
   const recordsPerPage = 10;
+
+  useEffect(() => {
+    api
+      .get<AdminCourseAttendanceSettingsResponse>(
+        `/admin/attendance/courses/${encodeURIComponent(course.code)}/settings`
+      )
+      .then((policy) => {
+        setNewMethod(
+          policy.defaultCheckInMethod === "ble" && !hasActiveDevice
+            ? "qr"
+            : policy.defaultCheckInMethod
+        );
+        setNewDuration(policy.defaultDuration || 30);
+        setNewLateAfter(
+          policy.defaultLateAfterMinutes != null
+            ? String(policy.defaultLateAfterMinutes)
+            : ""
+        );
+      })
+      .catch(() => {});
+  }, [course.code, hasActiveDevice]);
 
   const session =
     sessions.find((s) => s.id === selectedSessionId) ?? sessions[0] ?? null;
@@ -141,15 +196,19 @@ export default function AttendanceClient({
     currentPage * recordsPerPage
   );
 
-  const presentCount = records.filter((r) => r.attendanceRecord === 1).length;
-  const absentCount = records.filter((r) => r.attendanceRecord === 0).length;
-  const excusedCount = records.filter((r) => r.attendanceRecord == null).length;
+  const presentCount = records.filter((r) => r.attendanceRecord === AttendanceStatus.PRESENT).length;
+  const lateCount = records.filter((r) => r.attendanceRecord === AttendanceStatus.LATE).length;
+  const absentCount = records.filter((r) => r.attendanceRecord === AttendanceStatus.ABSENT).length;
+  const excusedCount = records.filter(
+    (r) => r.attendanceRecord === AttendanceStatus.EXCUSED || r.attendanceRecord == null
+  ).length;
 
-  const handleInitiateSession = async () => {
-    if (!hasActiveDevice) {
+  const handleInitiateSession = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (newMethod === "ble" && !hasActiveDevice) {
       setFeedback({
         type: "error",
-        text: "You need an active authorized device before opening an attendance window.",
+        text: "You need an active authorized device for BLE sessions. Switch to Rotating QR or Manual Roll Call.",
       });
       return;
     }
@@ -157,9 +216,22 @@ export default function AttendanceClient({
     setCreating(true);
     setFeedback(null);
     try {
+      const parsedLate =
+        newLateAfter.trim() === "" ? null : Number.parseInt(newLateAfter, 10);
       const created = await api.post<AdminLectureSessionPostResponse>(
         "/admin/lectureSessions",
-        { courseId: course.code }
+        {
+          courseId: course.code,
+          checkInMethod: newMethod,
+          duration: newDuration,
+          lateAfterMinutes:
+            parsedLate !== null && Number.isFinite(parsedLate) && parsedLate > 0
+              ? parsedLate
+              : null,
+          title: newTitle.trim() || null,
+          location: newLocation.trim() || null,
+          sessionType: newSessionType,
+        }
       );
 
       const newSessionId = created.sessionId;
@@ -177,12 +249,17 @@ export default function AttendanceClient({
         endedAt: null,
         duration: created.duration,
         status: created.status || "open",
+        checkInMethod: created.checkInMethod ?? newMethod,
+        lateAfterMinutes: created.lateAfterMinutes ?? null,
+        title: created.title ?? null,
+        location: created.location ?? null,
+        sessionType: created.sessionType ?? newSessionType,
         records: enrolledStudents.map((st) => ({
           recordId: null,
           studentId: st.studentId,
           username: st.username,
           matricNo: st.matricNo,
-          attendanceRecord: 0,
+          attendanceRecord: AttendanceStatus.ABSENT,
           recordedAt: null,
         })),
       };
@@ -190,9 +267,14 @@ export default function AttendanceClient({
       setSessions((prev) => [newSessionPayload, ...prev]);
       setSelectedSessionId(newSessionId);
       setCurrentPage(1);
+      setShowInitiateModal(false);
+      setNewTitle("");
+      if (newSessionPayload.checkInMethod === "qr") {
+        setQrModalSessionId(newSessionId);
+      }
       setFeedback({
         type: "success",
-        text: `Lecture session #${newSessionId} opened.`,
+        text: `Lecture session #${newSessionId} (${newSessionPayload.checkInMethod?.toUpperCase()}) opened.`,
       });
     } catch (err) {
       setFeedback({
@@ -201,6 +283,64 @@ export default function AttendanceClient({
       });
     }
     setCreating(false);
+  };
+
+  const handleExtendSession = async (targetSessionId: number, additionalMinutes = 15) => {
+    setExtendingSessionId(targetSessionId);
+    setFeedback(null);
+    try {
+      const result = await api.post<AdminLectureSessionExtendPostResponse>(
+        `/admin/lectureSessions/${targetSessionId}/extend`,
+        { additionalMinutes, reopen: false }
+      );
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === targetSessionId
+            ? { ...s, duration: result.duration, status: result.status, endedAt: result.endedAt }
+            : s
+        )
+      );
+      setFeedback({
+        type: "success",
+        text: `Extended session #${targetSessionId} by ${additionalMinutes} minutes.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Could not extend lecture session.",
+      });
+    } finally {
+      setExtendingSessionId(null);
+    }
+  };
+
+  const handleReopenSession = async (targetSessionId: number, duration = 15) => {
+    setExtendingSessionId(targetSessionId);
+    setFeedback(null);
+    try {
+      const result = await api.post<AdminLectureSessionExtendPostResponse>(
+        `/admin/lectureSessions/${targetSessionId}/reopen`,
+        { duration }
+      );
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === targetSessionId
+            ? { ...s, duration: result.duration, status: "open", endedAt: null }
+            : s
+        )
+      );
+      setFeedback({
+        type: "success",
+        text: `Reopened session #${targetSessionId} for ${duration} minutes.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Could not reopen lecture session.",
+      });
+    } finally {
+      setExtendingSessionId(null);
+    }
   };
 
   const handleCloseSession = async (targetSessionId?: number) => {
@@ -239,20 +379,30 @@ export default function AttendanceClient({
   const openEditModal = (row: AttendanceRowItem) => {
     setEditingRow(row);
     setModalStatus(
-      row.attendanceRecord === 1
+      row.attendanceRecord === AttendanceStatus.PRESENT
         ? "Present"
-        : row.attendanceRecord === 0
-          ? "Absent"
-          : "Excused"
+        : row.attendanceRecord === AttendanceStatus.LATE
+          ? "Late"
+          : row.attendanceRecord === AttendanceStatus.ABSENT
+            ? "Absent"
+            : "Excused"
     );
-    setModalRemarks("");
+    setModalRemarks(row.remarks || "");
   };
 
   const handleSaveEdit = async () => {
     if (!editingRow || !session) return;
     setSaving(true);
     setFeedback(null);
-    const nextValue = modalStatus === "Present" ? 1 : modalStatus === "Excused" ? null : 0;
+    const nextValue =
+      modalStatus === "Present"
+        ? AttendanceStatus.PRESENT
+        : modalStatus === "Late"
+          ? AttendanceStatus.LATE
+          : modalStatus === "Excused"
+            ? AttendanceStatus.EXCUSED
+            : AttendanceStatus.ABSENT;
+    const trimmedRemarks = modalRemarks.trim() || null;
     const endpoint = `/admin/courses/${encodeURIComponent(course.code)}/attendance`;
     try {
       let savedRecordId = editingRow.recordId;
@@ -263,6 +413,7 @@ export default function AttendanceClient({
           body: JSON.stringify({
             recordId: editingRow.recordId,
             attendanceRecord: nextValue,
+            remarks: trimmedRemarks,
           }),
         });
         if (!res.ok) {
@@ -279,7 +430,8 @@ export default function AttendanceClient({
         const created = await api.post<{ id?: number; recordId?: number }>(endpoint, {
           sessionId: session.id,
           studentId: editingRow.studentId,
-          attendanceRecord: nextValue ?? 0,
+          attendanceRecord: nextValue,
+          remarks: trimmedRemarks,
         });
         savedRecordId = created?.id ?? created?.recordId ?? null;
       }
@@ -295,6 +447,7 @@ export default function AttendanceClient({
                         ...r,
                         recordId: savedRecordId,
                         attendanceRecord: nextValue,
+                        remarks: trimmedRemarks,
                         recordedAt: new Date().toISOString(),
                       }
                     : r
@@ -318,8 +471,9 @@ export default function AttendanceClient({
   };
 
   const renderStatus = (val: number | null) => {
-    if (val === 1) return <StatusBadge status="present" size="sm" />;
-    if (val === 0) return <StatusBadge status="absent" size="sm" />;
+    if (val === AttendanceStatus.PRESENT) return <StatusBadge status="present" size="sm" />;
+    if (val === AttendanceStatus.LATE) return <StatusBadge status="late" label="Late" size="sm" />;
+    if (val === AttendanceStatus.ABSENT) return <StatusBadge status="absent" size="sm" />;
     return <StatusBadge status="excused" size="sm" />;
   };
 
@@ -368,6 +522,16 @@ export default function AttendanceClient({
         subtitle={course.description || "Record and audit lecture session attendance."}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {openSession && openSession.checkInMethod === "qr" ? (
+              <button
+                type="button"
+                onClick={() => setQrModalSessionId(openSession.id)}
+                className="btn-secondary min-h-[44px]"
+              >
+                <QrCode className="h-4 w-4" />
+                Display QR
+              </button>
+            ) : null}
             {openSession ? (
               <button
                 type="button"
@@ -383,8 +547,8 @@ export default function AttendanceClient({
             ) : null}
             <button
               type="button"
-              onClick={handleInitiateSession}
-              disabled={!hasActiveDevice || Boolean(openSession) || creating}
+              onClick={() => setShowInitiateModal(true)}
+              disabled={Boolean(openSession) || creating}
               className="btn-primary min-h-[44px] disabled:opacity-55 disabled:cursor-not-allowed"
             >
               <Radio className="h-4 w-4" />
@@ -392,9 +556,7 @@ export default function AttendanceClient({
                 ? "Initiating..."
                 : openSession
                   ? `Session #${openSession.id} Active`
-                  : !hasActiveDevice
-                    ? "Active Device Required"
-                    : "Initiate Lecture Session"}
+                  : "Initiate Lecture Session"}
             </button>
           </div>
         }
@@ -402,25 +564,57 @@ export default function AttendanceClient({
 
       {!hasActiveDevice && (
         <div
-          role="alert"
-          className="rounded-[6px] border border-status-late/30 bg-status-late-soft px-4 py-3 text-sm text-status-late flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          role="status"
+          className="rounded-[6px] border border-border bg-surface-muted/60 px-4 py-3 text-xs text-muted-foreground flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="flex items-start sm:items-center gap-2.5">
             <Smartphone className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
             <span>
-              Add an active authorized device before opening an attendance window for this course.
+              No active BLE beacon device paired. You can still open{" "}
+              <strong className="text-foreground">Rotating QR</strong> or{" "}
+              <strong className="text-foreground">Manual Roll Call</strong> sessions, or pair a device for BLE.
             </span>
           </div>
           {hasDevices && (
             <Link
               href="/admin/devices"
-              className="btn-secondary shrink-0 min-h-[40px] text-xs"
+              className="btn-secondary shrink-0 min-h-[36px] text-xs"
             >
               Manage Devices
             </Link>
           )}
         </div>
       )}
+
+      {/* Section Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-2">
+        {(
+          [
+            { id: "roll", label: "Attendance Roll", icon: ClipboardCheck },
+            { id: "excuses", label: "Excuse Requests", icon: FileText },
+            { id: "policy", label: "Policy & Defaults", icon: SlidersHorizontal },
+            { id: "schedule", label: "Recurring Schedule", icon: CalendarClock },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[6px] text-xs font-medium cursor-pointer ledger-motion ${
+                active
+                  ? "bg-primary-soft text-primary border border-primary/30"
+                  : "text-muted-foreground hover:text-foreground hover:bg-surface-muted border border-transparent"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
 
       {feedback && (
         <div
@@ -442,36 +636,74 @@ export default function AttendanceClient({
         </div>
       )}
 
-      <KpiStrip
-        columns={4}
-        items={[
-          {
-            label: "Enrolled",
-            value: course.enrolledCount,
-            context: "Registered students",
-            icon: <Users />,
-          },
-          {
-            label: "Present",
-            value: presentCount,
-            tone: "present",
-            context: session ? `Session #${session.id}` : "No active session",
-          },
-          {
-            label: "Absent",
-            value: absentCount,
-            tone: absentCount > 0 ? "absent" : "default",
-            context: "Marked unexcused",
-          },
-          {
-            label: "Pending / Excused",
-            value: excusedCount,
-            tone: excusedCount > 0 ? "late" : "default",
-            context: "Awaiting check-in",
-            icon: <CalendarClock />,
-          },
-        ]}
-      />
+      {activeTab === "policy" && (
+        <CourseAttendanceSettingsPanel
+          courseCode={course.code}
+          onSaved={(updated) => {
+            setNewMethod(
+              updated.defaultCheckInMethod === "ble" && !hasActiveDevice
+                ? "qr"
+                : updated.defaultCheckInMethod
+            );
+            setNewDuration(updated.defaultDuration);
+            setNewLateAfter(
+              updated.defaultLateAfterMinutes != null
+                ? String(updated.defaultLateAfterMinutes)
+                : ""
+            );
+          }}
+        />
+      )}
+
+      {activeTab === "excuses" && (
+        <ExcuseQueuePanel courseCode={course.code} />
+      )}
+
+      {activeTab === "schedule" && (
+        <RecurringSchedulesPanel
+          courseCode={course.code}
+          onSessionStarted={() => {
+            setFeedback({
+              type: "success",
+              text: "Scheduled session started! Refreshing attendance roll...",
+            });
+            window.location.reload();
+          }}
+        />
+      )}
+
+      {activeTab === "roll" && (
+        <>
+          <KpiStrip
+            columns={4}
+            items={[
+              {
+                label: "Enrolled",
+                value: course.enrolledCount,
+                context: "Registered students",
+                icon: <Users />,
+              },
+              {
+                label: "Present",
+                value: presentCount,
+                tone: "present",
+                context: session ? `Session #${session.id}` : "No active session",
+              },
+              {
+                label: "Late / Excused",
+                value: `${lateCount} / ${excusedCount}`,
+                tone: lateCount > 0 ? "late" : "default",
+                context: `${lateCount} late · ${excusedCount} excused`,
+                icon: <CalendarClock />,
+              },
+              {
+                label: "Absent",
+                value: absentCount,
+                tone: absentCount > 0 ? "absent" : "default",
+                context: "Marked unexcused",
+              },
+            ]}
+          />
 
       {sessions.length > 0 && session && (
         <section className="ledger-surface p-4 space-y-3">
@@ -567,22 +799,15 @@ export default function AttendanceClient({
           title="No lecture session recorded yet"
           description="Initiate a lecture session above to open live attendance check-in for enrolled students."
           action={
-            hasActiveDevice ? (
-              <button
-                type="button"
-                onClick={handleInitiateSession}
-                disabled={creating}
-                className="btn-primary min-h-[44px]"
-              >
-                <Radio className="h-4 w-4" />
-                {creating ? "Initiating..." : "Initiate Lecture Session"}
-              </button>
-            ) : hasDevices ? (
-              <Link href="/admin/devices" className="btn-primary min-h-[44px]">
-                <Smartphone className="h-4 w-4" />
-                Add Authorized Device
-              </Link>
-            ) : undefined
+            <button
+              type="button"
+              onClick={() => setShowInitiateModal(true)}
+              disabled={creating}
+              className="btn-primary min-h-[44px]"
+            >
+              <Radio className="h-4 w-4" />
+              {creating ? "Initiating..." : "Initiate Lecture Session"}
+            </button>
           }
         />
       ) : (
@@ -597,8 +822,17 @@ export default function AttendanceClient({
                 label={isSelectedSessionOpen ? "Active Window" : "Closed"}
                 size="sm"
               />
+              {session.checkInMethod && (
+                <span className="font-mono-tabular text-[11px] uppercase px-2 py-0.5 rounded-[4px] border border-border bg-surface text-muted-foreground">
+                  {session.checkInMethod === "qr"
+                    ? "Rotating QR"
+                    : session.checkInMethod === "manual"
+                      ? "Manual"
+                      : "BLE"}
+                </span>
+              )}
             </div>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono-tabular text-xs text-muted-foreground">
                 {new Date(session.startedAt).toLocaleString("en-US", {
                   year: "numeric",
@@ -609,15 +843,46 @@ export default function AttendanceClient({
                 })}
                 {session.duration ? ` · ${session.duration} min` : ""}
               </span>
-              {isSelectedSessionOpen && (
+              {isSelectedSessionOpen && session.checkInMethod === "qr" && (
                 <button
                   type="button"
-                  onClick={() => handleCloseSession(session.id)}
-                  disabled={closingSessionId === session.id}
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-[6px] border border-status-absent/30 bg-surface text-xs font-medium text-status-absent hover:bg-status-absent-soft disabled:opacity-55 ledger-motion cursor-pointer"
+                  onClick={() => setQrModalSessionId(session.id)}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-[6px] border border-primary/30 bg-primary-soft text-xs font-medium text-primary cursor-pointer"
                 >
-                  <XCircle className="h-3.5 w-3.5" />
-                  {closingSessionId === session.id ? "Closing..." : "Close Window"}
+                  <QrCode className="h-3.5 w-3.5" />
+                  Display QR
+                </button>
+              )}
+              {isSelectedSessionOpen ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleExtendSession(session.id, 15)}
+                    disabled={extendingSessionId === session.id}
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-[6px] border border-border bg-surface text-xs font-medium text-foreground hover:bg-surface-muted disabled:opacity-55 cursor-pointer"
+                  >
+                    <Clock className="h-3.5 w-3.5" />
+                    +15m
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCloseSession(session.id)}
+                    disabled={closingSessionId === session.id}
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-[6px] border border-status-absent/30 bg-surface text-xs font-medium text-status-absent hover:bg-status-absent-soft disabled:opacity-55 ledger-motion cursor-pointer"
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    {closingSessionId === session.id ? "Closing..." : "Close Window"}
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleReopenSession(session.id, 15)}
+                  disabled={extendingSessionId === session.id || Boolean(openSession)}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-[6px] border border-border bg-surface text-xs font-medium text-foreground hover:bg-surface-muted disabled:opacity-55 cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reopen (+15m)
                 </button>
               )}
             </div>
@@ -731,6 +996,171 @@ export default function AttendanceClient({
           </div>
         </section>
       )}
+        </>
+      )}
+
+      {/* Initiate Session Modal */}
+      {showInitiateModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="initiate-session-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/50 backdrop-blur-[2px]"
+          onClick={() => setShowInitiateModal(false)}
+        >
+          <form
+            onSubmit={handleInitiateSession}
+            className="w-full max-w-lg rounded-[8px] border border-border bg-surface shadow-xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+              <div>
+                <h3
+                  id="initiate-session-title"
+                  className="font-display text-lg font-medium text-foreground"
+                >
+                  Initiate Lecture Session
+                </h3>
+                <p className="font-mono-tabular text-xs text-muted-foreground">
+                  {course.code} · {course.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowInitiateModal(false)}
+                aria-label="Close modal"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-[6px] text-muted-foreground hover:text-foreground hover:bg-surface-muted cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div>
+                <span className="block text-xs font-medium uppercase tracking-[0.05em] text-muted-foreground mb-2">
+                  Check-in Method (one per session)
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { id: "ble", label: "BLE Beacon", disabled: !hasActiveDevice },
+                      { id: "qr", label: "Rotating QR", disabled: false },
+                      { id: "manual", label: "Manual", disabled: false },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={opt.disabled}
+                      onClick={() => setNewMethod(opt.id)}
+                      className={`min-h-[42px] rounded-[6px] border text-xs font-medium cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                        newMethod === opt.id
+                          ? "border-primary bg-primary-soft text-primary"
+                          : "border-border bg-surface text-foreground hover:bg-surface-muted"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="space-y-1 text-xs">
+                  <span className="font-medium text-foreground block">Duration (min)</span>
+                  <input
+                    type="number"
+                    min={5}
+                    max={480}
+                    required
+                    value={newDuration}
+                    onChange={(e) => setNewDuration(Number(e.target.value) || 30)}
+                    className="admin-input text-xs"
+                  />
+                </label>
+                <label className="space-y-1 text-xs">
+                  <span className="font-medium text-foreground block">
+                    Late Cutoff (min after start)
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={480}
+                    placeholder="Optional"
+                    value={newLateAfter}
+                    onChange={(e) => setNewLateAfter(e.target.value)}
+                    className="admin-input text-xs"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="space-y-1 text-xs">
+                  <span className="font-medium text-foreground block">Session Type</span>
+                  <select
+                    value={newSessionType}
+                    onChange={(e) => setNewSessionType(e.target.value as SessionType)}
+                    className="admin-input text-xs"
+                  >
+                    <option value="lecture">Lecture</option>
+                    <option value="lab">Lab</option>
+                    <option value="tutorial">Tutorial</option>
+                    <option value="exam">Exam</option>
+                  </select>
+                </label>
+                <label className="space-y-1 text-xs">
+                  <span className="font-medium text-foreground block">Location / Room</span>
+                  <input
+                    type="text"
+                    placeholder="e.g. Hall B"
+                    value={newLocation}
+                    onChange={(e) => setNewLocation(e.target.value)}
+                    className="admin-input text-xs"
+                  />
+                </label>
+              </div>
+
+              <label className="space-y-1 text-xs block">
+                <span className="font-medium text-foreground block">Topic / Title (optional)</span>
+                <input
+                  type="text"
+                  placeholder="e.g. Week 4: Normalization"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  className="admin-input text-xs"
+                />
+              </label>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-border">
+                <button
+                  type="button"
+                  onClick={() => setShowInitiateModal(false)}
+                  className="btn-secondary min-h-[40px] text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creating}
+                  className="btn-primary min-h-[40px] text-xs disabled:opacity-60"
+                >
+                  {creating ? "Opening..." : "Open Session"}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* QR Projector Modal */}
+      {qrModalSessionId !== null && (
+        <QrProjectorModal
+          sessionId={qrModalSessionId}
+          courseCode={course.code}
+          courseName={course.name}
+          onClose={() => setQrModalSessionId(null)}
+        />
+      )}
 
       {/* Edit Attendance Modal */}
       {editingRow && (
@@ -778,9 +1208,9 @@ export default function AttendanceClient({
                 <div
                   role="radiogroup"
                   aria-labelledby="attendance-status-group-label"
-                  className="grid grid-cols-3 gap-2"
+                  className="grid grid-cols-2 sm:grid-cols-4 gap-2"
                 >
-                  {(["Present", "Absent", "Excused"] as const).map((status, idx) => {
+                  {(["Present", "Late", "Excused", "Absent"] as const).map((status, idx) => {
                     const active = modalStatus === status;
                     const activeClass =
                       status === "Present"

@@ -425,13 +425,18 @@ adminCoursesRouter.post(
     const user = req.user!;
     const {
       params: { courseId },
-      body: { studentId, sessionId, attendanceRecord },
+      body: { studentId, sessionId, attendanceRecord, remarks },
     } = getValidated(req, recordCourseAttendanceSchema);
 
     const newRecord = await LectureSessions.markRecord(
       sessionId,
       studentId,
-      attendanceRecord
+      attendanceRecord,
+      {
+        checkInMethod: "manual",
+        remarks: remarks ?? null,
+        updatedBy: user.id,
+      }
     );
     const createdRecordId = Array.isArray(newRecord)
       ? newRecord[0]?.recordId
@@ -469,7 +474,7 @@ adminCoursesRouter.patch(
   async (req, res) => {
     const user = req.user!;
     const {
-      body: { recordId, attendanceRecord },
+      body: { recordId, attendanceRecord, remarks },
     } = getValidated(req, updateCourseAttendanceSchema);
 
     const record = await AttendanceRecords.getById(recordId);
@@ -479,6 +484,9 @@ adminCoursesRouter.patch(
 
     await AttendanceRecords.update(recordId, {
       record: attendanceRecord,
+      checkInMethod: record.checkInMethod ?? "manual",
+      remarks: remarks !== undefined ? remarks : record.remarks,
+      updatedBy: user.id,
     });
 
     await recordAuditLog(req, user, {
@@ -490,6 +498,7 @@ adminCoursesRouter.patch(
         studentId: record.studentId,
         previousRecord: record.record,
         newRecord: attendanceRecord,
+        remarks: remarks ?? null,
       },
     });
 

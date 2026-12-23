@@ -3,10 +3,13 @@ export { db, pool } from "./db";
 export * from "./db/schema";
 
 export { Activities } from "./models/activities";
+export { AttendanceExcuses } from "./models/attendance-excuses";
 export { AttendanceRecords } from "./models/attendace-records";
 export { AttendanceRooms } from "./models/attendance-rooms";
 export { AuditLogs } from "./models/audit-logs";
 export { AuthorizedDevices } from "./models/authorized-devices";
+export { CourseAttendanceSettings } from "./models/course-attendance-settings";
+export { CourseSchedules } from "./models/course-schedules";
 export { Courses } from "./models/courses";
 export { FeatureFlags } from "./models/feature-flags";
 export { Lecturers } from "./models/lecturers";

@@ -36,6 +36,7 @@ export const recordCourseAttendanceSchema = {
     studentId: finiteNumber("Missing or invalid studentId"),
     sessionId: finiteNumber("Missing or invalid sessionId"),
     attendanceRecord: finiteNumber("Missing or invalid attendanceRecord"),
+    remarks: z.string().trim().max(500).nullable().optional(),
   }),
 } satisfies ValidationSchemas;
 
@@ -46,6 +47,7 @@ export const updateCourseAttendanceSchema = {
   body: z.object({
     recordId: positiveInt("recordId"),
     attendanceRecord: finiteNumber("Missing or invalid attendanceRecord"),
+    remarks: z.string().trim().max(500).nullable().optional(),
   }),
 } satisfies ValidationSchemas;
 

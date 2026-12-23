@@ -8,6 +8,7 @@ import {
   jsonb,
   index,
   boolean,
+  real,
 } from "drizzle-orm/pg-core"
 
 const timestamps = {
@@ -62,6 +63,41 @@ export const courses = pgTable('courses', {
   ...timestamps
 });
 
+export const courseAttendanceSettings = pgTable('course_attendance_settings', {
+  courseCode: varchar('course_code', { length: 20 })
+    .primaryKey()
+    .references(() => courses.code, { onDelete: 'cascade' }),
+  lateWeight: real('late_weight').notNull().default(0.5),
+  excusedPolicy: varchar('excused_policy', { length: 20 }).notNull().default('exclude'),
+  defaultCheckInMethod: varchar('default_check_in_method', { length: 20 }).notNull().default('ble'),
+  defaultDuration: integer('default_duration').notNull().default(30),
+  defaultLateAfterMinutes: integer('default_late_after_minutes'),
+  ...timestamps,
+});
+
+export const courseSchedules = pgTable(
+  'course_schedules',
+  {
+    id: serial('id').primaryKey(),
+    courseCode: varchar('course_code', { length: 20 })
+      .notNull()
+      .references(() => courses.code, { onDelete: 'cascade' }),
+    dayOfWeek: integer('day_of_week').notNull(), // 0 = Sunday .. 6 = Saturday
+    startTime: varchar('start_time', { length: 10 }).notNull(), // "HH:mm"
+    duration: integer('duration').notNull().default(30),
+    lateAfterMinutes: integer('late_after_minutes'),
+    checkInMethod: varchar('check_in_method', { length: 20 }).notNull().default('ble'),
+    location: varchar('location', { length: 120 }),
+    sessionType: varchar('session_type', { length: 20 }).notNull().default('lecture'),
+    title: text('title'),
+    autoOpen: boolean('auto_open').notNull().default(false),
+    active: boolean('active').notNull().default(true),
+    createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (table) => [index('course_schedules_course_idx').on(table.courseCode)]
+);
+
 export const lectureSessions = pgTable('lecture_sessions', {
   id: serial("id").primaryKey(),
   courseCode: varchar("course_code").references(() => courses.code),
@@ -69,6 +105,14 @@ export const lectureSessions = pgTable('lecture_sessions', {
   endedAt: timestamp('ended_at'),
   duration: integer('duration').notNull(),
   status: text('status').notNull(),
+  checkInMethod: varchar('check_in_method', { length: 20 }).notNull().default('ble'),
+  qrSecret: varchar('qr_secret', { length: 128 }),
+  qrRotationSeconds: integer('qr_rotation_seconds').notNull().default(30),
+  lateAfterMinutes: integer('late_after_minutes'),
+  title: text('title'),
+  location: varchar('location', { length: 120 }),
+  sessionType: varchar('session_type', { length: 20 }).notNull().default('lecture'),
+  scheduleId: integer('schedule_id').references(() => courseSchedules.id, { onDelete: 'set null' }),
   ...timestamps
 });
 
@@ -78,8 +122,39 @@ export const attendanceRecords = pgTable('attendance_records', {
   studentId: integer('student_id').references(() => students.id),
   record: integer('record').notNull(),
   recordedAt: timestamp('recorded_at').defaultNow(),
+  checkInMethod: varchar('check_in_method', { length: 20 }),
+  remarks: text('remarks'),
+  updatedBy: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
   ...timestamps
 });
+
+export const attendanceExcuses = pgTable(
+  'attendance_excuses',
+  {
+    id: serial('id').primaryKey(),
+    studentId: integer('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    sessionId: integer('session_id')
+      .notNull()
+      .references(() => lectureSessions.id, { onDelete: 'cascade' }),
+    reason: text('reason').notNull(),
+    attachmentKey: varchar('attachment_key', { length: 255 }),
+    attachmentName: varchar('attachment_name', { length: 255 }),
+    attachmentMime: varchar('attachment_mime', { length: 100 }),
+    attachmentSize: integer('attachment_size'),
+    status: varchar('status', { length: 20 }).notNull().default('pending'),
+    reviewedBy: integer('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+    reviewedAt: timestamp('reviewed_at'),
+    reviewNote: text('review_note'),
+    ...timestamps,
+  },
+  (table) => [
+    index('attendance_excuses_session_idx').on(table.sessionId),
+    index('attendance_excuses_student_idx').on(table.studentId),
+    index('attendance_excuses_status_idx').on(table.status),
+  ]
+);
 
 export const courseAssignments = pgTable('course_assignments', {
   id: serial('id').primaryKey(),
@@ -168,6 +243,9 @@ export type StudentEnrollment = typeof studentEnrollments.$inferSelect;
 export type AttendanceRoom = typeof attendanceRooms.$inferSelect;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type FeatureFlag = typeof featureFlags.$inferSelect;
+export type CourseAttendanceSetting = typeof courseAttendanceSettings.$inferSelect;
+export type CourseSchedule = typeof courseSchedules.$inferSelect;
+export type AttendanceExcuse = typeof attendanceExcuses.$inferSelect;
 
 export type NewUser = typeof users.$inferInsert;
 export type NewStudent = typeof students.$inferInsert;
@@ -180,3 +258,6 @@ export type NewStudentEnrollment = typeof studentEnrollments.$inferInsert;
 export type NewAttendanceRoom = typeof attendanceRooms.$inferInsert;
 export type NewAuditLog = typeof auditLogs.$inferInsert;
 export type NewFeatureFlag = typeof featureFlags.$inferInsert;
+export type NewCourseAttendanceSetting = typeof courseAttendanceSettings.$inferInsert;
+export type NewCourseSchedule = typeof courseSchedules.$inferInsert;
+export type NewAttendanceExcuse = typeof attendanceExcuses.$inferInsert;
