@@ -58,6 +58,7 @@ import {
   isActiveDevice,
   isSessionClosed,
   isSessionOpen,
+  normalizeSessionStatus,
 } from "@/utils/sessions";
 import {
   requireAuth,
@@ -117,7 +118,11 @@ attendanceRouter.get("/student/dashboard", requireStudent, async (req, res) => {
   ]);
   const enrolledCodes = enrolledRows.map((c) => c.code);
   const sessions =
-    enrolledCodes.length > 0 ? await getLectureSessions(enrolledCodes) : [];
+    enrolledCodes.length > 0
+      ? (await getLectureSessions(enrolledCodes)).map((s) =>
+          normalizeSessionStatus(s)
+        )
+      : [];
 
   return sendSuccess(res, {
     attendanceRows,
@@ -138,7 +143,11 @@ attendanceRouter.get(
     ]);
     const enrolledCodes = enrolledRows.map((c) => c.code);
     const sessions =
-      enrolledCodes.length > 0 ? await getLectureSessions(enrolledCodes) : [];
+      enrolledCodes.length > 0
+        ? (await getLectureSessions(enrolledCodes)).map((s) =>
+            normalizeSessionStatus(s)
+          )
+        : [];
 
     return sendSuccess(res, {
       attendanceRows,
@@ -156,7 +165,7 @@ attendanceRouter.get(
     const {
       params: { courseId },
     } = getValidated(req, courseIdParamsSchema);
-    const [overview, sessions, attendance] = await Promise.all([
+    const [overview, rawSessions, attendance] = await Promise.all([
       getCourseApiOverview(courseId),
       getCourseSessionsDesc(courseId),
       getCourseAttendanceWithStudents(courseId),
@@ -164,7 +173,7 @@ attendanceRouter.get(
 
     return sendSuccess(res, {
       overview,
-      sessions,
+      sessions: rawSessions.map((s) => normalizeSessionStatus(s)),
       attendance,
     });
   }
@@ -263,7 +272,7 @@ adminAttendanceRouter.get(
     const {
       params: { courseId },
     } = getValidated(req, courseIdParamsSchema);
-  const [overview, sessions, attendance] = await Promise.all([
+  const [overview, rawSessions, attendance] = await Promise.all([
     getCourseApiOverview(courseId),
     getCourseSessionsDesc(courseId),
     getCourseAttendanceWithStudents(courseId),
@@ -271,7 +280,7 @@ adminAttendanceRouter.get(
 
   return sendSuccess(res, {
     overview,
-    sessions,
+    sessions: rawSessions.map((s) => normalizeSessionStatus(s)),
     attendance,
   });
 });
@@ -876,21 +885,23 @@ adminLectureSessionsRouter.get(
   const attendees = counts.present + counts.late;
   const rate = computeWeightedAttendanceRate(counts, policy) ?? 0;
 
+  const normalizedSession = normalizeSessionStatus(session);
+
   return sendSuccess(res, {
     session: {
-      id: session.id,
-      courseCode: session.courseCode,
-      courseName: course?.name ?? session.courseCode,
-      startedAt: session.startedAt,
-      endedAt: session.endedAt,
-      duration: session.duration,
-      status: session.status,
-      checkInMethod: (session.checkInMethod || "ble") as CheckInMethod,
-      lateAfterMinutes: session.lateAfterMinutes ?? null,
-      qrRotationSeconds: session.qrRotationSeconds,
-      title: session.title ?? null,
-      location: session.location ?? null,
-      sessionType: (session.sessionType || "lecture") as SessionType,
+      id: normalizedSession.id,
+      courseCode: normalizedSession.courseCode,
+      courseName: course?.name ?? normalizedSession.courseCode,
+      startedAt: normalizedSession.startedAt,
+      endedAt: normalizedSession.endedAt,
+      duration: normalizedSession.duration,
+      status: normalizedSession.status,
+      checkInMethod: (normalizedSession.checkInMethod || "ble") as CheckInMethod,
+      lateAfterMinutes: normalizedSession.lateAfterMinutes ?? null,
+      qrRotationSeconds: normalizedSession.qrRotationSeconds,
+      title: normalizedSession.title ?? null,
+      location: normalizedSession.location ?? null,
+      sessionType: (normalizedSession.sessionType || "lecture") as SessionType,
     },
     summary: {
       attendees,

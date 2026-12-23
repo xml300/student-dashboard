@@ -54,6 +54,25 @@ export function isSessionOpen(
   return !isSessionClosed(session, nowMs);
 }
 
+export function normalizeSessionStatus<T extends SessionWindowLike>(
+  session: T,
+  nowMs: number = Date.now()
+): T {
+  if (!isSessionClosed(session, nowMs)) {
+    return session;
+  }
+  const normalizedStatus = (session.status ?? "").trim().toLowerCase();
+  const alreadyClosed = CLOSED_SESSION_STATUSES.has(normalizedStatus);
+  if (alreadyClosed && session.endedAt) {
+    return session;
+  }
+  return {
+    ...session,
+    status: alreadyClosed ? session.status : "closed",
+    endedAt: session.endedAt ?? getSessionExpiry(session),
+  };
+}
+
 export function isActiveDevice(device: { status?: string | null }): boolean {
   return (device.status ?? "").trim().toLowerCase() === "active";
 }

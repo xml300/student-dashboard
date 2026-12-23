@@ -52,14 +52,6 @@ export function deriveSessionStatus(
   nowMs: number = Date.now()
 ): DerivedSessionStatus {
   const norm = (explicitStatus ?? "").trim().toLowerCase();
-  if (
-    norm === "live" ||
-    norm === "open" ||
-    norm === "active" ||
-    norm === "ongoing"
-  ) {
-    return "live";
-  }
   if (norm === "completed" || norm === "ended" || norm === "closed") {
     return "completed";
   }
@@ -67,18 +59,30 @@ export function deriveSessionStatus(
     return "scheduled";
   }
 
-  if (!startedAt) return "scheduled";
+  const isExplicitLive =
+    norm === "live" ||
+    norm === "open" ||
+    norm === "active" ||
+    norm === "ongoing";
+
+  if (endedAt) {
+    const endMs = new Date(endedAt).getTime();
+    if (!Number.isNaN(endMs) && endMs <= nowMs) {
+      return "completed";
+    }
+  }
+
+  if (!startedAt) return isExplicitLive ? "live" : "scheduled";
   const startMs = new Date(startedAt).getTime();
-  if (Number.isNaN(startMs)) return "scheduled";
+  if (Number.isNaN(startMs)) return isExplicitLive ? "live" : "scheduled";
 
-  const endMs = endedAt
-    ? new Date(endedAt).getTime()
-    : startMs +
-      (durationMinutes && durationMinutes > 0 ? durationMinutes : 90) * 60_000;
+  const duration =
+    durationMinutes && durationMinutes > 0 ? durationMinutes : 120;
+  const expiryMs = startMs + duration * 60_000;
 
-  if (nowMs < startMs) return "scheduled";
-  if (nowMs >= startMs && nowMs <= endMs) return "live";
-  return "completed";
+  if (nowMs >= expiryMs) return "completed";
+  if (nowMs < startMs) return isExplicitLive ? "live" : "scheduled";
+  return "live";
 }
 
 export function formatDuration(minutes: number | null | undefined): string {

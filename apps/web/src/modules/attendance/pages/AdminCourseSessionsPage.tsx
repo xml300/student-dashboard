@@ -10,7 +10,11 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
-import { formatLedgerDate, formatLedgerTime } from "@/utils/format";
+import {
+  deriveSessionStatus,
+  formatLedgerDate,
+  formatLedgerTime,
+} from "@/utils/format";
 import { exportToCsv } from "@/utils/export";
 import Pagination from "@/components/Pagination";
 import { EmptyState, StatusBadge } from "@/components/CivicPrimitives";
@@ -64,11 +68,20 @@ export default function AdminCourseSessionsPage() {
       bySession.set(row.sessionId, entry);
     }
 
+    const nowMs = Date.now();
     return data.sessions.map((s) => {
       const counts = bySession.get(s.id) ?? { attendees: 0, total: 0 };
       const rate = counts.total > 0 ? counts.attendees / counts.total : 0;
+      const derivedStatus = deriveSessionStatus(
+        s.startedAt,
+        s.endedAt,
+        s.duration,
+        s.status,
+        nowMs
+      );
       return {
         ...s,
+        derivedStatus,
         attendees: counts.attendees,
         totalStudents: counts.total,
         rate,
@@ -113,7 +126,7 @@ export default function AdminCourseSessionsPage() {
         s.id,
         s.startedAt,
         s.duration,
-        s.status,
+        s.derivedStatus,
         s.attendees,
         s.totalStudents,
         (s.rate * 100).toFixed(1),
@@ -232,7 +245,7 @@ export default function AdminCourseSessionsPage() {
                       {formatLedgerTime(session.startedAt)}
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <StatusBadge status={session.status} size="sm" />
+                      <StatusBadge status={session.derivedStatus} size="sm" />
                     </td>
                     <td className="py-3 px-4 text-center font-mono-tabular">
                       {session.attendees} / {session.totalStudents}

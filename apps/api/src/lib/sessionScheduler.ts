@@ -1,4 +1,4 @@
-import { and, eq, gte, lt } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import {
   AttendanceRecords,
   AttendanceRooms,
@@ -13,7 +13,11 @@ import {
 } from "@attendiq/db";
 import { AttendanceStatus, logger, type CheckInMethod } from "@attendiq/shared";
 import { DEFAULT_QR_ROTATION_SECONDS, generateQrSecret } from "@/lib/qrCrypto";
-import { isActiveDevice, isSessionOpen } from "@/utils/sessions";
+import {
+  DEFAULT_SESSION_DURATION_MINUTES,
+  isActiveDevice,
+  isSessionOpen,
+} from "@/utils/sessions";
 
 /**
  * Spawns a live lecture_session from a CourseSchedule template.
@@ -137,12 +141,65 @@ export async function runAutoOpenTick(now: Date = new Date()): Promise<void> {
   }
 }
 
+const OPEN_STATUSES = ["open", "live", "active", "ongoing"];
+
+/**
+ * Transitions any expired open lecture_sessions rows to status = "closed"
+ * with endedAt set to their scheduled expiry (startedAt + duration).
+ */
+export async function closeExpiredSessions(
+  now: Date = new Date()
+): Promise<number> {
+  const effectiveDuration = sql`CASE WHEN ${lectureSessions.duration} > 0 THEN ${lectureSessions.duration} ELSE ${DEFAULT_SESSION_DURATION_MINUTES} END`;
+  const computedExpiry = sql`${lectureSessions.startedAt} + (${effectiveDuration} * interval '1 minute')`;
+
+  const closedRows = await db
+    .update(lectureSessions)
+    .set({
+      status: "closed",
+      endedAt: sql`COALESCE(${lectureSessions.endedAt}, ${computedExpiry})`,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        inArray(sql`LOWER(${lectureSessions.status})`, OPEN_STATUSES),
+        or(
+          sql`${computedExpiry} <= ${now}`,
+          and(
+            sql`${lectureSessions.endedAt} IS NOT NULL`,
+            sql`${lectureSessions.endedAt} <= ${now}`
+          )
+        )
+      )
+    )
+    .returning({ id: lectureSessions.id });
+
+  if (closedRows.length > 0) {
+    logger.info("Auto-closed expired lecture sessions", {
+      count: closedRows.length,
+      sessionIds: closedRows.map((r) => r.id),
+    });
+  }
+
+  return closedRows.length;
+}
+
 export function startSessionScheduler(intervalMs = 60_000): () => void {
-  const timer = setInterval(() => {
+  const runTick = () => {
+    void closeExpiredSessions().catch((err) => {
+      logger.error("Failed to auto-close expired sessions", { err });
+    });
     void runAutoOpenTick().catch((err) => {
       logger.error("Session scheduler tick failed", { err });
     });
-  }, intervalMs);
+  };
+
+  // Sweep stale expired sessions immediately on startup
+  void closeExpiredSessions().catch((err) => {
+    logger.error("Initial expired session sweep failed", { err });
+  });
+
+  const timer = setInterval(runTick, intervalMs);
   timer.unref();
   return () => clearInterval(timer);
 }

@@ -13,7 +13,11 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useApi } from "@/hooks/useApi";
-import { formatLedgerDate, formatLedgerTime } from "@/utils/format";
+import {
+  deriveSessionStatus,
+  formatLedgerDate,
+  formatLedgerTime,
+} from "@/utils/format";
 import { exportToCsv } from "@/utils/export";
 import {
   AvatarMonogram,
@@ -102,9 +106,13 @@ export default function AdminCourseSessionDetailPage() {
       ? summary.attendees / summary.totalStudents
       : 0;
   const pct = (rawRate * 100).toFixed(1);
-  const isLive = ["open", "live", "ongoing"].includes(
-    (session.status || "").toLowerCase()
-  );
+  const isLive =
+    deriveSessionStatus(
+      session.startedAt,
+      session.endedAt,
+      session.duration,
+      session.status
+    ) === "live";
 
   const handleExport = () => {
     exportToCsv({

@@ -18,6 +18,10 @@ import {
 import { recordAuditLog } from "@/lib/audit";
 import { sendSuccess } from "@/lib/response";
 import { spawnSessionFromSchedule } from "@/lib/sessionScheduler";
+import {
+  DEFAULT_SESSION_DURATION_MINUTES,
+  normalizeSessionStatus,
+} from "@/utils/sessions";
 import { requireStudent } from "@/middleware/auth";
 import { getValidated, validate } from "@/middleware/validate";
 import {
@@ -38,7 +42,10 @@ scheduleRouter.get("/summary", requireStudent, async (req, res) => {
   const studentId = req.user!.studentId!;
   const enrolledCourses = await Students.getEnrolledCourses(studentId);
   const codes = enrolledCourses.map((c) => c.code);
-  const sessions = codes.length > 0 ? await getLectureSessions(codes) : [];
+  const sessions =
+    codes.length > 0
+      ? (await getLectureSessions(codes)).map((s) => normalizeSessionStatus(s))
+      : [];
   const courseNameByCode = Object.fromEntries(
     enrolledCourses.map((c) => [c.code, c.name])
   );
@@ -50,7 +57,9 @@ scheduleRouter.get("/", requireStudent, async (req, res) => {
   const studentId = req.user!.studentId!;
   const enrolledCourses = await Students.getEnrolledCourses(studentId);
   const codes = enrolledCourses.map((c) => c.code);
-  const sessions = await getLectureSessions(codes);
+  const sessions = (await getLectureSessions(codes)).map((s) =>
+    normalizeSessionStatus(s)
+  );
 
   return sendSuccess(res, {
     enrolledCourses,
@@ -65,24 +74,30 @@ function deriveScheduleStatus(
   explicitStatus?: string | null
 ): "live" | "scheduled" | "completed" {
   const norm = (explicitStatus ?? "").trim().toLowerCase();
-  if (norm === "live" || norm === "open" || norm === "active" || norm === "ongoing") {
-    return "live";
-  }
   if (norm === "completed" || norm === "ended" || norm === "closed") {
     return "completed";
   }
   if (norm === "scheduled" || norm === "upcoming") {
     return "scheduled";
   }
-  if (!startedAt) return "scheduled";
+  const isExplicitLive =
+    norm === "live" ||
+    norm === "open" ||
+    norm === "active" ||
+    norm === "ongoing";
+
   const nowMs = Date.now();
+  if (endedAt && endedAt.getTime() <= nowMs) {
+    return "completed";
+  }
+  if (!startedAt) return isExplicitLive ? "live" : "scheduled";
   const startMs = startedAt.getTime();
-  const endMs = endedAt
-    ? endedAt.getTime()
-    : startMs + (duration && duration > 0 ? duration : 90) * 60_000;
-  if (nowMs < startMs) return "scheduled";
-  if (nowMs <= endMs) return "live";
-  return "completed";
+  const durationMinutes =
+    duration && duration > 0 ? duration : DEFAULT_SESSION_DURATION_MINUTES;
+  const expiryMs = startMs + durationMinutes * 60_000;
+  if (nowMs >= expiryMs) return "completed";
+  if (nowMs < startMs) return isExplicitLive ? "live" : "scheduled";
+  return "live";
 }
 
 // GET /api/v1/admin/schedule

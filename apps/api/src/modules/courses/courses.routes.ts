@@ -24,6 +24,7 @@ import {
 import { recordAuditLog } from "@/lib/audit";
 import { sendSuccess } from "@/lib/response";
 import { courseIdParamsSchema } from "@/lib/schemas";
+import { normalizeSessionStatus } from "@/utils/sessions";
 import {
   requireAuth,
   requireLecturer,
@@ -105,7 +106,7 @@ coursesRouter.get(
     const {
       params: { courseId },
     } = getValidated(req, courseIdParamsSchema);
-    const [course, overview, sessions, attendance] = await Promise.all([
+    const [course, overview, rawSessions, attendance] = await Promise.all([
       Courses.getByCode(courseId),
       getCourseApiOverview(courseId),
       getCourseSessionsDesc(courseId),
@@ -119,7 +120,7 @@ coursesRouter.get(
     return sendSuccess(res, {
       course,
       overview,
-      sessions,
+      sessions: rawSessions.map((s) => normalizeSessionStatus(s)),
       attendance,
     });
   }
@@ -327,7 +328,7 @@ adminCoursesRouter.get(
     const {
       params: { courseId },
     } = getValidated(req, courseIdParamsSchema);
-    const [course, overview, sessions, attendance, enrollments] =
+    const [course, overview, rawSessions, attendance, enrollments] =
       await Promise.all([
         Courses.getByCode(courseId),
         getCourseApiOverview(courseId),
@@ -343,7 +344,7 @@ adminCoursesRouter.get(
     return sendSuccess(res, {
       course,
       overview,
-      sessions,
+      sessions: rawSessions.map((s) => normalizeSessionStatus(s)),
       attendance,
       enrolledCount: enrollments.length,
     });
