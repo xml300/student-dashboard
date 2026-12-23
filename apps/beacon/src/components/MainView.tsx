@@ -1,6 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
 import {
-  Settings,
   Pencil,
   Check,
   X,
@@ -8,6 +7,7 @@ import {
   RefreshCw,
   AlertTriangle,
   Users,
+  GraduationCap,
 } from "lucide-react";
 import type {
   ActiveSessionPayload,
@@ -31,7 +31,6 @@ interface MainViewProps {
   onRename: (newName: string) => Promise<void>;
   onRefreshSession: () => Promise<void>;
   onOverrideStudent: (studentId: number, attended: boolean) => Promise<void>;
-  onOpenSettings: () => void;
 }
 
 function formatShortTime(iso: string | null): string {
@@ -54,13 +53,13 @@ export function MainView({
   onRename,
   onRefreshSession,
   onOverrideStudent,
-  onOpenSettings,
 }: MainViewProps) {
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(profile.serverName);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FilterMode>("all");
 
+  const isAndroid = platform === "android";
   const isAdvertising = snapshot.state === "advertising";
   const isStarting = snapshot.state === "starting";
   const hardwareReady =
@@ -72,6 +71,7 @@ export function MainView({
   const students = sessionData?.students ?? [];
   const presentCount = sessionData?.summary.attendees ?? 0;
   const totalCount = sessionData?.summary.totalStudents ?? 0;
+  const absentCount = Math.max(0, totalCount - presentCount);
 
   const filteredStudents = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -94,365 +94,422 @@ export function MainView({
     setEditingName(false);
   };
 
-  const isAndroid = platform === "android";
-
-  return (
-    <div className="flex-1 flex flex-col min-h-0 safe-top safe-bottom">
-      {/* Native Top Bar */}
-      <header
-        className={`shrink-0 flex items-center justify-between gap-2 border-b ${
-          isAndroid ? "px-4 h-14" : "px-4 h-12"
-        }`}
-        style={{
-          backgroundColor: "var(--surface)",
-          borderColor: "var(--border)",
-        }}
+  const renderTitleEditor = (headingSizeClass: string) =>
+    editingName ? (
+      <form
+        onSubmit={submitRename}
+        className="flex items-center gap-2 flex-1 max-w-xs"
       >
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          {editingName ? (
-            <form
-              onSubmit={submitRename}
-              className="flex items-center gap-1.5 flex-1 max-w-xs"
-            >
-              <input
-                type="text"
-                maxLength={20}
-                value={draftName}
-                onChange={(e) => setDraftName(e.target.value)}
-                className="native-input py-1 text-sm font-medium"
-                autoFocus
-              />
-              <button
-                type="submit"
-                disabled={busy}
-                aria-label="Save name"
-                className="native-btn-icon h-7 w-7"
-                style={{ color: "var(--accent)" }}
-              >
-                <Check className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditingName(false)}
-                aria-label="Cancel rename"
-                className="native-btn-icon h-7 w-7"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </form>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setDraftName(profile.serverName);
-                setEditingName(true);
-              }}
-              className="group flex items-center gap-1.5 min-w-0 py-1 px-1.5 -ml-1.5 rounded-md transition-colors hover:bg-[var(--surface-hover)] cursor-pointer"
-              title="Rename beacon"
-            >
-              <span className="text-sm font-semibold truncate">
-                {profile.serverName}
-              </span>
-              <Pencil
-                className="h-3.5 w-3.5 shrink-0 opacity-45 group-hover:opacity-90 transition-opacity"
-                style={{ color: "var(--ink-secondary)" }}
-              />
-            </button>
-          )}
-        </div>
-
+        <input
+          type="text"
+          maxLength={20}
+          value={draftName}
+          onChange={(e) => setDraftName(e.target.value)}
+          className="beacon-input py-1.5 text-sm font-medium"
+          autoFocus
+        />
+        <button
+          type="submit"
+          disabled={busy}
+          aria-label="Save name"
+          className="beacon-icon-btn text-primary shrink-0"
+        >
+          <Check className="w-4 h-4" />
+        </button>
         <button
           type="button"
-          onClick={onOpenSettings}
-          aria-label="Settings"
-          title="Settings"
-          className={`native-btn-icon ${isAndroid ? "h-10 w-10" : "h-8 w-8"}`}
+          onClick={() => setEditingName(false)}
+          aria-label="Cancel rename"
+          className="beacon-icon-btn shrink-0"
         >
-          <Settings className="h-4 w-4" />
+          <X className="w-4 h-4" />
         </button>
+      </form>
+    ) : (
+      <div className="flex items-center gap-2.5 min-w-0">
+        <h1
+          className={`font-headline font-semibold text-on-surface truncate ${headingSizeClass}`}
+        >
+          {profile.serverName}
+        </h1>
+        <button
+          type="button"
+          onClick={() => {
+            setDraftName(profile.serverName);
+            setEditingName(true);
+          }}
+          aria-label="Edit beacon name"
+          title="Edit beacon name"
+          className="beacon-icon-btn shrink-0"
+        >
+          <Pencil className="w-4 h-4" />
+        </button>
+      </div>
+    );
+
+  return (
+    <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+      {/* Mobile Sticky Top App Bar */}
+      <header
+        className={`${
+          isAndroid ? "flex" : "flex md:hidden"
+        } shrink-0 px-4 py-3 bg-surface-container-low border-b border-outline-variant items-center justify-between gap-3 safe-top`}
+      >
+        {renderTitleEditor("text-[20px] leading-[26px] tracking-[-0.15px]")}
+        {session && (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-surface-container border border-outline-variant shrink-0">
+            <span className="font-mono text-xs text-on-surface">
+              {session.courseCode}
+            </span>
+          </span>
+        )}
       </header>
 
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col min-h-0 p-3.5 gap-3">
-        {/* Compact warning strip (only when hardware/sync has an actual issue) */}
-        {!hardwareReady && (
-          <div
-            className="shrink-0 rounded-lg px-3 py-2 text-xs flex items-center gap-2"
-            style={{
-              backgroundColor: "var(--warn-soft)",
-              color: "var(--warn)",
-            }}
-          >
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{snapshot.capabilities.detail}</span>
-          </div>
-        )}
-
-        {/* Broadcast Control + Check-In Count */}
-        <section className="native-card shrink-0 px-4 py-3 flex items-center justify-between gap-4">
-          <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-2">
-              <span
-                className={`h-2 w-2 rounded-full shrink-0 ${
-                  isAdvertising ? "live-dot" : ""
-                }`}
-                style={{
-                  backgroundColor: isAdvertising
-                    ? "var(--live)"
-                    : snapshot.state === "error"
-                      ? "var(--danger)"
-                      : "var(--ink-tertiary)",
-                }}
-              />
-              <span className="text-sm font-medium">
-                {isAdvertising
-                  ? "Broadcasting"
-                  : isStarting
-                    ? "Starting..."
-                    : "Not broadcasting"}
-              </span>
-            </div>
-
-            <div
-              className="flex items-center gap-2 text-xs tabular-nums"
-              style={{ color: "var(--ink-secondary)" }}
-            >
-              {session ? (
-                <>
-                  <span className="font-semibold" style={{ color: "var(--ink)" }}>
-                    {presentCount} / {totalCount}
-                  </span>
-                  <span>checked in</span>
-                  <span style={{ color: "var(--ink-tertiary)" }}>·</span>
-                  <span className="font-mono-num truncate">
+      {/* Scrollable Main Workspace */}
+      <main className="flex-1 min-h-0 overflow-y-auto">
+        <div
+          className={`w-full flex flex-col ${
+            isAndroid
+              ? "p-4 gap-4"
+              : "p-4 md:p-6 gap-4 md:gap-6 max-w-5xl"
+          }`}
+        >
+          {/* Desktop Top Header */}
+          {!isAndroid && (
+            <header className="hidden md:flex items-center justify-between gap-4">
+              {renderTitleEditor("text-2xl leading-[30px] tracking-[-0.2px]")}
+              {session && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline-variant shrink-0">
+                  <GraduationCap
+                    className="w-3.5 h-3.5 text-primary"
+                    aria-hidden="true"
+                  />
+                  <span className="font-mono text-xs text-on-surface">
                     {session.courseCode}
                   </span>
-                </>
-              ) : (
-                <span>
-                  {snapshot.readCount > 0
-                    ? `${snapshot.readCount} check-in pings`
-                    : "No active session"}
                 </span>
               )}
+            </header>
+          )}
+
+          {/* Hardware Warning Strip */}
+          {!hardwareReady && (
+            <div className="rounded-xl px-3.5 py-2.5 text-xs flex items-center gap-2 bg-surface-container border border-outline-variant text-tertiary">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span className="truncate">{snapshot.capabilities.detail}</span>
             </div>
-          </div>
+          )}
 
-          <ToggleSwitch
-            checked={isAdvertising}
-            disabled={busy || isStarting}
-            onChange={() => {
-              void onToggleAdvertising();
-            }}
-            ariaLabel={
-              isAdvertising ? "Stop broadcasting" : "Start broadcasting"
-            }
-            activeColor="live"
-          />
-        </section>
+          {/* Broadcasting Status Card */}
+          <article className="rounded-xl bg-surface-container border border-outline-variant p-4 flex items-center justify-between gap-4">
+            <div className="flex flex-col gap-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`inline-block w-2.5 h-2.5 rounded-full shrink-0 ${
+                    isAdvertising
+                      ? "bg-secondary live-dot"
+                      : snapshot.state === "error"
+                        ? "bg-error"
+                        : "bg-outline"
+                  }`}
+                />
+                <h2 className="font-headline text-[18px] leading-6 font-semibold text-on-surface">
+                  {isAdvertising
+                    ? "Broadcasting"
+                    : isStarting
+                      ? "Starting..."
+                      : "Paused"}
+                </h2>
+              </div>
+              <p className="text-[13px] leading-[18px] text-on-surface-variant tabular-nums truncate">
+                {session ? (
+                  <>
+                    <span className="font-semibold text-on-surface">
+                      {presentCount} / {totalCount}
+                    </span>{" "}
+                    checked in ·{" "}
+                    <span className="font-mono text-xs">
+                      {session.courseCode}
+                    </span>
+                  </>
+                ) : (
+                  <span>
+                    {snapshot.readCount > 0
+                      ? `${snapshot.readCount} check-in pings`
+                      : "No active session"}
+                  </span>
+                )}
+              </p>
+            </div>
 
-        {/* Student Roster Table */}
-        <section className="native-card flex-1 flex flex-col min-h-0 overflow-hidden">
-          {/* Toolbar */}
+            <ToggleSwitch
+              checked={isAdvertising}
+              disabled={busy || isStarting}
+              activeColor="live"
+              ariaLabel={
+                isAdvertising
+                  ? "Stop BLE broadcasting"
+                  : "Start BLE broadcasting"
+              }
+              onChange={() => {
+                void onToggleAdvertising();
+              }}
+            />
+          </article>
+
+          {/* Search & Filter Toolbar */}
           <div
-            className="shrink-0 px-3 py-2 border-b flex items-center gap-2"
-            style={{ borderColor: "var(--border)" }}
+            className={`flex gap-3 ${
+              isAndroid
+                ? "flex-col"
+                : "flex-col md:flex-row md:items-center md:justify-between"
+            }`}
           >
-            <div className="relative flex-1 min-w-0">
+            <label className="relative flex items-center flex-1 min-w-0">
+              <span className="sr-only">Search students</span>
               <Search
-                className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                style={{ color: "var(--ink-tertiary)" }}
+                aria-hidden="true"
+                className="w-[18px] h-[18px] text-on-surface-variant absolute left-3 pointer-events-none"
               />
               <input
-                type="text"
+                type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search students..."
-                className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-md border-0 focus:outline-none select-text"
-                style={{
-                  backgroundColor: "var(--surface-subtle)",
-                  color: "var(--ink)",
-                }}
+                className="beacon-input pl-10"
               />
-            </div>
+            </label>
 
-            <div
-              className="inline-flex rounded-md p-0.5 shrink-0 text-[11px] font-medium"
-              style={{ backgroundColor: "var(--surface-subtle)" }}
-            >
-              {(
-                [
-                  { id: "all", label: "All" },
-                  { id: "present", label: "In" },
-                  { id: "absent", label: "Out" },
-                ] as const
-              ).map((item) => {
-                const active = filter === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setFilter(item.id)}
-                    className="px-2 py-1 rounded transition-colors cursor-pointer"
-                    style={{
-                      backgroundColor: active ? "var(--surface)" : "transparent",
-                      color: active ? "var(--ink)" : "var(--ink-secondary)",
-                    }}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
+            <div className="flex items-center justify-between gap-2 shrink-0">
+              <div
+                role="group"
+                aria-label="Filter attendance"
+                className={`rounded-lg bg-surface-container-low border border-outline-variant p-1 gap-1 ${
+                  isAndroid
+                    ? "flex-1 grid grid-cols-3"
+                    : "flex-1 grid grid-cols-3 md:flex-none md:inline-flex"
+                }`}
+              >
+                {(
+                  [
+                    {
+                      id: "all",
+                      desktopLabel: "All",
+                      mobileLabel: `All (${totalCount})`,
+                    },
+                    {
+                      id: "present",
+                      desktopLabel: "In",
+                      mobileLabel: `In (${presentCount})`,
+                    },
+                    {
+                      id: "absent",
+                      desktopLabel: "Out",
+                      mobileLabel: `Out (${absentCount})`,
+                    },
+                  ] as const
+                ).map((item) => {
+                  const active = filter === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setFilter(item.id)}
+                      className={`px-3 py-1 rounded-md text-xs font-medium text-center transition-colors duration-120 cursor-pointer ${
+                        active
+                          ? "bg-surface-container-highest text-on-surface"
+                          : "text-on-surface-variant hover:text-on-surface"
+                      }`}
+                    >
+                      <span className={isAndroid ? "" : "md:hidden"}>
+                        {item.mobileLabel}
+                      </span>
+                      {!isAndroid && (
+                        <span className="hidden md:inline">
+                          {item.desktopLabel}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
 
-            <button
-              type="button"
-              onClick={() => void onRefreshSession()}
-              disabled={sessionLoading}
-              aria-label="Refresh attendance"
-              title="Refresh"
-              className="native-btn-icon h-7 w-7 shrink-0"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${sessionLoading ? "animate-spin" : ""}`}
-              />
-            </button>
+              <button
+                type="button"
+                onClick={() => void onRefreshSession()}
+                disabled={sessionLoading}
+                aria-label="Refresh roster"
+                title="Refresh roster"
+                className="beacon-icon-btn shrink-0"
+              >
+                <RefreshCw
+                  className={`w-4 h-4 ${sessionLoading ? "animate-spin" : ""}`}
+                />
+              </button>
+            </div>
           </div>
 
-          {/* Column Header (Desktop) */}
-          {session && !isAndroid && (
-            <div
-              className="shrink-0 grid grid-cols-[1fr_92px_54px] items-center px-3.5 py-1.5 border-b text-[11px] font-medium"
-              style={{
-                borderColor: "var(--border)",
-                backgroundColor: "var(--surface-subtle)",
-                color: "var(--ink-tertiary)",
-              }}
-            >
-              <span>Student</span>
-              <span>Status</span>
-              <span className="text-right">Present</span>
+          {/* Student Roster */}
+          {sessionError ? (
+            <div className="rounded-xl bg-surface-container border border-outline-variant p-8 text-center text-sm space-y-2 text-on-surface-variant">
+              <p>{sessionError}</p>
+              <button
+                type="button"
+                onClick={() => void onRefreshSession()}
+                className="text-xs font-semibold text-primary cursor-pointer"
+              >
+                Try again
+              </button>
             </div>
-          )}
+          ) : !session ? (
+            <div className="rounded-xl bg-surface-container border border-outline-variant py-12 px-6 flex flex-col items-center justify-center text-center gap-2 text-on-surface-variant">
+              <Users className="w-6 h-6 opacity-50" />
+              <p className="text-sm">
+                Open a session in AttendIQ to view live check-ins.
+              </p>
+            </div>
+          ) : filteredStudents.length === 0 ? (
+            <div className="rounded-xl bg-surface-container border border-outline-variant p-8 text-center text-sm text-on-surface-variant">
+              No matching students.
+            </div>
+          ) : (
+            <>
+              {/* Desktop Roster Table */}
+              {!isAndroid && (
+                <div className="hidden md:block w-full rounded-xl bg-surface-container border border-outline-variant overflow-hidden">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-outline-variant bg-surface-container-low">
+                        <th
+                          scope="col"
+                          className="px-4 py-3 text-xs font-medium text-on-surface-variant"
+                        >
+                          Student
+                        </th>
+                        <th
+                          scope="col"
+                          className="px-4 py-3 text-right text-xs font-medium text-on-surface-variant"
+                        >
+                          Status
+                        </th>
+                        <th
+                          scope="col"
+                          className="px-4 py-3 text-right w-24 text-xs font-medium text-on-surface-variant"
+                        >
+                          Present
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-outline-variant">
+                      {filteredStudents.map((student) => {
+                        const saving = pendingStudentIds.has(student.studentId);
+                        const checkedTime = formatShortTime(student.recordedAt);
 
-          {/* List Body */}
-          <div className="flex-1 overflow-y-auto divide-y divide-[var(--border)]">
-            {sessionError ? (
-              <div
-                className="p-6 text-center text-xs space-y-2"
-                style={{ color: "var(--ink-secondary)" }}
-              >
-                <p>{sessionError}</p>
-                <button
-                  type="button"
-                  onClick={() => void onRefreshSession()}
-                  className="text-xs font-medium cursor-pointer"
-                  style={{ color: "var(--accent)" }}
-                >
-                  Try again
-                </button>
-              </div>
-            ) : !session ? (
-              <div
-                className="h-full flex flex-col items-center justify-center p-6 text-center gap-2"
-                style={{ color: "var(--ink-tertiary)" }}
-              >
-                <Users className="h-6 w-6 opacity-50" />
-                <p className="text-xs">
-                  Open a session in AttendIQ to view check-ins.
-                </p>
-              </div>
-            ) : filteredStudents.length === 0 ? (
-              <div
-                className="p-6 text-center text-xs"
-                style={{ color: "var(--ink-tertiary)" }}
-              >
-                No matching students.
-              </div>
-            ) : (
-              filteredStudents.map((student) => {
-                const saving = pendingStudentIds.has(student.studentId);
-                const checkedTime = formatShortTime(student.recordedAt);
-
-                return (
-                  <div
-                    key={student.studentId}
-                    className={`grid items-center gap-2 transition-colors hover:bg-[var(--surface-hover)] ${
-                      isAndroid
-                        ? "grid-cols-[1fr_auto] px-4 py-3"
-                        : "grid-cols-[1fr_92px_54px] px-3.5 py-2.5"
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-medium truncate leading-snug">
-                        {student.username}
-                      </p>
-                      <div
-                        className="flex items-center gap-1.5 text-[11px] font-mono-num truncate"
-                        style={{ color: "var(--ink-tertiary)" }}
-                      >
-                        <span>{student.matricNo}</span>
-                        {isAndroid && (
-                          <>
-                            <span>·</span>
-                            <span
-                              style={{
-                                color: student.attended
-                                  ? "var(--live)"
-                                  : "var(--ink-tertiary)",
-                              }}
-                            >
-                              {student.attended
-                                ? checkedTime || "Present"
-                                : "Absent"}
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    {!isAndroid && (
-                      <div className="text-xs tabular-nums">
-                        {student.attended ? (
-                          <span
-                            className="inline-flex items-center gap-1.5 font-medium"
-                            style={{ color: "var(--live)" }}
+                        return (
+                          <tr
+                            key={student.studentId}
+                            className="hover:bg-surface-container-high transition-colors duration-120"
                           >
-                            <span
-                              className="h-1.5 w-1.5 rounded-full shrink-0"
-                              style={{ backgroundColor: "var(--live)" }}
-                            />
-                            {checkedTime || "Present"}
-                          </span>
-                        ) : (
-                          <span style={{ color: "var(--ink-tertiary)" }}>
-                            Absent
-                          </span>
-                        )}
-                      </div>
-                    )}
+                            <td className="px-4 py-3">
+                              <div className="flex flex-col">
+                                <span className="text-[15px] leading-5 font-semibold text-on-surface">
+                                  {student.username}
+                                </span>
+                                <span className="font-mono text-xs text-on-surface-variant tabular-nums">
+                                  {student.matricNo}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {student.attended ? (
+                                <span className="inline-flex items-center gap-1.5 font-mono text-xs text-secondary tabular-nums">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-secondary" />
+                                  {checkedTime || "Present"}
+                                </span>
+                              ) : (
+                                <span className="text-[13px] text-on-surface-variant">
+                                  Absent
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              <div className="inline-flex justify-end">
+                                <ToggleSwitch
+                                  checked={student.attended}
+                                  disabled={saving}
+                                  activeColor="live"
+                                  ariaLabel={`Toggle ${student.username} attendance`}
+                                  onChange={(next) => {
+                                    void onOverrideStudent(
+                                      student.studentId,
+                                      next
+                                    );
+                                  }}
+                                />
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
-                    <div className="flex justify-end">
+              {/* Mobile Roster List */}
+              <section
+                aria-label="Student roster"
+                className={`${
+                  isAndroid ? "block" : "block md:hidden"
+                } rounded-xl bg-surface-container border border-outline-variant divide-y divide-outline-variant overflow-hidden`}
+              >
+                {filteredStudents.map((student) => {
+                  const saving = pendingStudentIds.has(student.studentId);
+                  const checkedTime = formatShortTime(student.recordedAt);
+
+                  return (
+                    <div
+                      key={student.studentId}
+                      className="p-4 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex flex-col gap-1 min-w-0">
+                        <span className="text-[15px] leading-5 font-semibold text-on-surface truncate">
+                          {student.username}
+                        </span>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono text-xs text-on-surface-variant tabular-nums truncate">
+                            {student.matricNo}
+                          </span>
+                          <span className="text-outline">·</span>
+                          {student.attended ? (
+                            <span className="font-mono text-xs text-secondary tabular-nums shrink-0">
+                              {checkedTime || "Present"}
+                            </span>
+                          ) : (
+                            <span className="text-[13px] text-on-surface-variant shrink-0">
+                              Absent
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
                       <ToggleSwitch
-                        size="sm"
                         checked={student.attended}
                         disabled={saving}
                         activeColor="live"
-                        ariaLabel={`Mark ${student.username} ${
-                          student.attended ? "absent" : "present"
-                        }`}
+                        ariaLabel={`Toggle ${student.username} attendance`}
                         onChange={(next) => {
                           void onOverrideStudent(student.studentId, next);
                         }}
                       />
                     </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </section>
-      </div>
+                  );
+                })}
+              </section>
+            </>
+          )}
+        </div>
+      </main>
     </div>
   );
 }

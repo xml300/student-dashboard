@@ -14,9 +14,9 @@
       {
         "label": "main",
         "title": "AttendIQ Beacon",
-        "width": 520,
-        "height": 680,
-        "minWidth": 440,
+        "width": 960,
+        "height": 700,
+        "minWidth": 420,
         "minHeight": 540,
         "resizable": true
       }

@@ -10,6 +10,7 @@ import {
 } from "./lib/tauri";
 import { OnboardingView } from "./components/OnboardingView";
 import { MainView } from "./components/MainView";
+import { AppShell, type BeaconView } from "./components/AppShell";
 import {
   SettingsView,
   type ThemePreference,
@@ -30,7 +31,7 @@ function resolveTheme(pref: ThemePreference): "light" | "dark" {
 
 export function App() {
   const [themePref, setThemePref] = useState<ThemePreference>(getSavedThemePref);
-  const [view, setView] = useState<"main" | "settings">("main");
+  const [view, setView] = useState<BeaconView>("main");
   const [snapshot, setSnapshot] = useState<BeaconSnapshot | null>(null);
   const [sessionData, setSessionData] = useState<ActiveSessionPayload | null>(
     null
@@ -238,19 +239,9 @@ export function App() {
   const activeError = errorMsg ?? snapshot?.lastError ?? null;
 
   return (
-    <div
-      className="h-screen w-screen flex flex-col overflow-hidden"
-      style={{ backgroundColor: "var(--bg)", color: "var(--ink)" }}
-    >
+    <div className="h-screen w-screen flex flex-col overflow-hidden bg-surface text-on-surface">
       {activeError && (
-        <div
-          className="shrink-0 px-3.5 py-2 text-xs flex items-center justify-between gap-2 border-b"
-          style={{
-            backgroundColor: "var(--danger-soft)",
-            borderColor: "var(--border)",
-            color: "var(--danger)",
-          }}
-        >
+        <div className="shrink-0 px-4 py-2 text-xs flex items-center justify-between gap-2 border-b border-outline-variant bg-error-container text-on-error-container">
           <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{activeError}</span>
@@ -259,7 +250,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setErrorMsg(null)}
-              className="text-[11px] font-medium shrink-0 cursor-pointer"
+              className="text-xs font-semibold shrink-0 cursor-pointer hover:underline"
             >
               Dismiss
             </button>
@@ -268,10 +259,7 @@ export function App() {
       )}
 
       {!snapshot ? (
-        <div
-          className="flex-1 flex items-center justify-center text-xs"
-          style={{ color: "var(--ink-tertiary)" }}
-        >
+        <div className="flex-1 flex items-center justify-center text-xs text-on-surface-variant">
           Loading...
         </div>
       ) : !snapshot.profile || !snapshot.profile.connected ? (
@@ -283,35 +271,43 @@ export function App() {
           onRegister={handleRegister}
           onRecheckCaps={handleRecheckCaps}
         />
-      ) : view === "settings" ? (
-        <SettingsView
-          platform={platform}
-          snapshot={snapshot}
-          profile={snapshot.profile}
-          themePref={themePref}
-          busy={busy}
-          onThemeChange={setThemePref}
-          onModeChange={handleModeChange}
-          onRecheckCaps={handleRecheckCaps}
-          onDisconnect={handleDisconnect}
-          onClose={() => setView("main")}
-        />
       ) : (
-        <MainView
+        <AppShell
           platform={platform}
-          snapshot={snapshot}
+          view={view}
           profile={snapshot.profile}
-          sessionData={sessionData}
-          sessionLoading={sessionLoading}
-          sessionError={sessionError}
-          pendingStudentIds={pendingStudentIds}
-          busy={busy}
-          onToggleAdvertising={handleToggleAdvertising}
-          onRename={handleRename}
-          onRefreshSession={() => fetchSession(false)}
-          onOverrideStudent={handleOverrideStudent}
-          onOpenSettings={() => setView("settings")}
-        />
+          isAdvertising={snapshot.state === "advertising"}
+          onNavigate={setView}
+        >
+          {view === "settings" ? (
+            <SettingsView
+              platform={platform}
+              snapshot={snapshot}
+              profile={snapshot.profile}
+              themePref={themePref}
+              busy={busy}
+              onThemeChange={setThemePref}
+              onModeChange={handleModeChange}
+              onRecheckCaps={handleRecheckCaps}
+              onDisconnect={handleDisconnect}
+            />
+          ) : (
+            <MainView
+              platform={platform}
+              snapshot={snapshot}
+              profile={snapshot.profile}
+              sessionData={sessionData}
+              sessionLoading={sessionLoading}
+              sessionError={sessionError}
+              pendingStudentIds={pendingStudentIds}
+              busy={busy}
+              onToggleAdvertising={handleToggleAdvertising}
+              onRename={handleRename}
+              onRefreshSession={() => fetchSession(false)}
+              onOverrideStudent={handleOverrideStudent}
+            />
+          )}
+        </AppShell>
       )}
     </div>
   );

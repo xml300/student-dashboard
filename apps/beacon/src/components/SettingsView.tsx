@@ -1,11 +1,10 @@
 import { useState } from "react";
 import type { BeaconMode } from "@attendiq/shared";
 import {
-  ArrowLeft,
   Copy,
   Check,
   RefreshCw,
-  ChevronRight,
+  ChevronUp,
   ChevronDown,
   Unplug,
 } from "lucide-react";
@@ -24,7 +23,6 @@ interface SettingsViewProps {
   onModeChange: (mode: BeaconMode, autoStart: boolean) => Promise<void>;
   onRecheckCaps: () => Promise<void>;
   onDisconnect: () => Promise<void>;
-  onClose: () => void;
 }
 
 function formatClock(unixSec: number): string {
@@ -33,6 +31,12 @@ function formatClock(unixSec: number): string {
     minute: "2-digit",
     second: "2-digit",
   });
+}
+
+function formatPlatformLabel(raw: string, isAndroid: boolean): string {
+  if (isAndroid) return "Mobile BLE";
+  if (!raw) return "Desktop";
+  return raw.charAt(0).toUpperCase() + raw.slice(1);
 }
 
 export function SettingsView({
@@ -45,9 +49,8 @@ export function SettingsView({
   onModeChange,
   onRecheckCaps,
   onDisconnect,
-  onClose,
 }: SettingsViewProps) {
-  const [diagOpen, setDiagOpen] = useState(false);
+  const [diagOpen, setDiagOpen] = useState(true);
   const [copied, setCopied] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
@@ -62,267 +65,306 @@ export function SettingsView({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 safe-top safe-bottom">
-      {/* Top Bar */}
+    <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+      {/* Mobile Sticky Top App Bar */}
       <header
-        className={`shrink-0 flex items-center gap-2 border-b ${
-          isAndroid ? "px-3 h-14" : "px-3 h-12"
-        }`}
-        style={{
-          backgroundColor: "var(--surface)",
-          borderColor: "var(--border)",
-        }}
+        className={`${
+          isAndroid ? "flex" : "flex md:hidden"
+        } shrink-0 px-4 py-3 bg-surface-container-low border-b border-outline-variant items-center justify-between safe-top`}
       >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Back"
-          className={`native-btn-icon ${isAndroid ? "h-10 w-10" : "h-8 w-8"}`}
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </button>
-        <h1 className="text-sm font-semibold">Settings</h1>
+        <h1 className="font-headline text-[20px] leading-[26px] tracking-[-0.15px] font-semibold text-on-surface">
+          Settings
+        </h1>
       </header>
 
-      {/* Settings List */}
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
-        {/* Account / Server Info */}
-        <section className="native-card divide-y divide-[var(--border)]">
-          <div className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
-            <span style={{ color: "var(--ink-secondary)" }}>Account</span>
-            <span className="font-medium truncate">{profile.username}</span>
-          </div>
-          <div className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
-            <span style={{ color: "var(--ink-secondary)" }}>Server</span>
-            <span className="font-mono-num truncate select-text">
-              {profile.apiBaseUrl}
-            </span>
-          </div>
-        </section>
+      {/* Scrollable Settings Workspace */}
+      <main className="flex-1 min-h-0 overflow-y-auto">
+        <div
+          className={`w-full flex flex-col ${
+            isAndroid
+              ? "p-4 gap-4"
+              : "p-4 md:p-6 gap-4 md:gap-6 max-w-4xl"
+          }`}
+        >
+          {/* Desktop Top Header */}
+          {!isAndroid && (
+            <header className="hidden md:flex items-center justify-between">
+              <h1 className="font-headline text-2xl leading-[30px] tracking-[-0.2px] font-semibold text-on-surface">
+                Settings
+              </h1>
+            </header>
+          )}
 
-        {/* Desktop-only Behavior */}
-        {!isAndroid && (
-          <section className="native-card px-4 py-3 flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-xs font-medium">Classroom PC mode</p>
-              <p
-                className="text-[11px] mt-0.5"
-                style={{ color: "var(--ink-secondary)" }}
-              >
-                Auto-start broadcasting and minimize to system tray on close.
-              </p>
+          {/* Account & Server Group */}
+          <section className="rounded-xl bg-surface-container border border-outline-variant divide-y divide-outline-variant">
+            <div className="px-4 py-3 flex items-center justify-between gap-4">
+              <span className="text-sm text-on-surface-variant">Account</span>
+              <span className="text-[15px] leading-5 font-semibold text-on-surface truncate">
+                {profile.username}
+              </span>
             </div>
-            <ToggleSwitch
-              size="sm"
-              checked={isClassroom}
-              disabled={busy}
-              ariaLabel="Classroom PC mode"
-              onChange={(next) => {
-                void onModeChange(next ? "classroom" : "personal", next);
-              }}
-            />
+            <div className="px-4 py-3 flex items-center justify-between gap-4">
+              <span className="text-sm text-on-surface-variant">Server</span>
+              <span className="font-mono text-[13px] text-on-surface truncate select-text">
+                {profile.apiBaseUrl}
+              </span>
+            </div>
           </section>
-        )}
 
-        {/* Appearance */}
-        <section className="native-card px-4 py-3 flex items-center justify-between gap-3">
-          <span className="text-xs font-medium">Appearance</span>
-          <div
-            className="inline-flex rounded-md p-0.5 text-[11px] font-medium"
-            style={{ backgroundColor: "var(--surface-subtle)" }}
-          >
-            {(["system", "light", "dark"] as const).map((opt) => {
-              const active = themePref === opt;
-              return (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => onThemeChange(opt)}
-                  className="px-2.5 py-1 rounded capitalize transition-colors cursor-pointer"
-                  style={{
-                    backgroundColor: active ? "var(--surface)" : "transparent",
-                    color: active ? "var(--ink)" : "var(--ink-secondary)",
-                  }}
+          {/* Platform Behavior Toggle */}
+          {isAndroid ? (
+            <div className="flex items-center justify-between gap-3 p-4 rounded-xl bg-surface-container border border-outline-variant">
+              <div className="flex flex-col gap-1 min-w-0">
+                <span className="text-[15px] leading-5 font-semibold text-on-surface">
+                  Background beacon
+                </span>
+                <span
+                  id="mobile-toggle-desc"
+                  className="text-[13px] leading-[18px] text-on-surface-variant"
                 >
-                  {opt}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Collapsible Diagnostics */}
-        <section className="native-card overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setDiagOpen((o) => !o)}
-            className="w-full px-4 py-3 flex items-center justify-between text-xs font-medium cursor-pointer hover:bg-[var(--surface-hover)] transition-colors"
-          >
-            <span>Diagnostics</span>
-            {diagOpen ? (
-              <ChevronDown
-                className="h-4 w-4"
-                style={{ color: "var(--ink-tertiary)" }}
-              />
-            ) : (
-              <ChevronRight
-                className="h-4 w-4"
-                style={{ color: "var(--ink-tertiary)" }}
-              />
-            )}
-          </button>
-
-          {diagOpen && (
-            <div
-              className="border-t divide-y divide-[var(--border)] text-xs"
-              style={{ borderColor: "var(--border)" }}
-            >
-              <div className="px-4 py-2.5 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p
-                    className="text-[11px]"
-                    style={{ color: "var(--ink-secondary)" }}
-                  >
-                    Device UUID
-                  </p>
-                  <p className="font-mono-num text-[11px] truncate select-text mt-0.5">
-                    {profile.deviceUuid}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void copyUuid()}
-                  className="native-btn-icon h-7 w-7 shrink-0"
-                  title="Copy UUID"
-                >
-                  {copied ? (
-                    <Check
-                      className="h-3.5 w-3.5"
-                      style={{ color: "var(--live)" }}
-                    />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                </button>
+                  Keep broadcasting BLE when app is minimized.
+                </span>
               </div>
+              <ToggleSwitch
+                checked={profile.autoStartAdvertising}
+                disabled={busy}
+                activeColor="live"
+                ariaLabel="Background beacon"
+                ariaDescribedBy="mobile-toggle-desc"
+                onChange={(next) => {
+                  void onModeChange(profile.mode, next);
+                }}
+              />
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-surface-container border border-outline-variant">
+              <div className="flex flex-col gap-1 min-w-0">
+                <span className="text-[15px] leading-5 font-semibold text-on-surface">
+                  Classroom PC mode
+                </span>
+                <span
+                  id="desktop-toggle-desc"
+                  className="text-[13px] leading-[18px] text-on-surface-variant"
+                >
+                  Auto-start broadcasting and minimize to system tray on close.
+                </span>
+              </div>
+              <ToggleSwitch
+                checked={isClassroom}
+                disabled={busy}
+                activeColor="accent"
+                ariaLabel="Classroom PC mode"
+                ariaDescribedBy="desktop-toggle-desc"
+                onChange={(next) => {
+                  void onModeChange(next ? "classroom" : "personal", next);
+                }}
+              />
+            </div>
+          )}
 
-              <div className="px-4 py-2.5 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span style={{ color: "var(--ink-secondary)" }}>
-                    Bluetooth ({capabilities.platform})
-                  </span>
+          {/* Appearance */}
+          <section
+            className={`rounded-xl bg-surface-container border border-outline-variant ${
+              isAndroid
+                ? "p-4 flex flex-col gap-3"
+                : "p-4 md:px-4 md:py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3 md:gap-4"
+            }`}
+          >
+            <span className="text-[15px] leading-5 font-semibold text-on-surface">
+              Appearance
+            </span>
+            <div
+              role="group"
+              aria-label="Appearance theme"
+              className={`rounded-lg bg-surface-container-low border border-outline-variant p-1 gap-1 ${
+                isAndroid
+                  ? "grid grid-cols-3"
+                  : "grid grid-cols-3 md:inline-flex"
+              }`}
+            >
+              {(["system", "light", "dark"] as const).map((opt) => {
+                const active = themePref === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => onThemeChange(opt)}
+                    className={`px-3 py-1 rounded-md text-xs font-medium capitalize text-center transition-colors duration-120 cursor-pointer ${
+                      active
+                        ? "bg-surface-container-highest text-on-surface"
+                        : "text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Diagnostics Section */}
+          <section className="rounded-xl bg-surface-container border border-outline-variant divide-y divide-outline-variant overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setDiagOpen((o) => !o)}
+              className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-surface-container-high transition-colors duration-120 cursor-pointer"
+            >
+              <h2 className="text-[15px] leading-5 font-semibold text-on-surface">
+                Diagnostics
+              </h2>
+              {diagOpen ? (
+                <ChevronUp
+                  className="w-[18px] h-[18px] text-on-surface-variant"
+                  aria-hidden="true"
+                />
+              ) : (
+                <ChevronDown
+                  className="w-[18px] h-[18px] text-on-surface-variant"
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+
+            {diagOpen && (
+              <>
+                {/* Device UUID */}
+                <div className="px-4 py-3 flex items-center justify-between gap-4">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <span className="text-xs font-medium text-on-surface-variant">
+                      Device UUID
+                    </span>
+                    <span className="font-mono text-[13px] text-on-surface break-all select-text">
+                      {profile.deviceUuid}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void copyUuid()}
+                    aria-label="Copy Device UUID"
+                    title="Copy Device UUID"
+                    className="beacon-icon-btn shrink-0"
+                  >
+                    {copied ? (
+                      <Check className="w-4 h-4 text-secondary" />
+                    ) : (
+                      <Copy className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+
+                {/* Bluetooth Status */}
+                <div className="px-4 py-3 flex items-center justify-between gap-4">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <span className="text-[15px] leading-5 font-semibold text-on-surface">
+                      Bluetooth ({formatPlatformLabel(capabilities.platform, isAndroid)})
+                    </span>
+                    <span className="text-[13px] leading-[18px] text-on-surface-variant">
+                      {capabilities.detail}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => void onRecheckCaps()}
                     disabled={busy}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer"
-                    style={{ color: "var(--accent)" }}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high border border-outline-variant text-primary hover:bg-surface-container-highest transition-colors duration-120 disabled:opacity-50 shrink-0 cursor-pointer text-xs font-medium"
                   >
                     <RefreshCw
-                      className={`h-3 w-3 ${busy ? "animate-spin" : ""}`}
+                      className={`w-3.5 h-3.5 ${busy ? "animate-spin" : ""}`}
+                      aria-hidden="true"
                     />
-                    Re-check
+                    <span>Re-check</span>
                   </button>
                 </div>
-                <p
-                  className="text-[11px]"
-                  style={{ color: "var(--ink-tertiary)" }}
-                >
-                  {capabilities.detail}
-                </p>
-              </div>
 
-              <div className="px-4 py-2.5 space-y-1.5">
-                <span
-                  className="text-[11px]"
-                  style={{ color: "var(--ink-secondary)" }}
-                >
-                  Logs ({snapshot.logs.length})
-                </span>
-                <div
-                  className="max-h-36 overflow-y-auto rounded p-2 font-mono-num text-[11px] space-y-1 select-text"
-                  style={{ backgroundColor: "var(--surface-subtle)" }}
-                >
-                  {snapshot.logs.length === 0 ? (
-                    <span style={{ color: "var(--ink-tertiary)" }}>
-                      No logs yet.
-                    </span>
-                  ) : (
-                    [...snapshot.logs].reverse().map((entry, i) => (
-                      <div key={`${entry.timestamp}-${i}`} className="flex gap-2">
-                        <span
-                          className="shrink-0"
-                          style={{ color: "var(--ink-tertiary)" }}
+                {/* Logs */}
+                <div className="p-4 flex flex-col gap-2">
+                  <span className="text-xs font-medium text-on-surface-variant">
+                    Logs ({snapshot.logs.length})
+                  </span>
+                  <div className="max-h-48 overflow-y-auto rounded-lg bg-surface-container-lowest border border-outline-variant p-3 flex flex-col gap-1.5 font-mono text-xs tabular-nums select-text">
+                    {snapshot.logs.length === 0 ? (
+                      <span className="text-on-surface-variant">
+                        No logs yet.
+                      </span>
+                    ) : (
+                      [...snapshot.logs].reverse().map((entry, i) => (
+                        <div
+                          key={`${entry.timestamp}-${i}`}
+                          className={
+                            isAndroid
+                              ? "flex flex-col"
+                              : "flex flex-col md:flex-row md:gap-3"
+                          }
                         >
-                          {formatClock(entry.timestamp)}
-                        </span>
-                        <span
-                          style={{
-                            color:
+                          <span className="text-on-surface-variant shrink-0">
+                            {formatClock(entry.timestamp)}
+                          </span>
+                          <span
+                            className={
                               entry.level === "error"
-                                ? "var(--danger)"
+                                ? "text-error"
                                 : entry.level === "warn"
-                                  ? "var(--warn)"
-                                  : "var(--ink)",
-                          }}
-                        >
-                          {entry.message}
-                        </span>
-                      </div>
-                    ))
-                  )}
+                                  ? "text-tertiary"
+                                  : "text-on-surface"
+                            }
+                          >
+                            {entry.message}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+          </section>
+
+          {/* Destructive Action */}
+          <div>
+            {confirmDisconnect ? (
+              <div className="rounded-xl bg-surface-container border border-outline-variant p-4 space-y-3">
+                <p className="text-[13px] leading-[18px] text-on-surface-variant">
+                  Disconnect this device from the server? Local credentials will
+                  be kept so you can reconnect without creating a duplicate
+                  device.
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setConfirmDisconnect(false);
+                      void onDisconnect();
+                    }}
+                    className="px-4 py-2 rounded-lg bg-error text-on-error text-xs font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                  >
+                    Disconnect
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDisconnect(false)}
+                    className="px-4 py-2 rounded-lg bg-surface-container-high border border-outline-variant text-on-surface text-xs font-medium hover:bg-surface-container-highest cursor-pointer"
+                  >
+                    Cancel
+                  </button>
                 </div>
               </div>
-            </div>
-          )}
-        </section>
-
-        {/* Disconnect */}
-        <section className="native-card px-4 py-3">
-          {confirmDisconnect ? (
-            <div className="space-y-2.5">
-              <p className="text-xs" style={{ color: "var(--ink-secondary)" }}>
-                Disconnect this device from the server? Local credentials will
-                be kept so you can reconnect without creating a duplicate
-                device.
-              </p>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setConfirmDisconnect(false);
-                    void onDisconnect();
-                  }}
-                  className="px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer"
-                  style={{ backgroundColor: "var(--danger)", color: "#fff" }}
-                >
-                  Disconnect
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDisconnect(false)}
-                  className="px-3 py-1.5 rounded-md text-xs border cursor-pointer"
-                  style={{ borderColor: "var(--border-strong)" }}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setConfirmDisconnect(true)}
-              className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer"
-              style={{ color: "var(--danger)" }}
-            >
-              <Unplug className="h-3.5 w-3.5" />
-              Disconnect device
-            </button>
-          )}
-        </section>
-      </div>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmDisconnect(true)}
+                className={`w-full inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-surface-container border border-outline-variant text-error hover:bg-error-container hover:text-on-error-container transition-colors duration-120 disabled:opacity-50 cursor-pointer text-sm font-semibold ${
+                  isAndroid ? "justify-center" : "justify-center md:justify-start"
+                }`}
+              >
+                <Unplug className="w-[18px] h-[18px]" aria-hidden="true" />
+                <span>Disconnect device</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </main>
     </div>
   );
 }
