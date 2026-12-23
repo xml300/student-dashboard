@@ -1,4 +1,5 @@
 import type { Logger, SessionUser } from "@attendiq/shared";
+import type { ValidatedData } from "@/middleware/validate";
 
 declare global {
   namespace Express {
@@ -6,6 +7,7 @@ declare global {
       requestId: string;
       log: Logger;
       user?: SessionUser;
+      validated?: ValidatedData;
     }
   }
 }

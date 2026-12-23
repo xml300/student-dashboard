@@ -5,16 +5,14 @@ import {
   getAdminScheduleApiRows,
   getLectureSessions,
 } from "@attendiq/db";
-import {
-  BadRequestError,
-  optionalNumber,
-  optionalString,
-  requireCanonicalCourseId,
-  requireNumber,
-  requireString,
-} from "@attendiq/shared";
 import { sendSuccess } from "@/lib/response";
 import { requireStudent } from "@/middleware/auth";
+import { getValidated, validate } from "@/middleware/validate";
+import {
+  createScheduleSchema,
+  deleteScheduleSchema,
+  updateScheduleSchema,
+} from "./schedule.schemas";
 
 export const scheduleRouter = Router();
 export const adminScheduleRouter = Router();
@@ -59,50 +57,50 @@ adminScheduleRouter.get("/", async (_req, res) => {
   return sendSuccess(res, formatted);
 });
 
-adminScheduleRouter.post("/", async (req, res) => {
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  if (!body.courseId || !body.sessionDatetime || !body.duration) {
-    throw new BadRequestError("Missing required fields");
+adminScheduleRouter.post(
+  "/",
+  validate(createScheduleSchema),
+  async (req, res) => {
+    const {
+      body: { courseId, sessionDatetime, duration, status },
+    } = getValidated(req, createScheduleSchema);
+
+    const newSession = await LectureSessions.create({
+      courseCode: courseId,
+      startedAt: new Date(sessionDatetime),
+      duration,
+      status,
+    });
+
+    return sendSuccess(res, newSession, { status: 201 });
   }
+);
 
-  const courseId = requireCanonicalCourseId(
-    requireString(body, "courseId", "Missing required fields")
-  );
-  const sessionDatetime = requireString(
-    body,
-    "sessionDatetime",
-    "Missing required fields"
-  );
-  const duration = requireNumber(body, "duration", "Missing required fields");
-  const status = optionalString(body, "status") ?? "scheduled";
+adminScheduleRouter.put(
+  "/",
+  validate(updateScheduleSchema),
+  async (req, res) => {
+    const {
+      body: { sessionId, sessionDatetime, duration },
+    } = getValidated(req, updateScheduleSchema);
 
-  const newSession = await LectureSessions.create({
-    courseCode: courseId,
-    startedAt: new Date(sessionDatetime),
-    duration,
-    status,
-  });
+    const updatedSession = await LectureSessions.update(sessionId, {
+      startedAt: sessionDatetime ? new Date(sessionDatetime) : undefined,
+      duration,
+    });
 
-  return sendSuccess(res, newSession, { status: 201 });
-});
+    return sendSuccess(res, updatedSession);
+  }
+);
 
-adminScheduleRouter.put("/", async (req, res) => {
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const sessionId = requireNumber(body, "sessionId", "Missing sessionId");
-  const sessionDatetime = optionalString(body, "sessionDatetime");
-  const duration = optionalNumber(body, "duration");
-
-  const updatedSession = await LectureSessions.update(sessionId, {
-    startedAt: sessionDatetime ? new Date(sessionDatetime) : undefined,
-    duration,
-  });
-
-  return sendSuccess(res, updatedSession);
-});
-
-adminScheduleRouter.delete("/", async (req, res) => {
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const sessionId = requireNumber(body, "sessionId", "Missing sessionId");
-  await LectureSessions.delete(sessionId);
-  return sendSuccess(res, { deleted: true });
-});
+adminScheduleRouter.delete(
+  "/",
+  validate(deleteScheduleSchema),
+  async (req, res) => {
+    const {
+      body: { sessionId },
+    } = getValidated(req, deleteScheduleSchema);
+    await LectureSessions.delete(sessionId);
+    return sendSuccess(res, { deleted: true });
+  }
+);

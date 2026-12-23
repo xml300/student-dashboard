@@ -4,13 +4,15 @@ import {
   Lecturers,
   Users,
 } from "@attendiq/db";
-import { NotFoundError, requireString } from "@attendiq/shared";
+import { NotFoundError } from "@attendiq/shared";
 import { recordAuditLog } from "@/lib/audit";
 import { sendSuccess } from "@/lib/response";
 import {
   requireLecturer,
   requireStudent,
 } from "@/middleware/auth";
+import { getValidated, validate } from "@/middleware/validate";
+import { updateAdminProfileSchema } from "./profile.schemas";
 
 export const profileRouter = Router();
 export const adminProfileRouter = Router();
@@ -46,11 +48,16 @@ adminProfileRouter.get("/", requireLecturer, async (req, res) => {
 });
 
 // PATCH /api/v1/admin/profile
-adminProfileRouter.patch("/", requireLecturer, async (req, res) => {
-  const userSession = req.user!;
-  const lecturerId = userSession.lecturerId!;
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const name = requireString(body, "name", "Name is required");
+adminProfileRouter.patch(
+  "/",
+  requireLecturer,
+  validate(updateAdminProfileSchema),
+  async (req, res) => {
+    const userSession = req.user!;
+    const lecturerId = userSession.lecturerId!;
+    const {
+      body: { name },
+    } = getValidated(req, updateAdminProfileSchema);
 
   const lecturer = await Lecturers.getById(lecturerId);
   if (!lecturer) {

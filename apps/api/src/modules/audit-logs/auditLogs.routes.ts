@@ -1,15 +1,20 @@
 import { Router } from "express";
 import { getAllAuditLogsWithActors } from "@attendiq/db";
 import { sendSuccess } from "@/lib/response";
+import { getValidated, validate } from "@/middleware/validate";
+import { auditLogsQuerySchema } from "./auditLogs.schemas";
 
 export const adminAuditLogsRouter = Router();
 
-adminAuditLogsRouter.get("/", async (req, res) => {
-  const limitParam = req.query.limit ? String(req.query.limit) : undefined;
-  const parsed = limitParam ? Number.parseInt(limitParam, 10) : 250;
-  const limit =
-    Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 500) : 250;
+adminAuditLogsRouter.get(
+  "/",
+  validate(auditLogsQuerySchema),
+  async (req, res) => {
+    const {
+      query: { limit },
+    } = getValidated(req, auditLogsQuerySchema);
 
-  const logs = await getAllAuditLogsWithActors(limit);
-  return sendSuccess(res, logs);
-});
+    const logs = await getAllAuditLogsWithActors(limit);
+    return sendSuccess(res, logs);
+  }
+);

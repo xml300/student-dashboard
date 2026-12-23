@@ -25,10 +25,6 @@ import {
   ForbiddenError,
   NotFoundError,
   UserRole,
-  oneOf,
-  optionalString,
-  requirePositiveInt,
-  requireString,
 } from "@attendiq/shared";
 import { recordAuditLog } from "@/lib/audit";
 import { verifyDeviceTelemetryRequest } from "@/lib/beaconCrypto";
@@ -38,6 +34,18 @@ import {
   requireAuth,
   requireStudent,
 } from "@/middleware/auth";
+import { getValidated, validate } from "@/middleware/validate";
+import {
+  adminDeviceIdParamsSchema,
+  beaconAttendanceOverrideSchema,
+  createAdminDeviceSchema,
+  deviceActionSchema,
+  deviceIdStringParamsSchema,
+  deviceMessageSchema,
+  deviceResponseSchema,
+  registerHardwareDeviceSchema,
+  validateDeviceImageSchema,
+} from "./devices.schemas";
 
 export const deviceRouter = Router();
 export const adminDevicesRouter = Router();
@@ -50,16 +58,6 @@ const upload = multer({
 
 const MOBILE_UA_RE =
   /android|iphone|ipod|ipad|iemobile|blackberry|opera mini|mobile/i;
-const DEVICE_TYPES = ["Laptop", "Phone"] as const;
-const DEVICE_ACTIONS = [
-  "ping",
-  "restart",
-  "start",
-  "stop",
-  "rename",
-  "edit",
-  "delete",
-] as const;
 
 // Ephemeral in-memory queues (safe in long-lived Express; ready for Redis if scaled horizontally)
 const deviceMessages: Record<string, { message: string; timestamp: number }[]> =
@@ -258,14 +256,11 @@ deviceRouter.post(
   "/validate",
   requireAuth,
   upload.single("image"),
+  validate(validateDeviceImageSchema),
   async (req, res) => {
-    if (!req.file?.buffer) {
-      throw new BadRequestError("Missing image file", { valid: false });
-    }
-
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { createCanvas, loadImage } = require("canvas") as typeof import("canvas");
-    const img = await loadImage(req.file.buffer);
+    const img = await loadImage(req.file!.buffer);
     const canvas = createCanvas(img.width, img.height);
     const ctx = canvas.getContext("2d");
     ctx.drawImage(img, 0, 0);
@@ -322,14 +317,11 @@ adminDevicesRouter.get("/", async (req, res) => {
   return sendSuccess(res, staffDevices);
 });
 
-adminDevicesRouter.post("/", async (req, res) => {
+adminDevicesRouter.post("/", validate(createAdminDeviceSchema), async (req, res) => {
   const user = req.user!;
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const type =
-    body.type === undefined || body.type === null
-      ? undefined
-      : oneOf(body.type, DEVICE_TYPES, "Device type must be Laptop or Phone");
-  const status = optionalString(body, "status") ?? "active";
+  const {
+    body: { type, status },
+  } = getValidated(req, createAdminDeviceSchema);
 
   const created = await AuthorizedDevices.create({
     userId: user.id,
@@ -362,12 +354,13 @@ adminDevicesRouter.post("/", async (req, res) => {
   return sendSuccess(res, newDevice, { status: 201 });
 });
 
-adminDevicesRouter.get("/:deviceId", async (req, res) => {
-  const deviceId = requirePositiveInt(
-    req.params.deviceId,
-    "deviceId",
-    "Device ID required"
-  );
+adminDevicesRouter.get(
+  "/:deviceId",
+  validate(adminDeviceIdParamsSchema),
+  async (req, res) => {
+    const {
+      params: { deviceId },
+    } = getValidated(req, adminDeviceIdParamsSchema);
 
   const device = await AuthorizedDevices.getById(deviceId);
   if (!device) {
@@ -416,21 +409,18 @@ adminDevicesRouter.get("/:deviceId", async (req, res) => {
 
 adminDevicesRouter.post(
   "/:deviceId/actions",
+  validate(deviceActionSchema),
   async (req, res) => {
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    if (!req.params.deviceId) {
-      throw new BadRequestError("Device ID required");
-    }
-    if (!body.action) {
-      throw new BadRequestError("Action required");
-    }
-    const action = oneOf(body.action, DEVICE_ACTIONS, "Unknown action");
-    const numericId = Number.parseInt(req.params.deviceId, 10);
+    const {
+      params: { deviceId },
+      body,
+    } = getValidated(req, deviceActionSchema);
+    const numericId = Number.parseInt(deviceId, 10);
     const device = Number.isFinite(numericId)
       ? await AuthorizedDevices.getById(numericId)
-      : await AuthorizedDevices.getByUuid(req.params.deviceId);
+      : await AuthorizedDevices.getByUuid(deviceId);
 
-    switch (action) {
+    switch (body.action) {
       case "ping":
         if (device) enqueueDeviceMessage(device.uuid, "ping");
         return sendSuccess(res, { message: "Ping sent successfully!" });
@@ -444,7 +434,7 @@ adminDevicesRouter.post(
         if (device) enqueueDeviceMessage(device.uuid, "stop");
         return sendSuccess(res, { message: "Device stop queued." });
       case "rename": {
-        const newName = requireString(body, "name", "New device name required").trim();
+        const newName = body.name;
         if (device) enqueueDeviceMessage(device.uuid, `rename:${newName}`);
         return sendSuccess(res, { message: `Rename to '${newName}' queued.` });
       }
@@ -463,16 +453,11 @@ adminDevicesRouter.post(
 deviceTelemetryRouter.post(
   "/register",
   upload.none(),
+  validate(registerHardwareDeviceSchema),
   async (req, res) => {
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const username = requireString(
-      body,
-      "username",
-      "Lecturer username required"
-    ).trim();
-    const rawType = optionalString(body, "deviceType");
-    const deviceType =
-      rawType === "Phone" || rawType === "Laptop" ? rawType : "Laptop";
+    const {
+      body: { username, deviceType },
+    } = getValidated(req, registerHardwareDeviceSchema);
 
     const user = await Users.getByUsername(username);
     if (!user) {
@@ -512,78 +497,92 @@ deviceTelemetryRouter.post(
   }
 );
 
-deviceTelemetryRouter.post("/:deviceId/messages", async (req, res) => {
-  const deviceId = String(req.params.deviceId || "");
-  if (!deviceId) throw new BadRequestError("Device ID required");
+deviceTelemetryRouter.post(
+  "/:deviceId/messages",
+  validate(deviceMessageSchema),
+  async (req, res) => {
+    const {
+      params: { deviceId },
+      body: { message },
+    } = getValidated(req, deviceMessageSchema);
 
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const message = requireString(
-    body,
-    "message",
-    "Device ID and message required"
-  );
+    enqueueDeviceMessage(deviceId, message);
 
-  enqueueDeviceMessage(deviceId, message);
-
-  return sendSuccess(res, { queued: true });
-});
-
-deviceTelemetryRouter.get("/:deviceId/messages", async (req, res) => {
-  const deviceId = String(req.params.deviceId || "");
-  if (!deviceId) throw new BadRequestError("Device ID required");
-  await assertTelemetryAuth(req, deviceId);
-
-  const now = Date.now();
-  const validMessages = (deviceMessages[deviceId] || []).filter(
-    (m) => now - m.timestamp <= 30000
-  );
-  // Drain delivered messages so commands are not executed repeatedly
-  deviceMessages[deviceId] = [];
-
-  return sendSuccess(res, {
-    messages: validMessages.map((m) => m.message),
-  });
-});
-
-deviceTelemetryRouter.post("/:deviceId/responses", async (req, res) => {
-  const deviceId = String(req.params.deviceId || "");
-  if (!deviceId) throw new BadRequestError("Device ID required");
-  await assertTelemetryAuth(req, deviceId);
-
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  if (!Array.isArray(body.response)) {
-    throw new BadRequestError("Device ID and response required");
+    return sendSuccess(res, { queued: true });
   }
+);
 
-  if (!deviceResponses[deviceId]) deviceResponses[deviceId] = [];
-  for (const item of body.response) {
-    deviceResponses[deviceId].push({ response: item, timestamp: Date.now() });
+deviceTelemetryRouter.get(
+  "/:deviceId/messages",
+  validate(deviceIdStringParamsSchema),
+  async (req, res) => {
+    const {
+      params: { deviceId },
+    } = getValidated(req, deviceIdStringParamsSchema);
+    await assertTelemetryAuth(req, deviceId);
+
+    const now = Date.now();
+    const validMessages = (deviceMessages[deviceId] || []).filter(
+      (m) => now - m.timestamp <= 30000
+    );
+    // Drain delivered messages so commands are not executed repeatedly
+    deviceMessages[deviceId] = [];
+
+    return sendSuccess(res, {
+      messages: validMessages.map((m) => m.message),
+    });
   }
+);
 
-  return sendSuccess(res, { recorded: true });
-});
+deviceTelemetryRouter.post(
+  "/:deviceId/responses",
+  validate(deviceResponseSchema),
+  async (req, res) => {
+    const {
+      params: { deviceId },
+      body: { response },
+    } = getValidated(req, deviceResponseSchema);
+    await assertTelemetryAuth(req, deviceId);
 
-deviceTelemetryRouter.get("/:deviceId/responses", async (req, res) => {
-  const deviceId = String(req.params.deviceId || "");
-  if (!deviceId) throw new BadRequestError("Device ID required");
+    if (!deviceResponses[deviceId]) deviceResponses[deviceId] = [];
+    for (const item of response) {
+      deviceResponses[deviceId].push({ response: item, timestamp: Date.now() });
+    }
 
-  const now = Date.now();
-  const validResponses = (deviceResponses[deviceId] || []).filter(
-    (r) => now - r.timestamp <= 30000
-  );
-  deviceResponses[deviceId] = validResponses;
+    return sendSuccess(res, { recorded: true });
+  }
+);
 
-  return sendSuccess(res, {
-    responses: validResponses.map((r) => r.response),
-  });
-});
+deviceTelemetryRouter.get(
+  "/:deviceId/responses",
+  validate(deviceIdStringParamsSchema),
+  async (req, res) => {
+    const {
+      params: { deviceId },
+    } = getValidated(req, deviceIdStringParamsSchema);
+
+    const now = Date.now();
+    const validResponses = (deviceResponses[deviceId] || []).filter(
+      (r) => now - r.timestamp <= 30000
+    );
+    deviceResponses[deviceId] = validResponses;
+
+    return sendSuccess(res, {
+      responses: validResponses.map((r) => r.response),
+    });
+  }
+);
 
 // GET /api/v1/admin/devices/:deviceId/active-session
 // Beacon-authenticated (HMAC) read-only view of the currently open session & roster
-deviceTelemetryRouter.get("/:deviceId/active-session", async (req, res) => {
-  const deviceId = String(req.params.deviceId || "");
-  if (!deviceId) throw new BadRequestError("Device ID required");
-  await assertTelemetryAuth(req, deviceId);
+deviceTelemetryRouter.get(
+  "/:deviceId/active-session",
+  validate(deviceIdStringParamsSchema),
+  async (req, res) => {
+    const {
+      params: { deviceId },
+    } = getValidated(req, deviceIdStringParamsSchema);
+    await assertTelemetryAuth(req, deviceId);
 
   const candidates = await db
     .select({
@@ -650,18 +649,13 @@ deviceTelemetryRouter.get("/:deviceId/active-session", async (req, res) => {
 // Beacon-authenticated (HMAC) manual override for a student's check-in status
 deviceTelemetryRouter.patch(
   "/:deviceId/sessions/:sessionId/attendance",
+  validate(beaconAttendanceOverrideSchema),
   async (req, res) => {
-    const deviceId = String(req.params.deviceId || "");
-    if (!deviceId) throw new BadRequestError("Device ID required");
+    const {
+      params: { deviceId, sessionId },
+      body: { studentId, attended },
+    } = getValidated(req, beaconAttendanceOverrideSchema);
     await assertTelemetryAuth(req, deviceId);
-
-    const sessionId = requirePositiveInt(req.params.sessionId, "sessionId");
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const studentId = requirePositiveInt(body.studentId, "studentId");
-    if (typeof body.attended !== "boolean") {
-      throw new BadRequestError("attended (boolean) is required");
-    }
-    const attended = body.attended;
 
     const [room] = await db
       .select({ id: attendanceRooms.id })

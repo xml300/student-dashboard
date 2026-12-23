@@ -16,27 +16,28 @@ import {
   getStaffDashboardData,
 } from "@attendiq/db";
 import {
-  BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
   UserRole,
-  oneOf,
-  optionalNumber,
-  optionalString,
-  requireCanonicalCourseId,
-  requireNormalizedCourseId,
-  requireNumber,
-  requirePositiveInt,
-  requireString,
 } from "@attendiq/shared";
 import { recordAuditLog } from "@/lib/audit";
 import { sendSuccess } from "@/lib/response";
+import { courseIdParamsSchema } from "@/lib/schemas";
 import {
   requireAuth,
   requireLecturer,
   requireStudent,
 } from "@/middleware/auth";
+import { getValidated, validate } from "@/middleware/validate";
+import {
+  assignCourseSchema,
+  courseStudentParamsSchema,
+  createCourseSchema,
+  recordCourseAttendanceSchema,
+  updateCourseAttendanceSchema,
+  updateCourseSchema,
+} from "./courses.schemas";
 
 export const coursesRouter = Router();
 export const meCoursesRouter = Router();
@@ -70,56 +71,77 @@ coursesRouter.get("/student-overview", requireStudent, async (req, res) => {
   });
 });
 
-coursesRouter.get("/:courseId", requireAuth, async (req, res) => {
-  const courseId = requireCanonicalCourseId(req.params.courseId);
-  const overview = await getCourseApiOverview(courseId);
-  if (!overview) {
-    throw new NotFoundError("Course not found");
+coursesRouter.get(
+  "/:courseId",
+  requireAuth,
+  validate(courseIdParamsSchema),
+  async (req, res) => {
+    const {
+      params: { courseId },
+    } = getValidated(req, courseIdParamsSchema);
+    const overview = await getCourseApiOverview(courseId);
+    if (!overview) {
+      throw new NotFoundError("Course not found");
+    }
+
+    const course = {
+      ...overview.course,
+      title: overview.course.courseName,
+      attendanceRate: Number(overview.attendanceRate).toFixed(2) + "%" || "N/A",
+      lastAttendance: overview.lastAttendance || "N/A",
+      nextSession: overview.nextSession || "N/A",
+      recentSessions: overview.recentSessions,
+    };
+
+    return sendSuccess(res, course);
   }
+);
 
-  const course = {
-    ...overview.course,
-    title: overview.course.courseName,
-    attendanceRate: Number(overview.attendanceRate).toFixed(2) + "%" || "N/A",
-    lastAttendance: overview.lastAttendance || "N/A",
-    nextSession: overview.nextSession || "N/A",
-    recentSessions: overview.recentSessions,
-  };
+coursesRouter.get(
+  "/:courseId/detail",
+  requireAuth,
+  validate(courseIdParamsSchema),
+  async (req, res) => {
+    const {
+      params: { courseId },
+    } = getValidated(req, courseIdParamsSchema);
+    const [course, overview, sessions, attendance] = await Promise.all([
+      Courses.getByCode(courseId),
+      getCourseApiOverview(courseId),
+      getCourseSessionsDesc(courseId),
+      getCourseAttendanceWithStudents(courseId),
+    ]);
 
-  return sendSuccess(res, course);
-});
+    if (!course) {
+      throw new NotFoundError("Course not found");
+    }
 
-coursesRouter.get("/:courseId/detail", requireAuth, async (req, res) => {
-  const courseId = requireCanonicalCourseId(req.params.courseId);
-  const [course, overview, sessions, attendance] = await Promise.all([
-    Courses.getByCode(courseId),
-    getCourseApiOverview(courseId),
-    getCourseSessionsDesc(courseId),
-    getCourseAttendanceWithStudents(courseId),
-  ]);
-
-  if (!course) {
-    throw new NotFoundError("Course not found");
+    return sendSuccess(res, {
+      course,
+      overview,
+      sessions,
+      attendance,
+    });
   }
+);
 
-  return sendSuccess(res, {
-    course,
-    overview,
-    sessions,
-    attendance,
-  });
-});
+coursesRouter.post(
+  "/:courseId/enroll",
+  requireStudent,
+  validate(courseIdParamsSchema),
+  async (req, res) => {
+    const {
+      params: { courseId },
+    } = getValidated(req, courseIdParamsSchema);
+    const course = await Courses.getByCode(courseId);
+    if (!course) {
+      throw new NotFoundError("Course not found");
+    }
 
-coursesRouter.post("/:courseId/enroll", requireStudent, async (req, res) => {
-  const courseId = requireCanonicalCourseId(req.params.courseId);
-  const course = await Courses.getByCode(courseId);
-  if (!course) {
-    throw new NotFoundError("Course not found");
+    await Courses.enrollStudent(course.code, req.user!.studentId!);
+    return sendSuccess(res, { enrolled: true, courseCode: course.code });
   }
-
-  await Courses.enrollStudent(course.code, req.user!.studentId!);
-  return sendSuccess(res, { enrolled: true, courseCode: course.code });
-});
+);
 
 // Fixed route (was misnamed routes.ts in Next.js)
 meCoursesRouter.get("/", async (req, res) => {
@@ -187,25 +209,11 @@ adminCoursesRouter.get("/", async (req, res) => {
   return sendSuccess(res, coursesList);
 });
 
-adminCoursesRouter.post("/", async (req, res) => {
+adminCoursesRouter.post("/", validate(createCourseSchema), async (req, res) => {
   const user = req.user!;
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  if (!body.name || !body.code || !body.desc) {
-    throw new BadRequestError("Missing required fields");
-  }
-
-  const name = requireString(body, "name", "Missing required fields");
-  const code = requireNormalizedCourseId(
-    requireString(body, "code", "Missing required fields")
-  );
-  const desc = requireString(body, "desc", "Missing required fields");
-  const unit = requireNumber(body, "unit", "Invalid or missing unit");
-  const semester = requireNumber(
-    body,
-    "semester",
-    "Invalid or missing semester"
-  );
-  const status = optionalString(body, "status") ?? "active";
+  const {
+    body: { name, code, desc, unit, semester, status },
+  } = getValidated(req, createCourseSchema);
 
   const existing = await Courses.getByCode(code);
   if (existing) {
@@ -260,13 +268,16 @@ adminCoursesRouter.post("/", async (req, res) => {
   );
 });
 
-adminCoursesRouter.post("/assign", requireLecturer, async (req, res) => {
-  const user = req.user!;
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const courseId = requireCanonicalCourseId(
-    requireString(body, "courseId", "Missing courseId or lecturerId")
-  );
-  const lecturerId = user.lecturerId!;
+adminCoursesRouter.post(
+  "/assign",
+  requireLecturer,
+  validate(assignCourseSchema),
+  async (req, res) => {
+    const user = req.user!;
+    const {
+      body: { courseId },
+    } = getValidated(req, assignCourseSchema);
+    const lecturerId = user.lecturerId!;
 
   const isAssigned = await Lecturers.isAssignedCourse(lecturerId, courseId);
   if (isAssigned) {
@@ -294,19 +305,28 @@ adminCoursesRouter.post("/assign", requireLecturer, async (req, res) => {
   return sendSuccess(res, { courseId, lecturerId });
 });
 
-adminCoursesRouter.get("/:courseId", async (req, res) => {
-  const courseId = requireCanonicalCourseId(req.params.courseId);
-  const course = await Courses.getById(courseId);
-  if (!course) {
-    throw new NotFoundError("Course not found");
+adminCoursesRouter.get(
+  "/:courseId",
+  validate(courseIdParamsSchema),
+  async (req, res) => {
+    const {
+      params: { courseId },
+    } = getValidated(req, courseIdParamsSchema);
+    const course = await Courses.getById(courseId);
+    if (!course) {
+      throw new NotFoundError("Course not found");
+    }
+    return sendSuccess(res, course);
   }
-  return sendSuccess(res, course);
-});
+);
 
 adminCoursesRouter.get(
   "/:courseId/detail",
+  validate(courseIdParamsSchema),
   async (req, res) => {
-    const courseId = requireCanonicalCourseId(req.params.courseId);
+    const {
+      params: { courseId },
+    } = getValidated(req, courseIdParamsSchema);
     const [course, overview, sessions, attendance, enrollments] =
       await Promise.all([
         Courses.getByCode(courseId),
@@ -332,8 +352,11 @@ adminCoursesRouter.get(
 
 adminCoursesRouter.get(
   "/:courseId/attendance",
+  validate(courseIdParamsSchema),
   async (req, res) => {
-    const courseId = requireCanonicalCourseId(req.params.courseId);
+    const {
+      params: { courseId },
+    } = getValidated(req, courseIdParamsSchema);
     const attendance = await getLatestCourseAttendanceWithStudents(courseId);
 
     if (attendance.length === 0) {
@@ -397,13 +420,13 @@ adminCoursesRouter.get(
 
 adminCoursesRouter.post(
   "/:courseId/attendance",
+  validate(recordCourseAttendanceSchema),
   async (req, res) => {
     const user = req.user!;
-    const courseId = requireCanonicalCourseId(req.params.courseId);
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const studentId = requireNumber(body, "studentId");
-    const sessionId = requireNumber(body, "sessionId");
-    const attendanceRecord = requireNumber(body, "attendanceRecord");
+    const {
+      params: { courseId },
+      body: { studentId, sessionId, attendanceRecord },
+    } = getValidated(req, recordCourseAttendanceSchema);
 
     const newRecord = await LectureSessions.markRecord(
       sessionId,
@@ -442,12 +465,12 @@ adminCoursesRouter.post(
 
 adminCoursesRouter.patch(
   "/:courseId/attendance",
+  validate(updateCourseAttendanceSchema),
   async (req, res) => {
     const user = req.user!;
-    requireCanonicalCourseId(req.params.courseId);
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const recordId = requirePositiveInt(body.recordId, "recordId");
-    const attendanceRecord = requireNumber(body, "attendanceRecord");
+    const {
+      body: { recordId, attendanceRecord },
+    } = getValidated(req, updateCourseAttendanceSchema);
 
     const record = await AttendanceRecords.getById(recordId);
     if (!record) {
@@ -474,68 +497,41 @@ adminCoursesRouter.patch(
   }
 );
 
-adminCoursesRouter.patch("/:courseId", async (req, res) => {
-  const user = req.user!;
-  const courseId = requireCanonicalCourseId(req.params.courseId);
-  const existing = await Courses.getById(courseId);
-  if (!existing) {
-    throw new NotFoundError("Course not found");
-  }
-
-  const isAdmin = user.roleId === UserRole.ADMIN;
-  if (!isAdmin) {
-    const isAssigned = await Lecturers.isAssignedCourse(
-      user.lecturerId ?? user.id,
-      courseId
-    );
-    if (!isAssigned) {
-      throw new ForbiddenError("You are not assigned to manage this course");
+adminCoursesRouter.patch(
+  "/:courseId",
+  validate(updateCourseSchema),
+  async (req, res) => {
+    const user = req.user!;
+    const {
+      params: { courseId },
+      body,
+    } = getValidated(req, updateCourseSchema);
+    const existing = await Courses.getById(courseId);
+    if (!existing) {
+      throw new NotFoundError("Course not found");
     }
-  }
 
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const updates: Partial<typeof existing> = {};
-
-  const name = optionalString(body, "name");
-  if (name !== undefined) {
-    const trimmed = name.trim();
-    if (!trimmed) throw new BadRequestError("Course name cannot be empty");
-    updates.name = trimmed;
-  }
-
-  const desc = optionalString(body, "desc");
-  if (desc !== undefined) {
-    updates.desc = desc.trim();
-  }
-
-  const status = optionalString(body, "status");
-  if (status !== undefined) {
-    updates.status = oneOf(
-      status,
-      ["active", "archived"] as const,
-      "Status must be 'active' or 'archived'"
-    );
-  }
-
-  const unit = optionalNumber(body, "unit");
-  if (unit !== undefined) {
-    if (!Number.isInteger(unit) || unit <= 0) {
-      throw new BadRequestError("Course unit must be a positive integer");
+    const isAdmin = user.roleId === UserRole.ADMIN;
+    if (!isAdmin) {
+      const isAssigned = await Lecturers.isAssignedCourse(
+        user.lecturerId ?? user.id,
+        courseId
+      );
+      if (!isAssigned) {
+        throw new ForbiddenError("You are not assigned to manage this course");
+      }
     }
-    updates.unit = unit;
-  }
 
-  const semester = optionalNumber(body, "semester");
-  if (semester !== undefined) {
-    if (semester !== 1 && semester !== 2) {
-      throw new BadRequestError("Semester must be 1 or 2");
+    const updates: Partial<typeof existing> = {};
+    if (body.name !== undefined) updates.name = body.name;
+    if (body.desc !== undefined) updates.desc = body.desc;
+    if (body.status !== undefined) updates.status = body.status;
+    if (body.unit !== undefined) updates.unit = body.unit;
+    if (body.semester !== undefined) updates.semester = body.semester;
+
+    if (Object.keys(updates).length === 0) {
+      return sendSuccess(res, existing);
     }
-    updates.semester = semester;
-  }
-
-  if (Object.keys(updates).length === 0) {
-    return sendSuccess(res, existing);
-  }
 
   const updated = await Courses.update(courseId, updates);
 
@@ -561,9 +557,14 @@ adminCoursesRouter.patch("/:courseId", async (req, res) => {
   return sendSuccess(res, updated);
 });
 
-adminCoursesRouter.delete("/:courseId", async (req, res) => {
-  const user = req.user!;
-  const courseId = requireCanonicalCourseId(req.params.courseId);
+adminCoursesRouter.delete(
+  "/:courseId",
+  validate(courseIdParamsSchema),
+  async (req, res) => {
+    const user = req.user!;
+    const {
+      params: { courseId },
+    } = getValidated(req, courseIdParamsSchema);
   const existing = await Courses.getById(courseId);
   if (!existing) {
     throw new NotFoundError("Course not found");
@@ -604,9 +605,13 @@ adminCoursesRouter.delete("/:courseId", async (req, res) => {
   return sendSuccess(res, { deleted: true, code: deleted?.code ?? courseId });
 });
 
-adminCoursesRouter.get("/:courseId/students/:studentId", async (req, res) => {
-  const courseId = requireCanonicalCourseId(req.params.courseId);
-  const studentId = requirePositiveInt(req.params.studentId, "studentId");
+adminCoursesRouter.get(
+  "/:courseId/students/:studentId",
+  validate(courseStudentParamsSchema),
+  async (req, res) => {
+    const {
+      params: { courseId, studentId },
+    } = getValidated(req, courseStudentParamsSchema);
 
   const [course, studentRow, sessions, records] = await Promise.all([
     Courses.getById(courseId),

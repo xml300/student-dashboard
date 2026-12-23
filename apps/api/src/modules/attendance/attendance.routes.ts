@@ -31,14 +31,11 @@ import {
   ForbiddenError,
   NotFoundError,
   UserRole,
-  optionalNumber,
-  requireCanonicalCourseId,
-  requirePositiveInt,
-  requireString,
 } from "@attendiq/shared";
 import { recordAuditLog } from "@/lib/audit";
 import { verifyBeaconToken } from "@/lib/beaconCrypto";
 import { sendSuccess } from "@/lib/response";
+import { courseIdParamsSchema, sessionIdParamsSchema } from "@/lib/schemas";
 import {
   DEFAULT_SESSION_DURATION_MINUTES,
   getSessionExpiry,
@@ -50,6 +47,14 @@ import {
   requireAuth,
   requireStudent,
 } from "@/middleware/auth";
+import { getValidated, validate } from "@/middleware/validate";
+import {
+  attendanceRoomsSchema,
+  attendanceSummarySchema,
+  attendanceTrendQuerySchema,
+  createLectureSessionSchema,
+  markAttendanceSchema,
+} from "./attendance.schemas";
 
 export const attendanceRouter = Router();
 export const adminAttendanceRouter = Router();
@@ -100,8 +105,11 @@ attendanceRouter.get(
 attendanceRouter.get(
   "/student/courses/:courseId",
   requireStudent,
+  validate(courseIdParamsSchema),
   async (req, res) => {
-    const courseId = requireCanonicalCourseId(req.params.courseId);
+    const {
+      params: { courseId },
+    } = getValidated(req, courseIdParamsSchema);
     const [overview, sessions, attendance] = await Promise.all([
       getCourseApiOverview(courseId),
       getCourseSessionsDesc(courseId),
@@ -161,17 +169,23 @@ adminAttendanceRouter.get("/overview", async (req, res) => {
 });
 
 // GET /api/v1/admin/attendance/trend?range=weekly|monthly|semester
-adminAttendanceRouter.get("/trend", async (req, res) => {
-  const range = String(req.query.range || "weekly");
-  const trendData = await getTrendDataByRange();
-  const trend =
-    range === "monthly"
-      ? trendData.monthly
-      : range === "semester"
-        ? trendData.semester
-        : trendData.weekly;
-  return sendSuccess(res, trend);
-});
+adminAttendanceRouter.get(
+  "/trend",
+  validate(attendanceTrendQuerySchema),
+  async (req, res) => {
+    const {
+      query: { range },
+    } = getValidated(req, attendanceTrendQuerySchema);
+    const trendData = await getTrendDataByRange();
+    const trend =
+      range === "monthly"
+        ? trendData.monthly
+        : range === "semester"
+          ? trendData.semester
+          : trendData.weekly;
+    return sendSuccess(res, trend);
+  }
+);
 
 // GET /api/v1/admin/attendance/courses/summary
 adminAttendanceRouter.get("/courses/summary", async (req, res) => {
@@ -196,8 +210,13 @@ adminAttendanceRouter.get("/courses/summary", async (req, res) => {
 });
 
 // GET /api/v1/admin/attendance/courses/:courseId
-adminAttendanceRouter.get("/courses/:courseId", async (req, res) => {
-  const courseId = requireCanonicalCourseId(req.params.courseId);
+adminAttendanceRouter.get(
+  "/courses/:courseId",
+  validate(courseIdParamsSchema),
+  async (req, res) => {
+    const {
+      params: { courseId },
+    } = getValidated(req, courseIdParamsSchema);
   const [overview, sessions, attendance] = await Promise.all([
     getCourseApiOverview(courseId),
     getCourseSessionsDesc(courseId),
@@ -212,18 +231,15 @@ adminAttendanceRouter.get("/courses/:courseId", async (req, res) => {
 });
 
 // POST /api/v1/attendance/mark
-attendanceRouter.post("/mark", requireStudent, async (req, res) => {
-  const user = req.user!;
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  if (!body.uuid || !body.sessionId) {
-    throw new BadRequestError("Missing uuid or sessionId");
-  }
-  requireString(body, "uuid", "Missing uuid or sessionId");
-  const sessionId = requirePositiveInt(
-    body.sessionId,
-    "sessionId",
-    "Missing uuid or sessionId"
-  );
+attendanceRouter.post(
+  "/mark",
+  requireStudent,
+  validate(markAttendanceSchema),
+  async (req, res) => {
+    const user = req.user!;
+    const {
+      body: { sessionId, beaconToken, beaconUuid },
+    } = getValidated(req, markAttendanceSchema);
 
   const session = await LectureSessions.getById(sessionId);
   if (!session) {
@@ -250,10 +266,6 @@ attendanceRouter.post("/mark", requireStudent, async (req, res) => {
 
   // Verify BLE beacon HMAC token when the session's beacon has a persisted secretKey
   const rooms = await LectureSessions.getAttendanceRooms(sessionId);
-  const beaconToken =
-    typeof body.beaconToken === "string" ? body.beaconToken.trim() : "";
-  const beaconUuid =
-    typeof body.beaconUuid === "string" ? body.beaconUuid.trim() : "";
 
   if (rooms.length > 0) {
     const roomDevices = await Promise.all(
@@ -296,27 +308,31 @@ attendanceRouter.post("/mark", requireStudent, async (req, res) => {
 });
 
 // POST /api/v1/attendance/rooms
-attendanceRouter.post("/rooms", requireAuth, async (req, res) => {
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const sessionId = requirePositiveInt(
-    body.sessionId,
-    "sessionId",
-    "Missing sessionId"
-  );
-  const rooms = await LectureSessions.getAttendanceRooms(sessionId);
-  return sendSuccess(
-    res,
-    rooms.map((room) => room.deviceUUID)
-  );
-});
+attendanceRouter.post(
+  "/rooms",
+  requireAuth,
+  validate(attendanceRoomsSchema),
+  async (req, res) => {
+    const {
+      body: { sessionId },
+    } = getValidated(req, attendanceRoomsSchema);
+    const rooms = await LectureSessions.getAttendanceRooms(sessionId);
+    return sendSuccess(
+      res,
+      rooms.map((room) => room.deviceUUID)
+    );
+  }
+);
 
 // GET /api/v1/attendance/summary?sessionId=...
-attendanceRouter.get("/summary", requireAuth, async (req, res) => {
-  const rawSessionId = req.query.sessionId;
-  if (!rawSessionId) {
-    throw new BadRequestError("Missing sessionId");
-  }
-  const sessionId = requirePositiveInt(rawSessionId, "sessionId");
+attendanceRouter.get(
+  "/summary",
+  requireAuth,
+  validate(attendanceSummarySchema),
+  async (req, res) => {
+    const {
+      query: { sessionId },
+    } = getValidated(req, attendanceSummarySchema);
 
   const [row] = await db
     .select({
@@ -368,13 +384,14 @@ attendanceRouter.get("/summary", requireAuth, async (req, res) => {
 });
 
 // POST /api/v1/admin/lectureSessions
-adminLectureSessionsRouter.post("/", async (req, res) => {
-  const user = req.user!;
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const courseId = requireCanonicalCourseId(
-    requireString(body, "courseId", "Missing courseId")
-  );
-  const duration = optionalNumber(body, "duration");
+adminLectureSessionsRouter.post(
+  "/",
+  validate(createLectureSessionSchema),
+  async (req, res) => {
+    const user = req.user!;
+    const {
+      body: { courseId, duration },
+    } = getValidated(req, createLectureSessionSchema);
 
   const course = await Courses.getByCode(courseId);
   if (!course) {
@@ -457,8 +474,13 @@ adminLectureSessionsRouter.post("/", async (req, res) => {
 });
 
 // GET /api/v1/admin/lectureSessions/:sessionId
-adminLectureSessionsRouter.get("/:sessionId", async (req, res) => {
-  const sessionId = requirePositiveInt(req.params.sessionId, "sessionId");
+adminLectureSessionsRouter.get(
+  "/:sessionId",
+  validate(sessionIdParamsSchema),
+  async (req, res) => {
+    const {
+      params: { sessionId },
+    } = getValidated(req, sessionIdParamsSchema);
   const session = await LectureSessions.getById(sessionId);
   if (!session || !session.courseCode) {
     throw new NotFoundError("Lecture session not found");
@@ -504,9 +526,12 @@ adminLectureSessionsRouter.get("/:sessionId", async (req, res) => {
 // POST /api/v1/admin/lectureSessions/:sessionId/close
 adminLectureSessionsRouter.post(
   "/:sessionId/close",
+  validate(sessionIdParamsSchema),
   async (req, res) => {
     const user = req.user!;
-    const sessionId = requirePositiveInt(req.params.sessionId, "sessionId");
+    const {
+      params: { sessionId },
+    } = getValidated(req, sessionIdParamsSchema);
 
     const session = await LectureSessions.getById(sessionId);
     if (!session) {

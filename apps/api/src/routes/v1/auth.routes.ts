@@ -2,11 +2,8 @@ import { Router } from "express";
 import bcrypt from "bcrypt";
 import { Lecturers, Students, Users } from "@attendiq/db";
 import {
-  BadRequestError,
   UnauthorizedError,
   UserRole,
-  oneOf,
-  requireString,
   type SessionUser,
 } from "@attendiq/shared";
 import { config } from "@/config";
@@ -18,6 +15,8 @@ import {
   setAuthCookies,
   verifyRefreshToken,
 } from "@/middleware/auth";
+import { getValidated, validate } from "@/middleware/validate";
+import { loginSchema, signupSchema } from "./auth.schemas";
 
 export const authRouter = Router();
 
@@ -49,11 +48,11 @@ async function hydrateSessionUser(userId: number): Promise<SessionUser | null> {
   return sessionUser;
 }
 
-authRouter.post("/login", async (req, res) => {
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const username = requireString(body, "username", "Username is required");
-  const password = requireString(body, "password", "Password is required");
-
+authRouter.post("/login", validate(loginSchema), async (req, res) => {
+  const {
+    body: { username, password },
+  } = getValidated(req, loginSchema);
+  
   const user = await Users.getByUsername(username);
   if (!user) {
     throw new UnauthorizedError("Invalid credentials");
@@ -74,15 +73,10 @@ authRouter.post("/login", async (req, res) => {
   return sendSuccess(res, { user: sessionUser, enabledModules });
 });
 
-authRouter.post("/signup", async (req, res) => {
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const username = requireString(body, "username", "Username is required");
-  const password = requireString(body, "password", "Password is required");
-  const accountType = oneOf(
-    body.accountType,
-    ["student", "staff"] as const,
-    "accountType must be 'student' or 'staff'"
-  );
+authRouter.post("/signup", validate(signupSchema), async (req, res) => {
+  const {
+    body: { username, password, accountType },
+  } = getValidated(req, signupSchema);
 
   let sessionUser: SessionUser;
 
@@ -100,7 +94,7 @@ authRouter.post("/signup", async (req, res) => {
       matricNo: newStudent.matricNo,
       createdAt: newUser.createdAt,
     };
-  } else if (accountType === "staff") {
+  } else {
     const newLecturer = await Lecturers.create({
       username,
       password,
@@ -113,8 +107,6 @@ authRouter.post("/signup", async (req, res) => {
       lecturerId: newLecturer.id,
       createdAt: newLecturer.createdAt,
     };
-  } else {
-    throw new BadRequestError("Invalid account type");
   }
 
   setAuthCookies(res, sessionUser);
