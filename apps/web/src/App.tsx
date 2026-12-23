@@ -1,5 +1,5 @@
 import React, { Suspense, useMemo } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { ThemeProvider } from "@/lib/theme";
 import { SlotProvider, useSlotRegistry } from "@/lib/slots";
@@ -12,6 +12,7 @@ import LogoutPage from "@/pages/auth/LogoutPage";
 import {
   AdminOnlyGuard,
   AdminPortalGuard,
+  FallbackRedirect,
   RootRedirect,
   StudentPortalGuard,
 } from "@/pages/auth/RouteGuards";
@@ -95,7 +96,7 @@ function AppRoutes() {
           <Route path="settings" element={<AdminSettingsPage />} />
         </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<FallbackRedirect />} />
       </Routes>
     </Suspense>
   );

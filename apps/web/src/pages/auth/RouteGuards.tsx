@@ -64,3 +64,9 @@ export function AdminOnlyGuard({ children }: { children: React.ReactNode }) {
   }
   return <>{children}</>;
 }
+
+export function FallbackRedirect() {
+  const { loading } = useAuth();
+  if (loading) return <FullPageLoader />;
+  return <Navigate to="/" replace />;
+}
