@@ -6,6 +6,8 @@ import {
   CalendarClock,
   CheckCircle2,
   XCircle,
+  ChevronDown,
+  ChevronRight,
   Download,
   FileSpreadsheet,
   FileText,
@@ -37,15 +39,41 @@ function mapStatusKind(status: string): string {
   return "inactive";
 }
 
+function isAbsentOrExcused(status: string): boolean {
+  const s = (status || "").toLowerCase();
+  return s.includes("absent") || s.includes("excused");
+}
+
 function formatTime(dateStr: string | undefined): string {
   if (!dateStr) return "—";
   const d = new Date(dateStr);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleTimeString("en-US", {
+  return (
+    new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "UTC",
+    }).format(d) + " UTC"
+  );
+}
+
+function formatSessionHeading(dateStr: string): string {
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return dateStr || "Session";
+  const datePart = new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(d);
+  const timePart = new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
-    hour12: true,
-  });
+    hour12: false,
+    timeZone: "UTC",
+  }).format(d);
+  return `${datePart} · ${timePart} UTC`;
 }
 
 export default function ReportDisplay({
@@ -54,8 +82,15 @@ export default function ReportDisplay({
   summary,
 }: ReportDisplayProps) {
   const [sessionPage, setSessionPage] = useState<Record<string, number>>({});
-  const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
+  const [sessionsListPage, setSessionsListPage] = useState(1);
+  const [expandedSessions, setExpandedSessions] = useState<
+    Record<string, boolean>
+  >({});
+  const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(
+    null
+  );
   const pageSize = 10;
+  const sessionsPerPage = 6;
 
   const { groupedBySession, sessionDates, studentIds, studentMeta, attendanceMatrix } =
     useMemo(() => {
@@ -127,6 +162,28 @@ export default function ReportDisplay({
     typeof summary.avgAttendance === "number" && !Number.isNaN(summary.avgAttendance)
       ? summary.avgAttendance
       : null;
+
+  const totalSessionListPages = Math.max(
+    1,
+    Math.ceil(sessionDates.length / sessionsPerPage)
+  );
+  const safeSessionsListPage = Math.min(sessionsListPage, totalSessionListPages);
+  const visibleSessionDates = sessionDates.slice(
+    (safeSessionsListPage - 1) * sessionsPerPage,
+    safeSessionsListPage * sessionsPerPage
+  );
+
+  const isSessionExpanded = (sessionDate: string, idxOnPage: number) =>
+    sessionDate in expandedSessions
+      ? Boolean(expandedSessions[sessionDate])
+      : idxOnPage === 0;
+
+  const toggleSessionExpanded = (sessionDate: string, current: boolean) => {
+    setExpandedSessions((prev) => ({
+      ...prev,
+      [sessionDate]: !current,
+    }));
+  };
 
   return (
     <div className="space-y-6">
@@ -211,7 +268,7 @@ export default function ReportDisplay({
           </div>
         </div>
 
-        <div className="p-4 sm:p-5 space-y-6">
+        <div className="p-4 sm:p-5 space-y-3">
           {attendanceData.length === 0 ? (
             <EmptyState
               compact
@@ -220,137 +277,220 @@ export default function ReportDisplay({
               description="Adjust your filters or select a course with recorded lecture sessions."
             />
           ) : (
-            sessionDates.map((sessionDate) => {
-              const records = groupedBySession[sessionDate] || [];
-              const currentPage = sessionPage[sessionDate] || 1;
-              const totalPages = Math.max(1, Math.ceil(records.length / pageSize));
-              const paginatedRecords = records.slice(
-                (currentPage - 1) * pageSize,
-                currentPage * pageSize
-              );
+            <>
+              {visibleSessionDates.map((sessionDate, idx) => {
+                const records = groupedBySession[sessionDate] || [];
+                const expanded = isSessionExpanded(sessionDate, idx);
+                const presentCount = records.filter((r) => {
+                  const s = (r.status || "").toLowerCase();
+                  return s === "present" || s === "late";
+                }).length;
+                const currentPage = sessionPage[sessionDate] || 1;
+                const totalPages = Math.max(
+                  1,
+                  Math.ceil(records.length / pageSize)
+                );
+                const paginatedRecords = records.slice(
+                  (currentPage - 1) * pageSize,
+                  currentPage * pageSize
+                );
 
-              return (
-                <div key={sessionDate} className="space-y-3">
-                  <div className="flex items-center justify-between border-b border-border pb-2">
-                    <h3 className="font-display text-base font-medium text-foreground">
-                      {new Date(sessionDate).toLocaleDateString("en-US", {
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric",
-                      })}
-                    </h3>
-                    <span className="font-mono-tabular text-xs text-muted-foreground">
-                      {records.length} entries
-                    </span>
-                  </div>
-
-                  {/* Desktop Table */}
-                  <div className="hidden md:block rounded-[6px] border border-border overflow-hidden">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Student</TableHead>
-                          <TableHead>Matric No</TableHead>
-                          <TableHead>Scheduled</TableHead>
-                          <TableHead>Check-in</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead>Notes</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {paginatedRecords.map((record, idx) => (
-                          <TableRow key={`${record.studentId}-${idx}`}>
-                            <TableCell className="font-medium text-foreground">
-                              {record.studentName}
-                            </TableCell>
-                            <TableCell className="font-mono-tabular text-xs text-muted-foreground">
-                              {record.matricNo}
-                            </TableCell>
-                            <TableCell className="font-mono-tabular text-xs text-muted-foreground">
-                              {formatTime(record.scheduledTime)}
-                            </TableCell>
-                            <TableCell className="font-mono-tabular text-xs text-muted-foreground">
-                              {formatTime(record.checkInTime)}
-                            </TableCell>
-                            <TableCell>
-                              <StatusBadge
-                                status={mapStatusKind(record.status)}
-                                label={record.status}
-                                size="sm"
-                              />
-                            </TableCell>
-                            <TableCell className="text-xs text-muted-foreground">
-                              {record.notes || "—"}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-
-                  {/* Mobile Stacked Cards */}
-                  <div className="md:hidden divide-y divide-border rounded-[6px] border border-border overflow-hidden">
-                    {paginatedRecords.map((record, idx) => (
-                      <div key={`${record.studentId}-${idx}`} className="p-3.5 space-y-2 bg-surface">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-foreground truncate">
-                              {record.studentName}
-                            </p>
-                            <p className="font-mono-tabular text-xs text-muted-foreground">
-                              {record.matricNo}
-                            </p>
-                          </div>
-                          <StatusBadge
-                            status={mapStatusKind(record.status)}
-                            label={record.status}
-                            size="sm"
+                return (
+                  <div
+                    key={sessionDate}
+                    className="rounded-[6px] border border-border overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      onClick={() => toggleSessionExpanded(sessionDate, expanded)}
+                      className="w-full min-h-[48px] px-4 py-3 bg-surface-muted/40 hover:bg-surface-muted flex items-center justify-between gap-3 text-left ledger-motion cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        {expanded ? (
+                          <ChevronDown
+                            className="h-4 w-4 text-muted-foreground shrink-0"
+                            aria-hidden="true"
                           />
-                        </div>
-                        <div className="flex items-center justify-between text-xs text-muted-foreground font-mono-tabular">
-                          <span>Check-in: {formatTime(record.checkInTime)}</span>
-                          <span>{record.notes || "—"}</span>
-                        </div>
+                        ) : (
+                          <ChevronRight
+                            className="h-4 w-4 text-muted-foreground shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="font-display text-base font-medium text-foreground truncate">
+                          {formatSessionHeading(sessionDate)}
+                        </span>
                       </div>
-                    ))}
-                  </div>
-
-                  {totalPages > 1 && (
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        className="btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-1.5 text-xs disabled:opacity-50"
-                        disabled={currentPage === 1}
-                        onClick={() =>
-                          setSessionPage((prev) => ({
-                            ...prev,
-                            [sessionDate]: currentPage - 1,
-                          }))
-                        }
-                      >
-                        Previous
-                      </button>
-                      <span className="font-mono-tabular text-xs text-muted-foreground px-2">
-                        Page {currentPage} of {totalPages}
+                      <span className="font-mono-tabular text-xs text-muted-foreground whitespace-nowrap shrink-0">
+                        {presentCount}/{records.length} present
                       </span>
-                      <button
-                        type="button"
-                        className="btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-1.5 text-xs disabled:opacity-50"
-                        disabled={currentPage === totalPages}
-                        onClick={() =>
-                          setSessionPage((prev) => ({
-                            ...prev,
-                            [sessionDate]: currentPage + 1,
-                          }))
-                        }
-                      >
-                        Next
-                      </button>
-                    </div>
-                  )}
+                    </button>
+
+                    {expanded && (
+                      <div className="p-3 sm:p-4 space-y-3 border-t border-border bg-surface">
+                        {/* Desktop Table */}
+                        <div className="hidden md:block rounded-[6px] border border-border overflow-hidden">
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Student</TableHead>
+                                <TableHead>Matric No</TableHead>
+                                <TableHead>Scheduled</TableHead>
+                                <TableHead>Check-in</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead>Notes</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {paginatedRecords.map((record, rIdx) => {
+                                const checkInDisplay = isAbsentOrExcused(
+                                  record.status
+                                )
+                                  ? "—"
+                                  : formatTime(record.checkInTime);
+                                return (
+                                  <TableRow key={`${record.studentId}-${rIdx}`}>
+                                    <TableCell className="font-medium text-foreground">
+                                      {record.studentName}
+                                    </TableCell>
+                                    <TableCell className="font-mono-tabular text-xs text-muted-foreground">
+                                      {record.matricNo}
+                                    </TableCell>
+                                    <TableCell className="font-mono-tabular text-xs text-muted-foreground">
+                                      {formatTime(record.scheduledTime)}
+                                    </TableCell>
+                                    <TableCell className="font-mono-tabular text-xs text-muted-foreground">
+                                      {checkInDisplay}
+                                    </TableCell>
+                                    <TableCell>
+                                      <StatusBadge
+                                        status={mapStatusKind(record.status)}
+                                        label={record.status}
+                                        size="sm"
+                                      />
+                                    </TableCell>
+                                    <TableCell className="text-xs text-muted-foreground">
+                                      {record.notes || "—"}
+                                    </TableCell>
+                                  </TableRow>
+                                );
+                              })}
+                            </TableBody>
+                          </Table>
+                        </div>
+
+                        {/* Mobile Stacked Cards */}
+                        <div className="md:hidden divide-y divide-border rounded-[6px] border border-border overflow-hidden">
+                          {paginatedRecords.map((record, rIdx) => {
+                            const checkInDisplay = isAbsentOrExcused(
+                              record.status
+                            )
+                              ? "—"
+                              : formatTime(record.checkInTime);
+                            return (
+                              <div
+                                key={`${record.studentId}-${rIdx}`}
+                                className="p-3.5 space-y-2 bg-surface"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <p className="text-sm font-medium text-foreground truncate">
+                                      {record.studentName}
+                                    </p>
+                                    <p className="font-mono-tabular text-xs text-muted-foreground">
+                                      {record.matricNo}
+                                    </p>
+                                  </div>
+                                  <StatusBadge
+                                    status={mapStatusKind(record.status)}
+                                    label={record.status}
+                                    size="sm"
+                                  />
+                                </div>
+                                <div className="flex items-center justify-between text-xs text-muted-foreground font-mono-tabular">
+                                  <span>Check-in: {checkInDisplay}</span>
+                                  <span>{record.notes || "—"}</span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {totalPages > 1 && (
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              className="btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-1.5 text-xs disabled:opacity-50"
+                              disabled={currentPage === 1}
+                              onClick={() =>
+                                setSessionPage((prev) => ({
+                                  ...prev,
+                                  [sessionDate]: currentPage - 1,
+                                }))
+                              }
+                            >
+                              Previous
+                            </button>
+                            <span className="font-mono-tabular text-xs text-muted-foreground px-2">
+                              Page {currentPage} of {totalPages}
+                            </span>
+                            <button
+                              type="button"
+                              className="btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-1.5 text-xs disabled:opacity-50"
+                              disabled={currentPage === totalPages}
+                              onClick={() =>
+                                setSessionPage((prev) => ({
+                                  ...prev,
+                                  [sessionDate]: currentPage + 1,
+                                }))
+                              }
+                            >
+                              Next
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {totalSessionListPages > 1 && (
+                <div className="pt-2 flex items-center justify-between gap-2">
+                  <span className="font-mono-tabular text-xs text-muted-foreground">
+                    Sessions {(safeSessionsListPage - 1) * sessionsPerPage + 1}–
+                    {Math.min(
+                      safeSessionsListPage * sessionsPerPage,
+                      sessionDates.length
+                    )}{" "}
+                    of {sessionDates.length}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      className="btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-1.5 text-xs disabled:opacity-50"
+                      disabled={safeSessionsListPage === 1}
+                      onClick={() =>
+                        setSessionsListPage(safeSessionsListPage - 1)
+                      }
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary min-h-[44px] sm:min-h-[36px] px-3 py-1.5 text-xs disabled:opacity-50"
+                      disabled={safeSessionsListPage === totalSessionListPages}
+                      onClick={() =>
+                        setSessionsListPage(safeSessionsListPage + 1)
+                      }
+                    >
+                      Next
+                    </button>
+                  </div>
                 </div>
-              );
-            })
+              )}
+            </>
           )}
         </div>
       </section>

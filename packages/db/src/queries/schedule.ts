@@ -31,11 +31,13 @@ export async function getAdminScheduleApiRows() {
     .select({
       id: lectureSessions.id,
       title: courses.name,
-      date: lectureSessions.createdAt,
+      date: lectureSessions.startedAt,
       startTime: lectureSessions.startedAt,
       endTime: lectureSessions.endedAt,
-      location: courses.name,
-      type: courses.code,
+      duration: lectureSessions.duration,
+      status: lectureSessions.status,
+      location: lectureSessions.location,
+      courseName: courses.name,
       courseCode: courses.code,
     })
     .from(lectureSessions)

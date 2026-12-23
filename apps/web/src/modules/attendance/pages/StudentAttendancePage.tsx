@@ -103,6 +103,7 @@ export default function AttendancePage() {
   const [deviceUUID, setDeviceUUID] = useState<string | null>(null);
   const [summary, setSummary] = useState<AttendanceSummaryGetResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -118,17 +119,43 @@ export default function AttendancePage() {
   useEffect(() => {
     let active = true;
 
+    if (!sessionId) {
+      setLoading(false);
+      setLoadError("No session ID was provided.");
+      return () => {
+        active = false;
+      };
+    }
+
     async function fetchAttendanceData() {
-      if (!sessionId) return;
       try {
         const data = await api.get<AttendanceSummaryGetResponse>(
-          `/attendance/summary?sessionId=${sessionId}`
+          `/attendance/summary?sessionId=${encodeURIComponent(sessionId)}`
         );
         if (active) {
           setSummary(data);
+          setLoadError(null);
+          const isClosed =
+            (data.room?.status ?? "").toLowerCase() !== "open" ||
+            (data.session?.status ?? "").toLowerCase() === "closed";
+          if (isClosed && intervalRef.current) {
+            window.clearInterval(intervalRef.current);
+            intervalRef.current = null;
+          }
         }
       } catch (err) {
         logger.debug("Attendance summary poll failed", { err, sessionId });
+        if (active) {
+          setLoadError(
+            err instanceof Error
+              ? err.message
+              : "Could not load session details."
+          );
+          if (intervalRef.current) {
+            window.clearInterval(intervalRef.current);
+            intervalRef.current = null;
+          }
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -141,13 +168,21 @@ export default function AttendancePage() {
       active = false;
       if (intervalRef.current) {
         window.clearInterval(intervalRef.current);
+        intervalRef.current = null;
       }
     };
   }, [sessionId]);
 
-  // Only require authorized student device check when session uses BLE
+  // Only require authorized student device check when session is open and uses BLE
   useEffect(() => {
-    if (!currentSession || currentSession.checkInMethod !== "ble") return;
+    if (
+      !currentSession ||
+      currentSession.status === "closed" ||
+      (currentRoom?.status ?? "").toLowerCase() !== "open" ||
+      currentSession.checkInMethod !== "ble"
+    ) {
+      return;
+    }
     let active = true;
 
     api
@@ -353,7 +388,12 @@ export default function AttendancePage() {
 
   const { isEnabled } = useSlotRegistry();
   const hasCourses = isEnabled("courses");
-  const roomOpen = (currentRoom?.status ?? "").toLowerCase() === "open";
+  const roomOpen =
+    Boolean(currentRoom) &&
+    Boolean(currentSession) &&
+    (currentRoom?.status ?? "").toLowerCase() === "open" &&
+    (currentSession?.status ?? "").toLowerCase() !== "closed";
+  const isClosed = Boolean(currentSession && currentRoom && !roomOpen);
 
   const methodHeader =
     checkInMethod === "qr"
@@ -364,7 +404,7 @@ export default function AttendancePage() {
   const MethodIcon = methodHeader.icon;
 
   return (
-    <div className="max-w-xl mx-auto space-y-6">
+    <div className="max-w-3xl space-y-6">
       <div>
         <Link
           href={hasCourses ? "/courses" : "/dashboard"}
@@ -378,11 +418,13 @@ export default function AttendancePage() {
           eyebrow={`Session #${sessionId}`}
           title="Attendance Check-In"
           subtitle={
-            checkInMethod === "qr"
-              ? "Scan the rotating QR code displayed in class to mark your attendance."
-              : checkInMethod === "manual"
-                ? "Your lecturer is recording attendance manually for this session."
-                : "Verify your physical presence via the classroom Bluetooth Low Energy beacon."
+            isClosed
+              ? "This attendance window is closed."
+              : checkInMethod === "qr"
+                ? "Scan the rotating QR code displayed in class to mark your attendance."
+                : checkInMethod === "manual"
+                  ? "Your lecturer is recording attendance manually for this session."
+                  : "Verify your physical presence via the classroom Bluetooth Low Energy beacon."
           }
           headingLevel="h1"
           bordered
@@ -411,12 +453,12 @@ export default function AttendancePage() {
         <div className="px-5 py-4 border-b border-border bg-surface-muted flex items-center justify-between gap-3">
           <div className="inline-flex items-center gap-2 text-xs font-mono-tabular uppercase tracking-[0.06em] text-muted-foreground">
             <MethodIcon className="h-4 w-4 text-primary" aria-hidden="true" />
-            <span>{methodHeader.label}</span>
+            <span>{currentSession ? methodHeader.label : "Session Check-In"}</span>
           </div>
           {currentRoom ? (
             <StatusBadge
               status={roomOpen ? "live" : "closed"}
-              label={roomOpen ? "Open" : currentRoom.status}
+              label={roomOpen ? "Open" : "Closed"}
               size="sm"
             />
           ) : null}
@@ -462,66 +504,87 @@ export default function AttendancePage() {
 
               {currentSession.lateAfterMinutes != null && roomOpen && (
                 <p className="text-xs text-muted-foreground">
-                  On-time cutoff: <span className="font-medium text-foreground">{currentSession.lateAfterMinutes} min</span> after start (later check-ins are marked Late).
+                  On-time cutoff:{" "}
+                  <span className="font-medium text-foreground">
+                    {currentSession.lateAfterMinutes} min
+                  </span>{" "}
+                  after start (later check-ins are marked Late).
                 </p>
+              )}
+
+              {isClosed ? (
+                <div
+                  role="status"
+                  className="rounded-[6px] border border-border bg-surface-muted/60 p-5 text-center space-y-2"
+                >
+                  <p className="font-display text-lg font-medium text-foreground">
+                    This session is closed
+                  </p>
+                  <p className="text-xs text-muted-foreground max-w-md mx-auto leading-relaxed">
+                    The check-in window for this lecture has ended. Contact your
+                    lecturer if you need an attendance adjustment or excuse review.
+                  </p>
+                </div>
+              ) : checkInMethod === "qr" ? (
+                <QrCodeScanner
+                  disabled={!roomOpen}
+                  submitting={submitting}
+                  onScan={handleScannedQr}
+                />
+              ) : checkInMethod === "manual" ? (
+                <div className="rounded-[6px] border border-border bg-surface-muted/50 p-4 text-xs text-muted-foreground leading-relaxed">
+                  Self check-in is disabled for this session. Your lecturer or
+                  teaching assistant will record attendance directly in the roll.
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleBleCheckIn}
+                  disabled={!roomOpen || submitting}
+                  className="btn-primary w-full min-h-[48px] inline-flex items-center justify-center gap-2 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {submitting ? "Scanning & Verifying..." : "Mark Attendance"}
+                  </span>
+                </button>
               )}
             </>
           ) : loading ? (
             <div className="space-y-4">
-              <div className="h-6 w-48 rounded-[4px] bg-surface-muted" />
+              <div className="h-6 w-48 rounded-[4px] bg-surface-muted animate-pulse" />
               <div className="grid grid-cols-2 gap-3">
-                <div className="h-16 rounded-[6px] bg-surface-muted" />
-                <div className="h-16 rounded-[6px] bg-surface-muted" />
+                <div className="h-16 rounded-[6px] bg-surface-muted animate-pulse" />
+                <div className="h-16 rounded-[6px] bg-surface-muted animate-pulse" />
               </div>
+              <div className="h-12 rounded-[6px] bg-surface-muted animate-pulse" />
             </div>
           ) : (
-            <div className="rounded-[6px] border border-dashed border-border-strong bg-surface-muted/40 p-5 text-center space-y-1">
+            <div className="rounded-[6px] border border-dashed border-border-strong bg-surface-muted/40 p-5 text-center space-y-1.5">
               <p className="font-display text-base font-medium text-foreground">
                 Session details unavailable
               </p>
               <p className="text-xs text-muted-foreground">
-                This session may have closed or does not exist.
+                {loadError || "This session may have closed or does not exist."}
               </p>
             </div>
           )}
 
-          {checkInMethod === "qr" ? (
-            <QrCodeScanner
-              disabled={!currentSession || !roomOpen}
-              submitting={submitting}
-              onScan={handleScannedQr}
-            />
-          ) : checkInMethod === "manual" ? (
-            <div className="rounded-[6px] border border-border bg-surface-muted/50 p-4 text-xs text-muted-foreground leading-relaxed">
-              Self check-in is disabled for this session. Your lecturer or teaching assistant will record attendance directly in the roll.
+          {roomOpen && (
+            <div className="flex items-start gap-2.5 text-xs text-muted-foreground pt-2 border-t border-border">
+              <ShieldCheck
+                className="h-4 w-4 text-status-verified shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <p className="leading-relaxed">
+                {checkInMethod === "qr"
+                  ? "QR codes rotate automatically every few seconds to verify in-person classroom presence."
+                  : checkInMethod === "manual"
+                    ? "Manual roll call updates appear in your attendance history as soon as your lecturer saves them."
+                    : "Keep Bluetooth enabled and stay inside the lecture hall while AttendIQ verifies the classroom beacon UUID."}
+              </p>
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={handleBleCheckIn}
-              disabled={!currentRoom || !currentSession || !roomOpen || submitting}
-              className="btn-primary w-full min-h-[48px] inline-flex items-center justify-center gap-2 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {submitting ? "Scanning & Verifying..." : "Mark Attendance"}
-              </span>
-            </button>
           )}
-
-          <div className="flex items-start gap-2.5 text-xs text-muted-foreground pt-2 border-t border-border">
-            <ShieldCheck
-              className="h-4 w-4 text-status-verified shrink-0 mt-0.5"
-              aria-hidden="true"
-            />
-            <p className="leading-relaxed">
-              {checkInMethod === "qr"
-                ? "QR codes rotate automatically every few seconds to verify in-person classroom presence."
-                : checkInMethod === "manual"
-                  ? "Manual roll call updates appear in your attendance history as soon as your lecturer saves them."
-                  : "Keep Bluetooth enabled and stay inside the lecture hall while AttendIQ verifies the classroom beacon UUID."}
-            </p>
-          </div>
         </div>
       </section>
     </div>

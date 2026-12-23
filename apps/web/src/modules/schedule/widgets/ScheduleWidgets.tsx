@@ -20,11 +20,25 @@ interface ScheduleSummary {
   courseNameByCode: Record<string, string>;
 }
 
+function KpiTileSkeleton() {
+  return (
+    <div className="border-border p-3 sm:p-4 lg:p-5 space-y-2.5">
+      <div className="h-3.5 w-24 rounded-[4px] bg-surface-muted animate-pulse" />
+      <div className="h-8 w-16 rounded-[4px] bg-surface-muted animate-pulse" />
+      <div className="h-3 w-28 rounded-[4px] bg-surface-muted animate-pulse" />
+    </div>
+  );
+}
+
 export function StudentNextClassKpiWidget() {
-  const { data } = useApi<ScheduleSummary>(
+  const { data, loading } = useApi<ScheduleSummary>(
     () => api.get<ScheduleSummary>("schedule/summary"),
     []
   );
+
+  if (loading) {
+    return <KpiTileSkeleton />;
+  }
 
   const nowMs = Date.now();
   const upcoming = (data?.sessions ?? [])
@@ -43,14 +57,16 @@ export function StudentNextClassKpiWidget() {
   return (
     <KpiTile
       label="Next Class"
-      value={next ? formatLedgerTime(next.startedAt) : "—"}
+      value={next ? `${formatLedgerTime(next.startedAt)} UTC` : "—"}
       delta={next ? formatLedgerDate(next.startedAt) : undefined}
       context={
-        next
-          ? (next.courseCode && data?.courseNameByCode[next.courseCode]) ||
-            next.courseCode ||
-            "Scheduled session"
-          : "No upcoming classes"
+        !data
+          ? "Unavailable"
+          : next
+            ? (next.courseCode && data.courseNameByCode[next.courseCode]) ||
+              next.courseCode ||
+              "Scheduled session"
+            : "No upcoming classes"
       }
       tone={next ? "verified" : "default"}
       icon={<CalendarDays className="h-4 w-4" />}
@@ -60,10 +76,14 @@ export function StudentNextClassKpiWidget() {
 }
 
 export function CourseNextSessionKpiWidget({ courseId }: { courseId: string }) {
-  const { data } = useApi<ScheduleSummary>(
+  const { data, loading } = useApi<ScheduleSummary>(
     () => api.get<ScheduleSummary>("schedule/summary"),
     []
   );
+
+  if (loading) {
+    return <KpiTileSkeleton />;
+  }
 
   const nowMs = Date.now();
   const upcoming = (data?.sessions ?? [])
@@ -84,9 +104,15 @@ export function CourseNextSessionKpiWidget({ courseId }: { courseId: string }) {
     <KpiTile
       label="Next Session"
       value={next ? formatLedgerDate(next.startedAt) : "—"}
-      delta={next ? formatLedgerTime(next.startedAt) : undefined}
+      delta={next ? `${formatLedgerTime(next.startedAt)} UTC` : undefined}
       tone="verified"
-      context={next ? "Scheduled lecture start" : "No upcoming window set"}
+      context={
+        !data
+          ? "Unavailable"
+          : next
+            ? "Scheduled lecture start"
+            : "No upcoming window set"
+      }
       icon={<CalendarDays className="h-4 w-4" />}
       href="/schedule"
     />

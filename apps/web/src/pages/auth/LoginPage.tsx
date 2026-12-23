@@ -4,16 +4,12 @@ import LoginForm from "@/components/LoginForm";
 export default function LoginPage() {
   return (
     <div className="space-y-5">
-      <div className="space-y-1.5 ledger-rule-double pb-4">
-        <p className="font-sans text-[11px] font-medium uppercase tracking-[0.04em] text-primary">
-          Portal Sign In
-        </p>
-        <h2 className="font-display text-3xl sm:text-[2.15rem] font-normal tracking-[-0.025em] text-foreground leading-[1.1]">
-          Welcome back
+      <div className="space-y-1.5">
+        <h2 className="font-display text-[1.75rem] font-normal tracking-[-0.025em] text-foreground leading-[1.15]">
+          Sign in to AttendIQ
         </h2>
         <p className="text-sm text-ink-muted leading-relaxed">
-          Enter your matriculation number or staff username to access your
-          portal.
+          Use your matriculation number or staff username.
         </p>
       </div>
 
@@ -21,19 +17,18 @@ export default function LoginPage() {
         <LoginForm />
       </div>
 
-      <div className="text-center space-y-1">
+      <div className="text-left space-y-2">
         <p className="text-sm text-muted-foreground">
           New to AttendIQ?{" "}
           <Link
             href="/signup"
-            className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline underline-offset-4 px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-[4px]"
+            className="inline font-medium text-primary hover:underline underline-offset-4 py-1.5 px-1 -mx-1 rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             Create an account
           </Link>
         </p>
         <p className="text-xs text-ink-muted">
-          Locked out or missing your matriculation number? Contact your
-          department administrator.
+          Trouble signing in? Contact your department administrator.
         </p>
       </div>
     </div>

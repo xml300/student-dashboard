@@ -1,16 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Activity as ActivityIcon,
-  ChevronDown,
-  RefreshCw,
-  Search,
-} from "lucide-react";
-import {
-  EmptyState,
-  LedgerRow,
-  SectionHeader,
-} from "@/components/CivicPrimitives";
+import { Activity as ActivityIcon, RefreshCw, Search } from "lucide-react";
+import { EmptyState, SectionHeader } from "@/components/CivicPrimitives";
 import type { Activity } from "@attendiq/shared";
 import { formatLedgerDate, formatLedgerTime } from "@/lib/format";
 
@@ -47,16 +38,19 @@ function getCategoryClass(category: string): string {
   return "bg-surface-muted text-muted-foreground border-border";
 }
 
-function getAccentTone(
-  category: string
-): "present" | "late" | "absent" | "verified" | "neutral" {
+function getAccentBarClass(category: string): string {
   const c = (category || "").toLowerCase();
-  if (c.includes("device")) return "verified";
+  if (c.includes("device")) return "bg-status-verified";
   if (c.includes("attendance") || c.includes("user") || c.includes("auth")) {
-    return "present";
+    return "bg-status-present";
   }
-  if (c.includes("report")) return "late";
-  return "neutral";
+  if (c.includes("report")) return "bg-status-late";
+  return "bg-border-strong";
+}
+
+function formatShortRef(value?: string | null): string {
+  if (!value) return "—";
+  return value.length > 12 ? value.slice(0, 8) : value;
 }
 
 export default function ActivitiesClient({
@@ -156,43 +150,31 @@ export default function ActivitiesClient({
         </div>
 
         <div className="grid grid-cols-2 sm:flex items-center gap-2.5">
-          <div className="relative">
-            <select
-              value={filterCategory}
-              onChange={(e) => setFilterCategory(e.target.value)}
-              aria-label="Filter by category"
-              className="admin-input appearance-none pr-9 cursor-pointer"
-            >
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat === "all" ? "All Categories" : cat}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
-              aria-hidden="true"
-            />
-          </div>
+          <select
+            value={filterCategory}
+            onChange={(e) => setFilterCategory(e.target.value)}
+            aria-label="Filter by category"
+            className="admin-input h-11 py-0 cursor-pointer"
+          >
+            {categories.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat === "all" ? "All Categories" : cat}
+              </option>
+            ))}
+          </select>
 
-          <div className="relative">
-            <select
-              value={sortBy}
-              onChange={(e) =>
-                setSortBy(e.target.value as "newest" | "oldest" | "category")
-              }
-              aria-label="Sort activities"
-              className="admin-input appearance-none pr-9 cursor-pointer"
-            >
-              <option value="newest">Newest First</option>
-              <option value="oldest">Oldest First</option>
-              <option value="category">Category (A–Z)</option>
-            </select>
-            <ChevronDown
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
-              aria-hidden="true"
-            />
-          </div>
+          <select
+            value={sortBy}
+            onChange={(e) =>
+              setSortBy(e.target.value as "newest" | "oldest" | "category")
+            }
+            aria-label="Sort activities"
+            className="admin-input h-11 py-0 cursor-pointer"
+          >
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
+            <option value="category">Category (A–Z)</option>
+          </select>
         </div>
       </div>
 
@@ -246,8 +228,11 @@ export default function ActivitiesClient({
                         </p>
                       </td>
                       <td className="py-3 px-4 align-top">
-                        <span className="font-mono-tabular text-xs text-foreground">
-                          {activity.affectedItem || "—"}
+                        <span
+                          title={activity.affectedItem || undefined}
+                          className="font-mono-tabular text-xs text-foreground"
+                        >
+                          {formatShortRef(activity.affectedItem)}
                         </span>
                       </td>
                       <td className="py-3 px-4 align-top whitespace-nowrap">
@@ -262,9 +247,9 @@ export default function ActivitiesClient({
                       <td className="py-3 px-4 align-top text-right whitespace-nowrap">
                         <span className="font-mono-tabular text-xs text-foreground block">
                           {formatLedgerDate(dateValue)}
-                        </span>
+                        </span>{" "}
                         <span className="font-mono-tabular text-[11px] text-muted-foreground block mt-0.5">
-                          {formatLedgerTime(dateValue)}
+                          {formatLedgerTime(dateValue)} UTC
                         </span>
                       </td>
                     </tr>
@@ -295,25 +280,51 @@ export default function ActivitiesClient({
           <div className="ledger-surface divide-y divide-border overflow-hidden">
             {sortedActivities.map((activity) => {
               const dateValue = getActivityDate(activity);
-              const meta = `${formatLedgerDate(dateValue)} · ${formatLedgerTime(dateValue)}`;
+              const shortRef = formatShortRef(activity.affectedItem);
               return (
-                <LedgerRow
+                <div
                   key={activity.id}
-                  code={activity.affectedItem || activity.category}
-                  title={activity.action}
-                  subtitle={activity.details}
-                  meta={meta}
-                  accentTone={getAccentTone(activity.category)}
-                  rightSlot={
+                  className="relative bg-surface pl-4 pr-3.5 py-3 space-y-1.5"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`absolute left-0 top-0 bottom-0 w-[3px] ${getAccentBarClass(
+                      activity.category
+                    )}`}
+                  />
+
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-medium text-foreground leading-snug min-w-0">
+                      {activity.action}
+                    </p>
                     <span
                       className={`shrink-0 inline-flex items-center px-2 py-1 rounded-[4px] border text-[10px] font-medium leading-none ${getCategoryClass(
                         activity.category
                       )}`}
                     >
-                      {activity.category.split(" ")[0]}
+                      {activity.category}
                     </span>
-                  }
-                />
+                  </div>
+
+                  {activity.details && (
+                    <p className="text-xs text-muted-foreground leading-relaxed break-words">
+                      {activity.details}
+                    </p>
+                  )}
+
+                  <div className="flex items-center justify-between gap-3 pt-0.5 font-mono-tabular text-[11px] text-muted-foreground">
+                    <span
+                      title={activity.affectedItem || undefined}
+                      className="truncate min-w-0"
+                    >
+                      {shortRef !== "—" ? `Ref: ${shortRef}` : ""}
+                    </span>
+                    <span className="whitespace-nowrap shrink-0">
+                      {formatLedgerDate(dateValue)} {formatLedgerTime(dateValue)}{" "}
+                      UTC
+                    </span>
+                  </div>
+                </div>
               );
             })}
           </div>

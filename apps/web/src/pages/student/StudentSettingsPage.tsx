@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Moon, Sun, Monitor, Bell } from "lucide-react";
 import { useTheme, type Theme } from "@/hooks/useTheme";
 import { useSlotRegistry } from "@/hooks/useSlots";
@@ -11,7 +11,10 @@ export default function StudentSettingsPage() {
   const { studentNotificationPreferences } = useSlotRegistry();
   const [mounted, setMounted] = useState(false);
   const [prefs, setPrefs] = useState<Record<string, boolean>>({});
-  const [saved, setSaved] = useState(false);
+  const [savedSection, setSavedSection] = useState<
+    "theme" | "notifications" | null
+  >(null);
+  const saveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -21,7 +24,23 @@ export default function StudentSettingsPage() {
     } catch {
       // ignore storage errors
     }
+    return () => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+    };
   }, []);
+
+  const showSaved = (section: "theme" | "notifications") => {
+    setSavedSection(section);
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = window.setTimeout(() => {
+      setSavedSection(null);
+      saveTimerRef.current = null;
+    }, 2500);
+  };
 
   const isChecked = (key: string, defaultValue = true) =>
     key in prefs ? Boolean(prefs[key]) : defaultValue;
@@ -34,8 +53,12 @@ export default function StudentSettingsPage() {
     } catch {
       // ignore storage errors
     }
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    showSaved("notifications");
+  };
+
+  const handleThemeChange = (nextTheme: Theme) => {
+    setTheme(nextTheme);
+    showSaved("theme");
   };
 
   return (
@@ -44,19 +67,29 @@ export default function StudentSettingsPage() {
         headingLevel="h1"
         bordered
         eyebrow="Account"
-        folio="PREFERENCES"
         title="Settings"
-        subtitle="Manage your reading theme and portal notification preferences."
+        subtitle="Manage your reading theme and notification preferences. Changes save automatically in this browser."
       />
 
       <section className="ledger-surface p-5 sm:p-6 space-y-4">
-        <div>
-          <h2 className="font-display text-lg font-medium text-foreground">
-            Display Theme
-          </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Choose between light paper, dark slate, or your system default.
-          </p>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-medium text-foreground">
+              Display Theme
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Choose between light paper, dark slate, or your system default.
+            </p>
+          </div>
+          {savedSection === "theme" && (
+            <span
+              role="status"
+              className="inline-flex items-center gap-1 text-xs font-medium text-status-present shrink-0"
+            >
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              Saved
+            </span>
+          )}
         </div>
 
         <div
@@ -75,7 +108,7 @@ export default function StudentSettingsPage() {
                 key={id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setTheme(id as Theme)}
+                onClick={() => handleThemeChange(id as Theme)}
                 className={`min-h-[48px] px-3 rounded-[6px] border text-sm font-medium inline-flex items-center justify-center gap-2 ledger-motion cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   active
                     ? "bg-primary-soft text-primary border-primary/40"
@@ -99,10 +132,10 @@ export default function StudentSettingsPage() {
                 Notifications
               </h2>
             </div>
-            {saved && (
+            {savedSection === "notifications" && (
               <span
                 role="status"
-                className="inline-flex items-center gap-1 text-xs font-medium text-status-present"
+                className="inline-flex items-center gap-1 text-xs font-medium text-status-present shrink-0"
               >
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
                 Saved
@@ -130,10 +163,11 @@ export default function StudentSettingsPage() {
                     type="button"
                     role="switch"
                     aria-checked={checked}
+                    aria-label={item.label}
                     onClick={() =>
                       togglePref(item.key, item.defaultValue ?? true)
                     }
-                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       checked
                         ? "bg-primary border-primary"
                         : "bg-surface-muted border-border-strong"

@@ -85,31 +85,49 @@ export default function DataVisualizations({
     > = {};
     const statusCounts: Record<string, number> = {
       Present: 0,
-      "Absent (Unexcused)": 0,
-      "Absent (Excused)": 0,
+      Absent: 0,
+      Excused: 0,
       Late: 0,
     };
     const absenteeMap: Record<string, { name: string; absences: number }> = {};
 
     for (const r of attendanceData) {
       const d = new Date(r.date);
-      const key = Number.isNaN(d.getTime())
+      const dayKey = Number.isNaN(d.getTime())
         ? r.date
-        : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-      if (!byDate[key]) {
-        byDate[key] = { raw: d.getTime() || 0, name: key, present: 0, total: 0 };
+        : d.toISOString().slice(0, 10);
+      const label = Number.isNaN(d.getTime())
+        ? r.date
+        : d.toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            timeZone: "UTC",
+          });
+      if (!byDate[dayKey]) {
+        byDate[dayKey] = {
+          raw: d.getTime() || 0,
+          name: label,
+          present: 0,
+          total: 0,
+        };
       }
-      if (r.status === "Present") byDate[key].present += 1;
-      byDate[key].total += 1;
+      const normStatus = (r.status || "").toLowerCase();
+      if (normStatus === "present" || normStatus === "late") {
+        byDate[dayKey].present += 1;
+      }
+      byDate[dayKey].total += 1;
 
-      if (statusCounts[r.status] !== undefined) {
-        statusCounts[r.status] += 1;
+      if (normStatus === "present") {
+        statusCounts.Present += 1;
+      } else if (normStatus === "late") {
+        statusCounts.Late += 1;
+      } else if (normStatus.includes("excused")) {
+        statusCounts.Excused += 1;
+      } else if (normStatus.includes("absent")) {
+        statusCounts.Absent += 1;
       }
 
-      if (
-        r.status === "Absent (Unexcused)" ||
-        r.status === "Absent (Excused)"
-      ) {
+      if (normStatus.includes("absent")) {
         const id = String(r.studentId);
         if (!absenteeMap[id]) {
           absenteeMap[id] = { name: r.studentName, absences: 0 };
@@ -127,16 +145,8 @@ export default function DataVisualizations({
 
     const status = [
       { name: "Present", value: statusCounts.Present, fill: palette.present },
-      {
-        name: "Unexcused",
-        value: statusCounts["Absent (Unexcused)"],
-        fill: palette.absent,
-      },
-      {
-        name: "Excused",
-        value: statusCounts["Absent (Excused)"],
-        fill: palette.verified,
-      },
+      { name: "Absent", value: statusCounts.Absent, fill: palette.absent },
+      { name: "Excused", value: statusCounts.Excused, fill: palette.verified },
       { name: "Late", value: statusCounts.Late, fill: palette.late },
     ];
 
@@ -178,10 +188,11 @@ export default function DataVisualizations({
         </div>
         <div className="h-[260px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={trendData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+            <LineChart data={trendData} margin={{ top: 8, right: 24, left: -12, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={palette.border} />
               <XAxis
                 dataKey="name"
+                padding={{ left: 8, right: 12 }}
                 tick={{ fill: palette.inkMuted, fontSize: 11 }}
                 stroke={palette.border}
               />

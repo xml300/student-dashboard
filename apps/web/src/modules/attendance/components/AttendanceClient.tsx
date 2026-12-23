@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import Link from "@/components/Link";
 import {
   ArrowLeft,
-  ChevronDown,
   ChevronRight,
   ClipboardCheck,
   Clock,
@@ -716,12 +715,12 @@ export default function AttendanceClient({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[240px] flex-1 sm:flex-initial">
+              <div className="min-w-[240px] flex-1 sm:flex-initial">
                 <select
                   aria-label="Select lecture session"
                   value={session.id}
                   onChange={(e) => handleSelectSession(Number(e.target.value))}
-                  className="admin-input appearance-none pr-9 cursor-pointer text-xs"
+                  className="admin-input text-xs"
                 >
                   {sessions.map((s) => {
                     const sOpen = isSessionOpen(s);
@@ -739,10 +738,6 @@ export default function AttendanceClient({
                     );
                   })}
                 </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
-                  aria-hidden="true"
-                />
               </div>
 
               <Link
@@ -754,42 +749,6 @@ export default function AttendanceClient({
               </Link>
             </div>
           </div>
-
-          {sessions.length > 1 && (
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
-              {sessions.slice(0, 8).map((s) => {
-                const selected = s.id === session.id;
-                const sOpen = isSessionOpen(s);
-                const sPresent = s.records.filter((r) => r.attendanceRecord === 1).length;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => handleSelectSession(s.id)}
-                    className={`shrink-0 inline-flex items-center gap-2 rounded-[6px] border px-3 py-1.5 text-xs font-medium ledger-motion cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                      selected
-                        ? "border-primary bg-primary-soft text-primary"
-                        : "border-border bg-surface text-muted-foreground hover:text-foreground hover:bg-surface-muted"
-                    }`}
-                  >
-                    <span className="font-mono-tabular">#{s.id}</span>
-                    <span>
-                      {new Date(s.startedAt).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </span>
-                    <span className="font-mono-tabular text-[11px] opacity-80">
-                      {sPresent}/{s.records.length}
-                    </span>
-                    {sOpen ? (
-                      <span className="h-1.5 w-1.5 rounded-full bg-status-present" aria-label="Open" />
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          )}
         </section>
       )}
 

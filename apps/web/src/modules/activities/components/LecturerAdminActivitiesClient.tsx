@@ -1,13 +1,7 @@
 import React, { useState, useMemo } from "react";
-import {
-  Activity as ActivityIcon,
-  Search,
-} from "lucide-react";
-import {
-  SectionHeader,
-  EmptyState,
-  LedgerRow,
-} from "@/components/CivicPrimitives";
+import { Activity as ActivityIcon, Search } from "lucide-react";
+import { SectionHeader, EmptyState } from "@/components/CivicPrimitives";
+import { formatLedgerDate, formatLedgerTime } from "@/utils/format";
 
 export interface ExtenActivity {
   id: number;
@@ -37,14 +31,24 @@ function getCategoryClass(category: string): string {
   return "bg-surface-muted text-muted-foreground border-border";
 }
 
-function getAccentTone(
-  category: string
-): "present" | "late" | "absent" | "verified" | "neutral" {
+function getAccentBarClass(category: string): string {
   const c = (category || "").toLowerCase();
-  if (c.includes("device")) return "verified";
-  if (c.includes("user") || c.includes("auth")) return "present";
-  if (c.includes("report")) return "late";
-  return "neutral";
+  if (c.includes("device")) return "bg-status-verified";
+  if (c.includes("user") || c.includes("auth")) return "bg-status-present";
+  if (c.includes("report")) return "bg-status-late";
+  return "bg-border-strong";
+}
+
+const UUID_RE =
+  /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
+
+function formatShortRef(value?: string | null): string {
+  if (!value) return "—";
+  return value.length > 12 ? value.slice(0, 8) : value;
+}
+
+function sanitizeDetails(text: string): string {
+  return text.replace(UUID_RE, (m) => m.slice(0, 8));
 }
 
 export default function LecturerAdminActivitiesClient({
@@ -171,7 +175,8 @@ export default function LecturerAdminActivitiesClient({
               </thead>
               <tbody className="divide-y divide-border">
                 {sortedActivities.map((activity) => {
-                  const dt = activity.timestamp ? new Date(activity.timestamp) : null;
+                  const dateVal = activity.timestamp ?? activity.createdAt;
+                  const shortRef = formatShortRef(activity.affectedItem);
                   return (
                     <tr
                       key={activity.id}
@@ -180,13 +185,16 @@ export default function LecturerAdminActivitiesClient({
                       <td className="py-3 px-5 font-medium text-foreground">
                         {activity.action}
                         {activity.affectedItem && (
-                          <div className="font-mono-tabular text-[11px] font-normal text-muted-foreground mt-0.5">
-                            {activity.affectedItem}
+                          <div
+                            title={activity.affectedItem}
+                            className="font-mono-tabular text-[11px] font-normal text-muted-foreground mt-0.5"
+                          >
+                            Ref: {shortRef}
                           </div>
                         )}
                       </td>
                       <td className="py-3 px-5 text-muted-foreground max-w-md">
-                        {activity.details}
+                        {sanitizeDetails(activity.details)}
                       </td>
                       <td className="py-3 px-5 whitespace-nowrap">
                         <span
@@ -198,19 +206,10 @@ export default function LecturerAdminActivitiesClient({
                         </span>
                       </td>
                       <td className="py-3 px-5 text-right whitespace-nowrap font-mono-tabular text-xs text-muted-foreground">
-                        {dt ? (
-                          <>
-                            <div>{dt.toLocaleDateString()}</div>
-                            <div className="opacity-75">
-                              {dt.toLocaleTimeString([], {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </div>
-                          </>
-                        ) : (
-                          "—"
-                        )}
+                        <div>{formatLedgerDate(dateVal)}</div>{" "}
+                        <div className="opacity-75">
+                          {formatLedgerTime(dateVal)} UTC
+                        </div>
                       </td>
                     </tr>
                   );
@@ -219,37 +218,54 @@ export default function LecturerAdminActivitiesClient({
             </table>
           </div>
 
-          {/* Mobile Compact LedgerRow List */}
+          {/* Mobile Stacked Cards */}
           <div className="md:hidden divide-y divide-border">
             {sortedActivities.map((activity) => {
-              const dt = activity.timestamp ? new Date(activity.timestamp) : null;
-              const meta = dt
-                ? `${dt.toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                  })} · ${dt.toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}`
-                : "—";
+              const dateVal = activity.timestamp ?? activity.createdAt;
+              const shortRef = formatShortRef(activity.affectedItem);
               return (
-                <LedgerRow
+                <div
                   key={activity.id}
-                  code={activity.affectedItem || activity.category}
-                  title={activity.action}
-                  subtitle={activity.details}
-                  meta={meta}
-                  accentTone={getAccentTone(activity.category)}
-                  rightSlot={
+                  className="relative bg-surface pl-4 pr-3.5 py-3 space-y-1.5"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`absolute left-0 top-0 bottom-0 w-[3px] ${getAccentBarClass(
+                      activity.category
+                    )}`}
+                  />
+
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-medium text-foreground leading-snug min-w-0">
+                      {activity.action}
+                    </p>
                     <span
                       className={`shrink-0 inline-flex items-center px-2 py-1 rounded-[4px] border text-[10px] font-medium leading-none ${getCategoryClass(
                         activity.category
                       )}`}
                     >
-                      {activity.category.split(" ")[0]}
+                      {activity.category}
                     </span>
-                  }
-                />
+                  </div>
+
+                  {activity.details && (
+                    <p className="text-xs text-muted-foreground leading-relaxed break-words">
+                      {sanitizeDetails(activity.details)}
+                    </p>
+                  )}
+
+                  <div className="flex items-center justify-between gap-3 pt-0.5 font-mono-tabular text-[11px] text-muted-foreground">
+                    <span
+                      title={activity.affectedItem || undefined}
+                      className="truncate min-w-0"
+                    >
+                      {shortRef !== "—" ? `Ref: ${shortRef}` : ""}
+                    </span>
+                    <span className="whitespace-nowrap shrink-0">
+                      {formatLedgerDate(dateVal)} {formatLedgerTime(dateVal)} UTC
+                    </span>
+                  </div>
+                </div>
               );
             })}
           </div>

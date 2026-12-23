@@ -146,7 +146,7 @@ export default function AdminSettingsPage() {
               Institutional Palette Reference
             </span>
             <div
-              className="flex flex-wrap items-center gap-2"
+              className="grid grid-cols-2 sm:grid-cols-4 gap-2"
               role="group"
               aria-labelledby="palette-ref-label"
             >
@@ -158,7 +158,7 @@ export default function AdminSettingsPage() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSelectedPreset(preset.name)}
-                    className={`min-h-[44px] px-3 rounded-[6px] border text-xs font-medium inline-flex items-center gap-2 ledger-motion cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    className={`min-h-[44px] px-3 rounded-[6px] border text-xs font-medium inline-flex items-center justify-center sm:justify-start gap-2 ledger-motion cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       active
                         ? "border-primary bg-primary-soft text-primary"
                         : "border-border bg-surface text-foreground hover:bg-surface-muted"
@@ -180,8 +180,8 @@ export default function AdminSettingsPage() {
             <span className="block text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground mb-2">
               Institutional Logo
             </span>
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-              <label className="min-h-[44px] inline-flex items-center gap-2 px-4 rounded-[6px] border border-dashed border-border-strong bg-surface-muted/40 hover:border-primary hover:text-primary text-xs font-medium text-foreground cursor-pointer ledger-motion focus-within:ring-2 focus-within:ring-primary">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
+              <label className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 rounded-[6px] border border-dashed border-border-strong bg-surface-muted/40 hover:border-primary hover:text-primary text-xs font-medium text-foreground cursor-pointer ledger-motion focus-within:ring-2 focus-within:ring-primary">
                 <CloudUpload className="h-4 w-4" aria-hidden="true" />
                 <span>Upload Image</span>
                 <input
@@ -225,13 +225,13 @@ export default function AdminSettingsPage() {
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-status-present"
               >
                 <CheckCircle2 className="h-4 w-4" />
-                Settings saved successfully
+                Local preview saved
               </span>
             )}
           </div>
-          <button type="submit" className="btn-primary min-h-[44px]">
+          <button type="submit" className="btn-primary min-h-[44px] w-full sm:w-auto">
             <Save className="h-4 w-4" />
-            Save Changes
+            Save Local Preview
           </button>
         </div>
       </form>

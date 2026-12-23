@@ -64,7 +64,25 @@ export default function AdminCourseAttendancePage() {
 
   if (loading) {
     return (
-      <div className="h-48 rounded-[8px] border border-border bg-surface animate-pulse" />
+      <div className="space-y-4">
+        <div className="ledger-surface p-5 space-y-3">
+          <div className="h-4 w-32 rounded-[4px] bg-surface-muted animate-pulse" />
+          <div className="h-7 w-64 rounded-[4px] bg-surface-muted animate-pulse" />
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="h-24 rounded-[8px] border border-border bg-surface animate-pulse"
+            />
+          ))}
+        </div>
+        <div className="ledger-surface p-5 space-y-3">
+          <div className="h-10 w-full rounded-[6px] bg-surface-muted animate-pulse" />
+          <div className="h-12 w-full rounded-[6px] bg-surface-muted animate-pulse" />
+          <div className="h-12 w-full rounded-[6px] bg-surface-muted animate-pulse" />
+        </div>
+      </div>
     );
   }
 

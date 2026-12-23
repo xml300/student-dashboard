@@ -4,7 +4,6 @@ import Link from "@/components/Link";
 import {
   ArrowLeft,
   CalendarDays,
-  ChevronRight,
   Clock,
   Download,
   Percent,
@@ -98,7 +97,14 @@ export default function AdminCourseSessionDetailPage() {
 
   const { session, summary } = data;
   const resolvedCourseCode = session.courseCode || courseId;
-  const pct = (summary.rate * 100).toFixed(1);
+  const rawRate =
+    summary.totalStudents > 0
+      ? summary.attendees / summary.totalStudents
+      : 0;
+  const pct = (rawRate * 100).toFixed(1);
+  const isLive = ["open", "live", "ongoing"].includes(
+    (session.status || "").toLowerCase()
+  );
 
   const handleExport = () => {
     exportToCsv({
@@ -115,45 +121,13 @@ export default function AdminCourseSessionDetailPage() {
 
   return (
     <div className="space-y-6">
-      <nav
-        aria-label="Session report breadcrumb"
-        className="flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap"
+      <Link
+        href={`/admin/courses/${encodeURIComponent(resolvedCourseCode)}`}
+        className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground ledger-motion"
       >
-        <Link
-          href="/admin/courses"
-          className="inline-flex min-h-[44px] items-center gap-1.5 hover:text-foreground ledger-motion"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Courses</span>
-        </Link>
-        <ChevronRight
-          className="h-3.5 w-3.5 text-border-strong"
-          aria-hidden="true"
-        />
-        <Link
-          href={`/admin/courses/${encodeURIComponent(resolvedCourseCode)}`}
-          className="hover:text-foreground ledger-motion font-mono-tabular"
-        >
-          {resolvedCourseCode}
-        </Link>
-        <ChevronRight
-          className="h-3.5 w-3.5 text-border-strong"
-          aria-hidden="true"
-        />
-        <Link
-          href={`/admin/courses/${encodeURIComponent(resolvedCourseCode)}/sessions`}
-          className="hover:text-foreground ledger-motion"
-        >
-          Sessions
-        </Link>
-        <ChevronRight
-          className="h-3.5 w-3.5 text-border-strong"
-          aria-hidden="true"
-        />
-        <span className="font-mono-tabular font-medium text-foreground">
-          Session #{session.id}
-        </span>
-      </nav>
+        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>Back to {resolvedCourseCode}</span>
+      </Link>
 
       <section className="ledger-surface p-5 sm:p-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-2 min-w-0">
@@ -164,7 +138,7 @@ export default function AdminCourseSessionDetailPage() {
             <StatusBadge status={session.status} size="sm" />
             <span className="font-mono-tabular text-xs text-muted-foreground">
               {formatLedgerDate(session.startedAt)} ·{" "}
-              {formatLedgerTime(session.startedAt)}
+              {formatLedgerTime(session.startedAt)} UTC
             </span>
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-tight text-foreground">
@@ -186,7 +160,7 @@ export default function AdminCourseSessionDetailPage() {
             className="btn-primary min-h-[44px]"
           >
             <Radio className="h-4 w-4" aria-hidden="true" />
-            <span>Open Roll Call</span>
+            <span>{isLive ? "Live Roll Call" : "Manage Roll Call"}</span>
           </Link>
         </div>
       </section>
@@ -201,7 +175,7 @@ export default function AdminCourseSessionDetailPage() {
           label="Attendance Rate"
           value={`${pct}%`}
           icon={<Percent className="h-4 w-4" />}
-          tone={summary.rate >= 0.75 ? "present" : "absent"}
+          tone={rawRate >= 0.75 ? "present" : "absent"}
         />
         <KpiTile
           label="Duration"
@@ -251,67 +225,107 @@ export default function AdminCourseSessionDetailPage() {
             description="Adjust the status filter or search query to see students."
           />
         ) : (
-          <div className="ledger-surface overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-surface-muted border-b border-border text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
-                  <th scope="col" className="py-3 px-4 text-left">
-                    Student
-                  </th>
-                  <th scope="col" className="py-3 px-4 text-left">
-                    Matric No
-                  </th>
-                  <th scope="col" className="py-3 px-4 text-center">
-                    Status
-                  </th>
-                  <th scope="col" className="py-3 px-4 text-right">
-                    Details
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filteredStudents.map((student) => (
-                  <tr
-                    key={student.recordId}
-                    className="hover:bg-surface-muted/50 ledger-motion"
-                  >
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-3">
-                        <AvatarMonogram
-                          name={student.username}
-                          size="sm"
-                          tone="neutral"
-                        />
-                        <span className="font-medium text-foreground">
-                          {student.username}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 font-mono-tabular text-xs text-muted-foreground">
-                      {student.matricNo}
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      <StatusBadge
-                        status={student.attended ? "present" : "absent"}
-                        size="sm"
-                      />
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      {student.studentId > 0 ? (
-                        <Link
-                          href={`/admin/courses/${encodeURIComponent(resolvedCourseCode)}/students/${student.studentId}`}
-                          className="text-xs font-medium text-primary hover:underline"
-                        >
-                          Student History
-                        </Link>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </td>
+          <div className="ledger-surface overflow-hidden">
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-surface-muted border-b border-border text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                    <th scope="col" className="py-3 px-4 text-left">
+                      Student
+                    </th>
+                    <th scope="col" className="py-3 px-4 text-left">
+                      Matric No
+                    </th>
+                    <th scope="col" className="py-3 px-4 text-center">
+                      Status
+                    </th>
+                    <th scope="col" className="py-3 px-4 text-right">
+                      Details
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredStudents.map((student) => (
+                    <tr
+                      key={student.recordId}
+                      className="hover:bg-surface-muted/50 ledger-motion"
+                    >
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-3">
+                          <AvatarMonogram
+                            name={student.username}
+                            size="sm"
+                            tone="neutral"
+                          />
+                          <span className="font-medium text-foreground">
+                            {student.username}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 font-mono-tabular text-xs text-muted-foreground">
+                        {student.matricNo}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <StatusBadge
+                          status={student.attended ? "present" : "absent"}
+                          size="sm"
+                        />
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        {student.studentId > 0 ? (
+                          <Link
+                            href={`/admin/courses/${encodeURIComponent(resolvedCourseCode)}/students/${student.studentId}`}
+                            className="text-xs font-medium text-primary hover:underline"
+                          >
+                            Student History
+                          </Link>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="md:hidden divide-y divide-border">
+              {filteredStudents.map((student) => (
+                <div key={student.recordId} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <AvatarMonogram
+                        name={student.username}
+                        size="sm"
+                        tone="neutral"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground truncate">
+                          {student.username}
+                        </p>
+                        <p className="font-mono-tabular text-xs text-muted-foreground truncate">
+                          {student.matricNo}
+                        </p>
+                      </div>
+                    </div>
+                    <StatusBadge
+                      status={student.attended ? "present" : "absent"}
+                      size="sm"
+                    />
+                  </div>
+                  {student.studentId > 0 && (
+                    <div className="flex justify-end pt-1">
+                      <Link
+                        href={`/admin/courses/${encodeURIComponent(resolvedCourseCode)}/students/${student.studentId}`}
+                        className="inline-flex min-h-[36px] items-center text-xs font-medium text-primary hover:underline"
+                      >
+                        Student History
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </section>

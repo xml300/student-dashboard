@@ -58,16 +58,51 @@ scheduleRouter.get("/", requireStudent, async (req, res) => {
   });
 });
 
+function deriveScheduleStatus(
+  startedAt: Date | null,
+  endedAt: Date | null,
+  duration: number | null,
+  explicitStatus?: string | null
+): "live" | "scheduled" | "completed" {
+  const norm = (explicitStatus ?? "").trim().toLowerCase();
+  if (norm === "live" || norm === "open" || norm === "active" || norm === "ongoing") {
+    return "live";
+  }
+  if (norm === "completed" || norm === "ended" || norm === "closed") {
+    return "completed";
+  }
+  if (norm === "scheduled" || norm === "upcoming") {
+    return "scheduled";
+  }
+  if (!startedAt) return "scheduled";
+  const nowMs = Date.now();
+  const startMs = startedAt.getTime();
+  const endMs = endedAt
+    ? endedAt.getTime()
+    : startMs + (duration && duration > 0 ? duration : 90) * 60_000;
+  if (nowMs < startMs) return "scheduled";
+  if (nowMs <= endMs) return "live";
+  return "completed";
+}
+
 // GET /api/v1/admin/schedule
 adminScheduleRouter.get("/", async (_req, res) => {
   const schedule = await getAdminScheduleApiRows();
 
   const formatted = schedule.map((event) => ({
-    ...event,
-    date: event.date?.toISOString().split("T")[0],
-    startTime: event.startTime?.toISOString().split("T")[1]?.slice(0, 5),
-    endTime: event.endTime?.toISOString().split("T")[1]?.slice(0, 5),
-    location: event.location || "",
+    id: event.id,
+    title: event.title || event.courseCode || `Session #${event.id}`,
+    courseCode: event.courseCode || "",
+    location: event.location || event.courseName || "",
+    date: event.date?.toISOString().split("T")[0] ?? "",
+    type: deriveScheduleStatus(
+      event.startTime,
+      event.endTime,
+      event.duration,
+      event.status
+    ),
+    startTime: event.startTime?.toISOString().split("T")[1]?.slice(0, 5) ?? "",
+    endTime: event.endTime?.toISOString().split("T")[1]?.slice(0, 5) ?? "",
   }));
 
   return sendSuccess(res, formatted);

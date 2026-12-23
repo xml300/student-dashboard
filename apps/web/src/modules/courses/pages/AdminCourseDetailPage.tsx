@@ -1,10 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import Link from "@/components/Link";
 import {
   ArrowLeft,
   BookOpen,
-  ChevronRight,
   Save,
   Search,
   Trash2,
@@ -49,6 +48,11 @@ export default function AdminCourseDetailPage() {
   const defaultTab = location.pathname.endsWith("/students")
     ? "students"
     : "overview";
+  const [activeTab, setActiveTab] = useState(defaultTab);
+
+  useEffect(() => {
+    setActiveTab(defaultTab);
+  }, [defaultTab, courseId]);
 
   const { data, loading, error, refetch } = useApi<AdminCourseDetailApi>(
     () =>
@@ -153,25 +157,13 @@ export default function AdminCourseDetailPage() {
 
   return (
     <div className="space-y-6">
-      <nav
-        aria-label="Course breadcrumb"
-        className="flex items-center gap-1.5 text-xs text-muted-foreground"
+      <Link
+        href="/admin/courses"
+        className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground ledger-motion"
       >
-        <Link
-          href="/admin/courses"
-          className="inline-flex min-h-[44px] items-center gap-1.5 hover:text-foreground ledger-motion"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Courses</span>
-        </Link>
-        <ChevronRight
-          className="h-3.5 w-3.5 text-border-strong"
-          aria-hidden="true"
-        />
-        <span className="font-mono-tabular font-medium text-foreground">
-          {course.code}
-        </span>
-      </nav>
+        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>Back to Courses</span>
+      </Link>
 
       <section className="ledger-surface p-5 sm:p-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-2 min-w-0">
@@ -200,24 +192,33 @@ export default function AdminCourseDetailPage() {
         </div>
       </section>
 
-      <Tabs defaultValue={defaultTab} className="w-full">
-        <TabsList className="w-full justify-start overflow-x-auto flex-nowrap">
-          <TabsTrigger value="overview" className="min-h-[44px] shrink-0">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="w-full justify-start flex-wrap sm:flex-nowrap gap-0.5 sm:gap-1">
+          <TabsTrigger
+            value="overview"
+            className="min-h-[44px] px-2.5 sm:px-3.5 text-xs sm:text-sm shrink-0"
+          >
             Overview
           </TabsTrigger>
           {adminCourseTabs.map((tab) => (
             <TabsTrigger
               key={tab.id}
               value={tab.id}
-              className="min-h-[44px] shrink-0"
+              className="min-h-[44px] px-2.5 sm:px-3.5 text-xs sm:text-sm shrink-0"
             >
               {tab.label}
             </TabsTrigger>
           ))}
-          <TabsTrigger value="students" className="min-h-[44px] shrink-0">
+          <TabsTrigger
+            value="students"
+            className="min-h-[44px] px-2.5 sm:px-3.5 text-xs sm:text-sm shrink-0"
+          >
             Students ({students.length})
           </TabsTrigger>
-          <TabsTrigger value="settings" className="min-h-[44px] shrink-0">
+          <TabsTrigger
+            value="settings"
+            className="min-h-[44px] px-2.5 sm:px-3.5 text-xs sm:text-sm shrink-0"
+          >
             Settings
           </TabsTrigger>
         </TabsList>
@@ -231,11 +232,6 @@ export default function AdminCourseDetailPage() {
             <p className="text-sm text-muted-foreground leading-relaxed max-w-3xl">
               {course.desc || "No description provided for this course."}
             </p>
-            <div className="pt-3 border-t border-border flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted-foreground font-mono-tabular">
-              <span>Enrolled: {data.enrolledCount}</span>
-              <span>Credits: {course.unit}</span>
-              <span>Semester: {course.semester}</span>
-            </div>
           </section>
 
           <Slot

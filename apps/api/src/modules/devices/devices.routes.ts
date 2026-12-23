@@ -291,12 +291,13 @@ adminDevicesRouter.get("/summary", async (req, res) => {
     AuthorizedDevices.getByUserId(user.id),
   ]);
 
-  const activeAll = allDevices.filter(
-    (d) => (d.status ?? "").toLowerCase() === "active"
-  ).length;
-  const activeMine = myDevices.filter(
-    (d) => (d.status ?? "").toLowerCase() === "active"
-  ).length;
+  const isActiveStatus = (status?: string | null) =>
+    ["active", "authorized", "online"].includes(
+      (status ?? "").trim().toLowerCase()
+    );
+
+  const activeAll = allDevices.filter((d) => isActiveStatus(d.status)).length;
+  const activeMine = myDevices.filter((d) => isActiveStatus(d.status)).length;
 
   return sendSuccess(res, {
     scope: isAdmin ? "admin" : "staff",

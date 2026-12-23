@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "@/components/Link";
 import {
   Calendar,
@@ -12,6 +12,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import type { ScheduleEvent } from "@attendiq/shared";
+import Pagination from "@/components/Pagination";
 import {
   SectionHeader,
   StatusBadge,
@@ -39,6 +40,7 @@ const MONTH_NAMES = [
   "November",
   "December",
 ];
+const AGENDA_PAGE_SIZE = 12;
 
 export default function LecturerScheduleClient({
   initialEvents,
@@ -48,8 +50,10 @@ export default function LecturerScheduleClient({
   const hasAttendance = isEnabled("attendance");
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
   const [currentMonth, setCurrentMonth] = useState(() => new Date());
+  const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
   const [filterCourse, setFilterCourse] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
 
   const courseCodes = useMemo(
     () => [
@@ -83,6 +87,20 @@ export default function LecturerScheduleClient({
     });
   }, [filteredEvents]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterCourse, searchQuery]);
+
+  const totalAgendaPages = Math.max(
+    1,
+    Math.ceil(sortedEventsForList.length / AGENDA_PAGE_SIZE)
+  );
+  const safeAgendaPage = Math.min(currentPage, totalAgendaPages);
+  const paginatedEvents = sortedEventsForList.slice(
+    (safeAgendaPage - 1) * AGENDA_PAGE_SIZE,
+    safeAgendaPage * AGENDA_PAGE_SIZE
+  );
+
   const today = new Date();
   const daysInCurrentMonth = new Date(
     currentMonth.getFullYear(),
@@ -95,11 +113,27 @@ export default function LecturerScheduleClient({
     1
   ).getDay();
 
-  const getEventsForDay = (day: number) => {
-    const dateString = `${currentMonth.getFullYear()}-${String(
+  const makeDayKey = (day: number) =>
+    `${currentMonth.getFullYear()}-${String(
       currentMonth.getMonth() + 1
     ).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+
+  const getEventsForDay = (day: number) => {
+    const dateString = makeDayKey(day);
     return filteredEvents.filter((event) => event.date === dateString);
+  };
+
+  const selectedDayEvents = useMemo(() => {
+    if (!selectedDayKey) return [];
+    return filteredEvents.filter((event) => event.date === selectedDayKey);
+  }, [filteredEvents, selectedDayKey]);
+
+  const formatTimeWindow = (event: ScheduleEvent) => {
+    if (!event.startTime && !event.endTime) return "Time TBA";
+    if (event.startTime && event.endTime) {
+      return `${event.startTime} – ${event.endTime} UTC`;
+    }
+    return `${event.startTime || event.endTime} UTC`;
   };
 
   return (
@@ -108,7 +142,6 @@ export default function LecturerScheduleClient({
         headingLevel="h1"
         bordered
         eyebrow={isAdmin ? "Campus Admin · Academic Calendar" : "Staff Portal · Teaching Timetable"}
-        folio={isAdmin ? "TERM 2026 · SCHEDULE" : "TERM 2026 · FACULTY"}
         title={isAdmin ? "Campus Master Schedule" : "My Teaching Schedule"}
         subtitle={
           isAdmin
@@ -195,148 +228,206 @@ export default function LecturerScheduleClient({
         />
       ) : viewMode === "list" ? (
         /* Agenda / List View */
-        <div className="ledger-surface divide-y divide-border overflow-hidden">
-          {sortedEventsForList.map((event) => {
-            const d = event.date ? new Date(`${event.date}T00:00:00`) : null;
-            const dateLabel =
-              d && !Number.isNaN(d.getTime())
-                ? d.toLocaleDateString("en-US", {
-                    weekday: "short",
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  })
-                : "Date TBA";
-            return (
-              <div
-                key={event.id}
-                className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-surface-muted/40 ledger-motion"
-              >
-                <div className="min-w-0 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {event.courseCode && (
-                      <span className="font-mono-tabular text-[11px] font-medium text-primary px-2 py-0.5 rounded-[4px] bg-primary-soft border border-primary/20">
-                        {event.courseCode}
+        <div className="space-y-4">
+          <div className="ledger-surface divide-y divide-border overflow-hidden">
+            {paginatedEvents.map((event) => {
+              const d = event.date ? new Date(`${event.date}T00:00:00`) : null;
+              const dateLabel =
+                d && !Number.isNaN(d.getTime())
+                  ? d.toLocaleDateString("en-US", {
+                      weekday: "short",
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                    })
+                  : "Date TBA";
+              return (
+                <div
+                  key={event.id}
+                  className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-surface-muted/40 ledger-motion"
+                >
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {event.courseCode && (
+                        <span className="font-mono-tabular text-[11px] font-medium text-primary px-2 py-0.5 rounded-[4px] bg-primary-soft border border-primary/20">
+                          {event.courseCode}
+                        </span>
+                      )}
+                      <StatusBadge status={event.type || "scheduled"} size="sm" />
+                    </div>
+                    <h2 className="font-display text-lg font-medium text-foreground truncate">
+                      {event.title}
+                    </h2>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground font-mono-tabular">
+                      <span className="inline-flex items-center gap-1.5">
+                        <CalendarDays className="h-3.5 w-3.5" />
+                        {dateLabel}
                       </span>
-                    )}
-                    <StatusBadge status={event.type || "scheduled"} size="sm" />
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5" />
+                        {formatTimeWindow(event)}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <GraduationCap className="h-3.5 w-3.5" />
+                        Session #{event.id}
+                      </span>
+                    </div>
                   </div>
-                  <h2 className="font-display text-lg font-medium text-foreground truncate">
-                    {event.title}
-                  </h2>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground font-mono-tabular">
-                    <span className="inline-flex items-center gap-1.5">
-                      <CalendarDays className="h-3.5 w-3.5" />
-                      {dateLabel}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock className="h-3.5 w-3.5" />
-                      {event.startTime || "TBA"} – {event.endTime || "TBA"}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <GraduationCap className="h-3.5 w-3.5" />
-                      Session #{event.id}
-                    </span>
-                  </div>
-                </div>
 
-                {hasAttendance && event.courseCode && (
-                  <Link
-                    href={`/admin/courses/${encodeURIComponent(event.courseCode)}/sessions/${event.id}`}
-                    className="btn-secondary min-h-[44px] self-start sm:self-center text-xs shrink-0"
-                  >
-                    View session
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        /* Month Calendar View (scrollable wrapper on narrow mobile) */
-        <div className="ledger-surface overflow-hidden">
-          <div className="px-4 sm:px-5 py-3.5 flex justify-between items-center border-b border-border bg-surface-muted/40">
-            <button
-              type="button"
-              onClick={() =>
-                setCurrentMonth(
-                  new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1)
-                )
-              }
-              className="h-11 w-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[6px] border border-border bg-surface text-foreground hover:bg-surface-muted cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              aria-label="Previous month"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <div className="flex items-center gap-3">
-              <h2 className="font-display font-medium text-lg text-foreground">
-                {MONTH_NAMES[currentMonth.getMonth()]} {currentMonth.getFullYear()}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setCurrentMonth(new Date())}
-                className="btn-secondary min-h-[44px] sm:min-h-[36px] px-2.5 text-xs hidden sm:inline-flex"
-              >
-                Today
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                setCurrentMonth(
-                  new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1)
-                )
-              }
-              className="h-11 w-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[6px] border border-border bg-surface text-foreground hover:bg-surface-muted cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              aria-label="Next month"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+                  {hasAttendance && event.courseCode && (
+                    <Link
+                      href={`/admin/courses/${encodeURIComponent(event.courseCode)}/sessions/${event.id}`}
+                      className="btn-secondary min-h-[44px] self-start sm:self-center text-xs shrink-0"
+                    >
+                      View session
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
-          <div className="overflow-x-auto">
-            <div className="min-w-[640px]">
-              <div className="grid grid-cols-7 border-b border-border bg-surface-muted">
-                {DAYS_SHORT.map((day) => (
-                  <div
-                    key={day}
-                    className="py-2 text-center text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground"
-                  >
-                    {day}
-                  </div>
-                ))}
+          {totalAgendaPages > 1 && (
+            <Pagination
+              currentPage={safeAgendaPage}
+              totalPages={totalAgendaPages}
+              onPageChange={setCurrentPage}
+            />
+          )}
+        </div>
+      ) : (
+        /* Month Calendar View */
+        <div className="space-y-4">
+          <div className="ledger-surface overflow-hidden">
+            <div className="px-4 sm:px-5 py-3.5 flex justify-between items-center border-b border-border bg-surface-muted/40">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedDayKey(null);
+                  setCurrentMonth(
+                    new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1)
+                  );
+                }}
+                className="h-11 w-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[6px] border border-border bg-surface text-foreground hover:bg-surface-muted cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                aria-label="Previous month"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <div className="flex items-center gap-3">
+                <h2 className="font-display font-medium text-lg text-foreground">
+                  {MONTH_NAMES[currentMonth.getMonth()]} {currentMonth.getFullYear()}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedDayKey(null);
+                    setCurrentMonth(new Date());
+                  }}
+                  className="btn-secondary min-h-[44px] sm:min-h-[36px] px-2.5 text-xs hidden sm:inline-flex"
+                >
+                  Today
+                </button>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedDayKey(null);
+                  setCurrentMonth(
+                    new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1)
+                  );
+                }}
+                className="h-11 w-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[6px] border border-border bg-surface text-foreground hover:bg-surface-muted cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                aria-label="Next month"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
 
-              <div className="grid grid-cols-7">
-                {Array.from({ length: firstDayOfMonth }, (_, i) => (
+            <div className="grid grid-cols-7 border-b border-border bg-surface-muted">
+              {DAYS_SHORT.map((day) => (
+                <div
+                  key={day}
+                  className="py-2 text-center text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground"
+                >
+                  {day}
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-7">
+              {Array.from({ length: firstDayOfMonth }, (_, i) => (
+                <div
+                  key={`empty-${i}`}
+                  className="min-h-[56px] md:min-h-[96px] p-1.5 md:p-2 border-r border-b border-border bg-surface-muted/30"
+                />
+              ))}
+              {Array.from({ length: daysInCurrentMonth }, (_, dayIdx) => {
+                const dayNumber = dayIdx + 1;
+                const dayKey = makeDayKey(dayNumber);
+                const eventsOnDay = getEventsForDay(dayNumber);
+                const isSelected = selectedDayKey === dayKey;
+                const isToday =
+                  dayNumber === today.getDate() &&
+                  currentMonth.getMonth() === today.getMonth() &&
+                  currentMonth.getFullYear() === today.getFullYear();
+
+                return (
                   <div
-                    key={`empty-${i}`}
-                    className="min-h-[96px] p-2 border-r border-b border-border bg-surface-muted/30"
-                  />
-                ))}
-                {Array.from({ length: daysInCurrentMonth }, (_, dayIdx) => {
-                  const dayNumber = dayIdx + 1;
-                  const eventsOnDay = getEventsForDay(dayNumber);
-                  const isToday =
-                    dayNumber === today.getDate() &&
-                    currentMonth.getMonth() === today.getMonth() &&
-                    currentMonth.getFullYear() === today.getFullYear();
-
-                  return (
-                    <div
-                      key={`day-${dayNumber}`}
-                      className="min-h-[96px] p-2 border-r border-b border-border bg-surface hover:bg-surface-muted/30 ledger-motion"
+                    key={`day-${dayNumber}`}
+                    className={`min-h-[56px] md:min-h-[96px] p-1.5 md:p-2 border-r border-b border-border ledger-motion ${
+                      isSelected
+                        ? "bg-primary-soft/45"
+                        : "bg-surface hover:bg-surface-muted/30"
+                    }`}
+                  >
+                    {/* Mobile compact clickable day button */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedDayKey(isSelected ? null : dayKey)
+                      }
+                      aria-pressed={isSelected}
+                      aria-label={`${dayKey}, ${eventsOnDay.length} sessions`}
+                      className="md:hidden w-full h-full min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-[4px] cursor-pointer"
                     >
                       <span
-                        className={`inline-flex h-6 w-6 items-center justify-center rounded-[4px] font-mono-tabular text-xs font-medium mb-1 ${
+                        className={`inline-flex h-6 w-6 items-center justify-center rounded-[4px] font-mono-tabular text-xs font-medium ${
                           isToday
                             ? "bg-primary text-primary-foreground"
-                            : "text-muted-foreground"
+                            : isSelected
+                              ? "text-primary font-semibold"
+                              : "text-foreground"
                         }`}
                       >
                         {dayNumber}
                       </span>
+                      {eventsOnDay.length > 0 && (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-mono-tabular text-primary">
+                          <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                          {eventsOnDay.length}
+                        </span>
+                      )}
+                    </button>
+
+                    {/* Desktop day cell */}
+                    <div className="hidden md:block">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          eventsOnDay.length > 0 &&
+                          setSelectedDayKey(isSelected ? null : dayKey)
+                        }
+                        className={`inline-flex h-6 w-6 items-center justify-center rounded-[4px] font-mono-tabular text-xs font-medium mb-1 ${
+                          isToday
+                            ? "bg-primary text-primary-foreground"
+                            : isSelected
+                              ? "bg-primary-soft text-primary"
+                              : "text-muted-foreground"
+                        } ${eventsOnDay.length > 0 ? "cursor-pointer hover:text-foreground" : "cursor-default"}`}
+                      >
+                        {dayNumber}
+                      </button>
                       <div className="space-y-1">
                         {eventsOnDay.slice(0, 2).map((event) =>
                           hasAttendance && event.courseCode ? (
@@ -359,17 +450,85 @@ export default function LecturerScheduleClient({
                           )
                         )}
                         {eventsOnDay.length > 2 && (
-                          <div className="text-[10px] font-mono-tabular text-muted-foreground pl-1">
-                            +{eventsOnDay.length - 2} more
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedDayKey(isSelected ? null : dayKey)
+                            }
+                            className="text-[10px] font-mono-tabular text-primary hover:underline pl-1 cursor-pointer"
+                          >
+                            {isSelected
+                              ? "Hide list"
+                              : `+${eventsOnDay.length - 2} more`}
+                          </button>
                         )}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
+
+          {selectedDayKey && (
+            <section className="ledger-surface overflow-hidden">
+              <div className="px-4 py-3 border-b border-border bg-surface-muted/50 flex items-center justify-between gap-2">
+                <h3 className="font-display text-base font-medium text-foreground">
+                  Sessions on {selectedDayKey} ({selectedDayEvents.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDayKey(null)}
+                  className="text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+              {selectedDayEvents.length === 0 ? (
+                <p className="p-4 text-xs text-muted-foreground">
+                  No lecture sessions scheduled for this date.
+                </p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {selectedDayEvents.map((event) => (
+                    <li
+                      key={event.id}
+                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {event.courseCode && (
+                            <span className="font-mono-tabular text-[11px] font-medium text-primary px-1.5 py-0.5 rounded-[4px] bg-primary-soft border border-primary/20">
+                              {event.courseCode}
+                            </span>
+                          )}
+                          <StatusBadge
+                            status={event.type || "scheduled"}
+                            size="sm"
+                          />
+                        </div>
+                        <p className="text-sm font-medium text-foreground">
+                          {event.title}
+                        </p>
+                        <p className="font-mono-tabular text-xs text-muted-foreground">
+                          {formatTimeWindow(event)} · Session #{event.id}
+                        </p>
+                      </div>
+                      {hasAttendance && event.courseCode && (
+                        <Link
+                          href={`/admin/courses/${encodeURIComponent(event.courseCode)}/sessions/${event.id}`}
+                          className="btn-secondary min-h-[40px] text-xs self-start sm:self-center shrink-0"
+                        >
+                          View session
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
         </div>
       )}
     </div>

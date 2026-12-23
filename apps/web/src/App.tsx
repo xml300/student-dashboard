@@ -1,5 +1,5 @@
-import React, { Suspense, useMemo } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import React, { Suspense, useEffect, useMemo } from "react";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { ThemeProvider } from "@/lib/theme";
 import { SlotProvider, useSlotRegistry } from "@/lib/slots";
@@ -8,11 +8,12 @@ import { ENABLED_MODULES } from "@/modules/registry.generated";
 import AuthLayout from "@/layouts/AuthLayout";
 import LoginPage from "@/pages/auth/LoginPage";
 import SignupPage from "@/pages/auth/SignupPage";
+import ForgotPasswordPage from "@/pages/auth/ForgotPasswordPage";
 import LogoutPage from "@/pages/auth/LogoutPage";
+import NotFoundPage from "@/pages/NotFoundPage";
 import {
   AdminOnlyGuard,
   AdminPortalGuard,
-  FallbackRedirect,
   RootRedirect,
   StudentPortalGuard,
 } from "@/pages/auth/RouteGuards";
@@ -32,6 +33,15 @@ function RouteFallback() {
   );
 }
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.getElementById("main-content")?.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
 function AppRoutes() {
   const { studentRoutes, adminRoutes } = useSlotRegistry();
 
@@ -44,6 +54,7 @@ function AppRoutes() {
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         </Route>
         <Route path="/logout" element={<LogoutPage />} />
 
@@ -96,7 +107,7 @@ function AppRoutes() {
           <Route path="settings" element={<AdminSettingsPage />} />
         </Route>
 
-        <Route path="*" element={<FallbackRedirect />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Suspense>
   );
@@ -118,6 +129,7 @@ export default function App() {
       <AuthProvider>
         <RuntimeSlotShell>
           <BrowserRouter>
+            <ScrollToTop />
             <AppRoutes />
           </BrowserRouter>
         </RuntimeSlotShell>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "@/components/Link";
 import {
   Search,
@@ -12,7 +12,9 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import AddDeviceModal from "./AddDeviceModal";
+import Pagination from "@/components/Pagination";
 import { api } from "@/lib/api";
+import { formatLedgerDateTime } from "@/utils/format";
 import {
   SectionHeader,
   KpiStrip,
@@ -61,7 +63,8 @@ export default function DevicesManagementClient({
   const [searchQuery, setSearchQuery] = useState("");
   const [devices, setDevices] = useState<ManagedDeviceItem[]>(initialDevices);
   const [modalOpen, setModalOpen] = useState(false);
-  const [mobileVisibleCount, setMobileVisibleCount] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 12;
 
   const counts = useMemo(() => {
     const active = devices.filter((d) =>
@@ -96,6 +99,23 @@ export default function DevicesManagementClient({
       return tabMatch && queryMatch;
     });
   }, [devices, activeTab, searchQuery]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeTab, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredDevices.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedDevices = filteredDevices.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize
+  );
+
+  const hasDistinctName = (device: ManagedDeviceItem) => {
+    const n = device.name.trim().toLowerCase();
+    const t = device.type.trim().toLowerCase();
+    return Boolean(n && n !== t);
+  };
 
   const handleAddDevice = async (device: {
     deviceName: string;
@@ -182,23 +202,30 @@ export default function DevicesManagementClient({
           aria-label="Filter devices by status"
           className="w-full grid grid-cols-2 sm:w-auto sm:inline-flex items-center p-1 rounded-[6px] bg-surface-muted border border-border gap-0.5 sm:gap-0"
         >
-          {(["all", "active", "inactive", "revoked"] as const).map((tab) => {
-            const active = activeTab === tab;
+          {(
+            [
+              { id: "all", label: "All" },
+              { id: "active", label: "Active" },
+              { id: "inactive", label: "Inactive" },
+              { id: "revoked", label: "Revoked" },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.id;
             return (
               <button
-                key={tab}
+                key={tab.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setActiveTab(tab)}
-                className={`min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-3 text-xs font-medium rounded-[4px] capitalize ledger-motion cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                onClick={() => setActiveTab(tab.id)}
+                className={`min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-3 text-xs font-medium rounded-[4px] ledger-motion cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   active
                     ? "bg-surface text-foreground border border-border"
                     : "text-muted-foreground hover:text-foreground border border-transparent"
                 }`}
               >
-                <span>{tab}</span>
+                <span>{tab.label}</span>
                 <span className="font-mono-tabular text-[11px] text-muted-foreground">
-                  {counts[tab]}
+                  ({counts[tab.id]})
                 </span>
               </button>
             );
@@ -257,10 +284,11 @@ export default function DevicesManagementClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filteredDevices.map((device) => {
+                {paginatedDevices.map((device) => {
                   const isAuth = ["active", "authorized", "online"].includes(
                     normStatus(device.status)
                   );
+                  const showSubtitle = hasDistinctName(device);
                   return (
                     <tr key={device.uuid} className="hover:bg-surface-muted/40 ledger-motion">
                       <td className="py-2.5 px-4">
@@ -269,14 +297,21 @@ export default function DevicesManagementClient({
                             {getDeviceIcon(device.type)}
                           </span>
                           <div className="leading-tight">
-                            <div className="font-medium text-foreground text-sm">{device.name}</div>
-                            <div className="font-mono-tabular text-[11px] text-muted-foreground">
-                              {device.type}
+                            <div className="font-medium text-foreground text-sm">
+                              {device.name || device.type}
                             </div>
+                            {showSubtitle && (
+                              <div className="font-mono-tabular text-[11px] text-muted-foreground">
+                                {device.type}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
-                      <td className="py-2.5 px-4 font-mono-tabular text-xs text-muted-foreground max-w-[200px] truncate">
+                      <td
+                        title={device.uuid}
+                        className="py-2.5 px-4 font-mono-tabular text-xs text-muted-foreground max-w-[160px] truncate"
+                      >
                         {device.uuid}
                       </td>
                       <td className="py-2.5 px-4 font-medium text-foreground text-sm">
@@ -296,15 +331,7 @@ export default function DevicesManagementClient({
                         )}
                       </td>
                       <td className="py-2.5 px-4 font-mono-tabular text-xs text-muted-foreground whitespace-nowrap">
-                        {device.updatedAt
-                          ? new Date(device.updatedAt).toLocaleString("en-US", {
-                              year: "numeric",
-                              month: "short",
-                              day: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })
-                          : "—"}
+                        {formatLedgerDateTime(device.updatedAt)}
                       </td>
                       <td className="py-2.5 px-4 text-right">
                         <Link
@@ -324,7 +351,7 @@ export default function DevicesManagementClient({
 
           {/* Mobile Stacked Cards */}
           <div className="md:hidden divide-y divide-border">
-            {filteredDevices.slice(0, mobileVisibleCount).map((device) => (
+            {paginatedDevices.map((device) => (
               <div key={device.uuid} className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -333,7 +360,7 @@ export default function DevicesManagementClient({
                     </span>
                     <div className="min-w-0">
                       <h2 className="text-sm font-medium text-foreground truncate">
-                        {device.name}
+                        {device.name || device.type}
                       </h2>
                       <p className="font-mono-tabular text-[11px] text-muted-foreground truncate">
                         {device.owner} · {device.ownerRole}
@@ -344,15 +371,8 @@ export default function DevicesManagementClient({
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-border text-xs">
-                  <span className="font-mono-tabular text-muted-foreground truncate max-w-[60%]">
-                    {device.updatedAt
-                      ? new Date(device.updatedAt).toLocaleString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })
-                      : device.type}
+                  <span className="font-mono-tabular text-muted-foreground truncate max-w-[65%]">
+                    {formatLedgerDateTime(device.updatedAt)}
                   </span>
                   <Link
                     href={`/admin/devices/${encodeURIComponent(device.uuid)}`}
@@ -364,33 +384,17 @@ export default function DevicesManagementClient({
                 </div>
               </div>
             ))}
-
-            {filteredDevices.length > 10 && (
-              <div className="p-3 bg-surface-muted/40 flex items-center justify-center">
-                {mobileVisibleCount < filteredDevices.length ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setMobileVisibleCount((prev) =>
-                        Math.min(prev + 10, filteredDevices.length)
-                      )
-                    }
-                    className="btn-secondary w-full min-h-[44px] justify-center text-xs"
-                  >
-                    Show more ({filteredDevices.length - mobileVisibleCount} remaining)
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setMobileVisibleCount(10)}
-                    className="btn-secondary w-full min-h-[44px] justify-center text-xs"
-                  >
-                    Show first 10
-                  </button>
-                )}
-              </div>
-            )}
           </div>
+
+          {totalPages > 1 && (
+            <div className="p-3 sm:px-4 border-t border-border bg-surface-muted/30">
+              <Pagination
+                currentPage={safePage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+              />
+            </div>
+          )}
         </div>
       )}
 

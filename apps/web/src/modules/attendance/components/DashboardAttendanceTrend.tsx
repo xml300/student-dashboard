@@ -147,8 +147,8 @@ const DashboardAttendanceTrend: React.FC<DashboardAttendanceTrendProps> = ({
   );
 
   return (
-    <div className="w-full h-full">
-      <ResponsiveContainer width="100%" height="100%">
+    <div className="w-full h-full min-h-[240px]">
+      <ResponsiveContainer width="100%" height="100%" minHeight={240}>
         <AreaChart
           data={data}
           margin={{ top: 14, right: 28, left: -12, bottom: 4 }}

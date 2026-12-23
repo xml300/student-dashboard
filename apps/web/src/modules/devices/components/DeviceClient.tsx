@@ -1,8 +1,6 @@
 import { useState } from "react";
-import Link from "@/components/Link";
 import { useNavigate } from "react-router-dom";
 import {
-  ArrowLeft,
   BadgeCheck,
   Check,
   Clipboard,
@@ -133,24 +131,14 @@ export default function DeviceClient({ initialDevice }: DeviceClientProps) {
     device?.type?.toLowerCase() === "laptop" ? Laptop : Smartphone;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      <div>
-        <Link
-          href="/dashboard"
-          className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground ledger-motion mb-1"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Back to Dashboard</span>
-        </Link>
-
-        <SectionHeader
-          eyebrow="Verification"
-          title="Authorized Device"
-          subtitle="Manage the single hardware device bound to your student account for classroom Bluetooth check-ins."
-          headingLevel="h1"
-          bordered
-        />
-      </div>
+    <div className="max-w-3xl space-y-6 pb-4 md:pb-0">
+      <SectionHeader
+        eyebrow="Verification"
+        title="Authorized Device"
+        subtitle="Manage the single hardware device bound to your student account for classroom Bluetooth check-ins."
+        headingLevel="h1"
+        bordered
+      />
 
       {statusMessage && (
         <div

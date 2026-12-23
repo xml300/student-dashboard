@@ -329,7 +329,7 @@ export async function getCampusAdminData() {
         COALESCE(d.device_count, 0)::int AS device_count
       FROM ${users} u
       LEFT JOIN (
-        SELECT user_id, count(id)::int AS device_count
+        SELECT user_id, count(uuid)::int AS device_count
         FROM ${authorizedDevices}
         GROUP BY user_id
       ) d ON d.user_id = u.id

@@ -143,7 +143,13 @@ export default function LecturerReportContainer({
 
       let statusMatch = true;
       if (filters.statuses && filters.statuses.length > 0) {
-        statusMatch = filters.statuses.includes(record.status);
+        const recStatus = (record.status || "").toLowerCase();
+        statusMatch = filters.statuses.some((f) => {
+          const target = f.toLowerCase();
+          if (target === "absent") return recStatus.includes("absent");
+          if (target === "excused") return recStatus.includes("excused");
+          return recStatus === target;
+        });
       }
 
       return dateMatch && studentMatch && statusMatch;

@@ -10,7 +10,16 @@ import {
   Loader2,
 } from "lucide-react";
 import { UserRole } from "@attendiq/shared";
+import Link from "@/components/Link";
 import { useAuth } from "@/lib/auth";
+
+interface LoginFieldErrors {
+  identifier?: string;
+  password?: string;
+}
+
+const FALLBACK_LOGIN_ERROR =
+  "That matriculation number/username and password don't match.";
 
 export default function LoginForm() {
   const [identifier, setIdentifier] = useState("");
@@ -18,12 +27,29 @@ export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const navigate = useNavigate();
   const { login } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+
+    const nextErrors: LoginFieldErrors = {};
+    if (!identifier.trim()) {
+      nextErrors.identifier =
+        "Please enter your matriculation number or username.";
+    }
+    if (!password) {
+      nextErrors.password = "Please enter your password.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      return;
+    }
+
+    setFieldErrors({});
     setIsLoading(true);
 
     try {
@@ -34,18 +60,19 @@ export default function LoginForm() {
         navigate("/dashboard", { replace: true });
       }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Invalid matriculation number, username, or password."
-      );
+      const rawMessage = err instanceof Error ? err.message.trim() : "";
+      if (!rawMessage || rawMessage.toLowerCase() === "invalid credentials") {
+        setError(FALLBACK_LOGIN_ERROR);
+      } else {
+        setError(rawMessage);
+      }
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form onSubmit={handleSubmit} noValidate className="space-y-5">
       {error && (
         <div
           role="alert"
@@ -77,21 +104,50 @@ export default function LoginForm() {
             autoComplete="username"
             required
             disabled={isLoading}
-            placeholder="e.g. RUN/CMP/22/10790 or admin"
+            placeholder="e.g. RUN/CMP/22/10790"
             value={identifier}
-            onChange={(e) => setIdentifier(e.target.value)}
-            className="admin-input pl-10 font-sans placeholder:font-sans text-sm disabled:opacity-60"
+            onChange={(e) => {
+              setIdentifier(e.target.value);
+              if (fieldErrors.identifier) {
+                setFieldErrors((prev) => ({ ...prev, identifier: undefined }));
+              }
+            }}
+            aria-invalid={Boolean(fieldErrors.identifier)}
+            aria-describedby={
+              fieldErrors.identifier ? "login-identifier-error" : undefined
+            }
+            className={`admin-input pl-10 font-sans placeholder:font-sans text-sm disabled:opacity-60 ${
+              fieldErrors.identifier
+                ? "border-status-absent focus:border-status-absent"
+                : ""
+            }`}
           />
         </div>
+        {fieldErrors.identifier && (
+          <p
+            id="login-identifier-error"
+            className="text-xs text-status-absent"
+          >
+            {fieldErrors.identifier}
+          </p>
+        )}
       </div>
 
       <div className="space-y-1.5">
-        <label
-          htmlFor="password"
-          className="block text-sm font-medium text-foreground"
-        >
-          Password
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor="password"
+            className="block text-sm font-medium text-foreground"
+          >
+            Password
+          </label>
+          <Link
+            href="/forgot-password"
+            className="text-xs font-medium text-primary hover:underline underline-offset-4 py-1 px-1 -mr-1 rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            Forgot password?
+          </Link>
+        </div>
         <div className="relative">
           <span
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
@@ -108,8 +164,21 @@ export default function LoginForm() {
             disabled={isLoading}
             placeholder="Enter your password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="admin-input pl-10 pr-12 disabled:opacity-60"
+            onChange={(e) => {
+              setPassword(e.target.value);
+              if (fieldErrors.password) {
+                setFieldErrors((prev) => ({ ...prev, password: undefined }));
+              }
+            }}
+            aria-invalid={Boolean(fieldErrors.password)}
+            aria-describedby={
+              fieldErrors.password ? "login-password-error" : undefined
+            }
+            className={`admin-input pl-10 pr-12 disabled:opacity-60 ${
+              fieldErrors.password
+                ? "border-status-absent focus:border-status-absent"
+                : ""
+            }`}
           />
           <button
             type="button"
@@ -124,9 +193,18 @@ export default function LoginForm() {
             )}
           </button>
         </div>
+        {fieldErrors.password && (
+          <p id="login-password-error" className="text-xs text-status-absent">
+            {fieldErrors.password}
+          </p>
+        )}
       </div>
 
-      <button type="submit" disabled={isLoading} className="btn-primary w-full">
+      <button
+        type="submit"
+        disabled={isLoading}
+        className="btn-primary w-full focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
+      >
         {isLoading ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

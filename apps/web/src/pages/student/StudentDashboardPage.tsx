@@ -19,13 +19,12 @@ export default function StudentDashboardPage() {
       <SectionHeader
         headingLevel="h1"
         bordered
-        eyebrow="Student Portal"
-        folio={`TERM ${new Date().getFullYear()}`}
+        eyebrow="Student Overview"
         title={`Welcome back, ${user?.name || "Student"}`}
         subtitle={
           user?.matricNo
             ? `Matriculation No. ${user.matricNo}`
-            : "Your student portal is active."
+            : "Your student account is active."
         }
       />
 

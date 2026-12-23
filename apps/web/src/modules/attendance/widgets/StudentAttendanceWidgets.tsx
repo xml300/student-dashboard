@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  ArrowUpRight,
   BarChart3,
   CalendarDays,
   CheckCircle2,
@@ -8,6 +9,7 @@ import {
 } from "lucide-react";
 import Link from "@/components/Link";
 import { useApi } from "@/hooks/useApi";
+import { useSlotRegistry } from "@/hooks/useSlots";
 import {
   deriveSessionStatus,
   formatDuration,
@@ -18,18 +20,18 @@ import {
   ComplianceBar,
   EmptyState,
   KpiTile,
-  SessionStrip,
   StatusBadge,
-  type SessionStripCell,
 } from "@/components/CivicPrimitives";
 import { fetchAttendanceCached } from "@/modules/attendance/utils/cache";
 
 interface StudentAttendanceDashboard {
   attendanceRows: Array<{
+    id?: number;
     sessionId: number | null;
     record: number;
     courseCode?: string | null;
     startedAt?: string | null;
+    recordedAt?: string | null;
   }>;
   sessions: Array<{
     id: number;
@@ -65,14 +67,28 @@ interface StudentCourseAttendanceDetail {
   }>;
 }
 
+function KpiTileSkeleton() {
+  return (
+    <div className="border-border p-3 sm:p-4 lg:p-5 space-y-2.5">
+      <div className="h-3.5 w-24 rounded-[4px] bg-surface-muted animate-pulse" />
+      <div className="h-8 w-16 rounded-[4px] bg-surface-muted animate-pulse" />
+      <div className="h-3 w-28 rounded-[4px] bg-surface-muted animate-pulse" />
+    </div>
+  );
+}
+
 export function StudentAttendanceKpiWidget() {
-  const { data } = useApi<StudentAttendanceDashboard>(
+  const { data, loading } = useApi<StudentAttendanceDashboard>(
     () =>
       fetchAttendanceCached<StudentAttendanceDashboard>(
         "attendance/student/dashboard"
       ),
     []
   );
+
+  if (loading) {
+    return <KpiTileSkeleton />;
+  }
 
   const total = data?.attendanceRows.length ?? 0;
   const attended =
@@ -85,11 +101,13 @@ export function StudentAttendanceKpiWidget() {
       value={rate !== null ? `${rate}%` : "—"}
       delta={total > 0 ? `${attended}/${total} sessions` : undefined}
       context={
-        rate === null
-          ? "No recorded sessions yet"
-          : rate >= 75
-            ? "Meets 75% threshold"
-            : "Below 75% threshold"
+        !data
+          ? "Unavailable"
+          : rate === null
+            ? "No recorded sessions yet"
+            : rate >= 75
+              ? "Meets 75% threshold"
+              : "Below 75% threshold"
       }
       tone={
         rate === null
@@ -160,6 +178,10 @@ export function StudentAttendanceHeroWidget() {
 }
 
 export function StudentRecentAttendanceWidget() {
+  const { isEnabled } = useSlotRegistry();
+  const hasActivities = isEnabled("activities");
+  const hasSchedule = isEnabled("schedule");
+
   const { data, loading } = useApi<StudentAttendanceDashboard>(
     () =>
       fetchAttendanceCached<StudentAttendanceDashboard>(
@@ -171,6 +193,11 @@ export function StudentRecentAttendanceWidget() {
   if (loading || !data) return null;
 
   const recent = data.attendanceRows.slice(0, 6);
+  const viewAllHref = hasActivities
+    ? "/activities"
+    : hasSchedule
+      ? "/schedule"
+      : null;
 
   return (
     <section className="ledger-surface overflow-hidden">
@@ -183,9 +210,20 @@ export function StudentRecentAttendanceWidget() {
             Your latest verified lecture check-ins.
           </p>
         </div>
-        <span className="font-mono-tabular text-xs text-muted-foreground">
-          {data.attendanceRows.length} total
-        </span>
+        <div className="flex items-center gap-3 shrink-0">
+          <span className="font-mono-tabular text-xs text-muted-foreground whitespace-nowrap">
+            {data.attendanceRows.length} total
+          </span>
+          {viewAllHref && (
+            <Link
+              href={viewAllHref}
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline whitespace-nowrap shrink-0"
+            >
+              <span>View all</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          )}
+        </div>
       </div>
 
       {recent.length === 0 ? (
@@ -225,13 +263,18 @@ export function StudentRecentAttendanceWidget() {
 }
 
 export function StudentProfileAttendanceStat() {
-  const { data } = useApi<StudentAttendanceDashboard>(
+  const { data, loading } = useApi<StudentAttendanceDashboard>(
     () =>
       fetchAttendanceCached<StudentAttendanceDashboard>(
         "attendance/student/dashboard"
       ),
     []
   );
+
+  if (loading) {
+    return <KpiTileSkeleton />;
+  }
+
   const total = data?.attendanceRows.length ?? 0;
   const attended =
     data?.attendanceRows.filter((r) => r.record === 1).length ?? 0;
@@ -279,54 +322,39 @@ export function StudentCourseAttendanceMeta({
 
   let attended = 0;
   let totalRecords = 0;
-  const cells: SessionStripCell[] = courseSessions.slice(-12).map((s) => {
+  for (const s of courseSessions) {
     const rec = recordBySession.get(s.id);
     if (rec !== undefined) {
       totalRecords += 1;
       if (rec === 1) attended += 1;
     }
-    const st = deriveSessionStatus(
-      s.startedAt,
-      s.endedAt,
-      s.duration,
-      s.status,
-      nowMs
-    );
-    return {
-      id: String(s.id),
-      status:
-        rec === 1
-          ? "present"
-          : rec === 0 && st === "completed"
-            ? "absent"
-            : "upcoming",
-      label: formatLedgerDate(s.startedAt),
-    };
-  });
+  }
 
   const pct = totalRecords > 0 ? Math.round((attended / totalRecords) * 100) : 0;
 
+  if (totalRecords === 0 && !liveSession) return null;
+
   return (
-    <div className="space-y-2.5 pt-2">
+    <div className="space-y-2 pt-1 w-full">
       {totalRecords > 0 && (
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-xs font-mono-tabular">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-3 text-xs font-mono-tabular">
             <span className="text-muted-foreground">Attendance</span>
-            <span className="font-medium text-foreground">
+            <span className="font-medium text-foreground whitespace-nowrap">
               {pct}% ({attended}/{totalRecords})
             </span>
           </div>
           <ComplianceBar value={pct} size="sm" />
         </div>
       )}
-      {cells.length > 0 && <SessionStrip cells={cells} maxCells={12} />}
       {liveSession && (
         <Link
           href={`/attendance/${liveSession.id}`}
-          className="btn-primary inline-flex min-h-[38px] items-center gap-1.5 text-xs"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline underline-offset-4 py-1"
         >
-          <Radio className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Check In Live</span>
+          <Radio className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Live session · Check in</span>
+          <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
         </Link>
       )}
     </div>
@@ -363,30 +391,32 @@ export function StudentCourseCheckInAction({ courseId }: { courseId: string }) {
 }
 
 export function StudentCourseAttendanceKpi({ courseId }: { courseId: string }) {
-  const { data } = useApi<StudentCourseAttendanceDetail>(
+  const { data, loading } = useApi<StudentAttendanceDashboard>(
     () =>
-      fetchAttendanceCached<StudentCourseAttendanceDetail>(
-        `attendance/student/courses/${encodeURIComponent(courseId)}`
+      fetchAttendanceCached<StudentAttendanceDashboard>(
+        "attendance/student/courses/summary"
       ),
-    [courseId]
+    []
   );
 
-  const total = data?.attendance.length ?? 0;
-  const attended = data?.attendance.filter((a) => a.record === 1).length ?? 0;
-  const pct =
-    data?.overview?.attendanceRate !== undefined
-      ? Math.round(Number(data.overview.attendanceRate))
-      : total > 0
-        ? Math.round((attended / total) * 100)
-        : 0;
+  if (loading) {
+    return <KpiTileSkeleton />;
+  }
+
+  const rows = (data?.attendanceRows ?? []).filter(
+    (r) => r.courseCode === courseId
+  );
+  const total = rows.length;
+  const attended = rows.filter((a) => a.record === 1).length;
+  const pct = total > 0 ? Math.round((attended / total) * 100) : null;
 
   return (
     <KpiTile
       label="Your Attendance"
-      value={data ? `${pct}%` : "—"}
-      delta={data ? `${attended}/${total}` : undefined}
+      value={pct !== null ? `${pct}%` : "—"}
+      delta={total > 0 ? `${attended}/${total}` : undefined}
       tone={
-        total === 0
+        pct === null
           ? "default"
           : pct >= 75
             ? "present"
@@ -395,11 +425,13 @@ export function StudentCourseAttendanceKpi({ courseId }: { courseId: string }) {
               : "absent"
       }
       context={
-        total === 0
-          ? "No recorded sessions yet"
-          : pct >= 75
-            ? "Meets 75% threshold"
-            : "Below 75% threshold"
+        !data
+          ? "Unavailable"
+          : total === 0
+            ? "No recorded sessions yet"
+            : pct !== null && pct >= 75
+              ? "Meets 75% threshold"
+              : "Below 75% threshold"
       }
       icon={<BarChart3 className="h-4 w-4" />}
     />
@@ -407,21 +439,35 @@ export function StudentCourseAttendanceKpi({ courseId }: { courseId: string }) {
 }
 
 export function StudentCourseAttendanceTab({ courseId }: { courseId: string }) {
-  const { data, loading } = useApi<StudentCourseAttendanceDetail>(
+  const { data, loading, error } = useApi<StudentAttendanceDashboard>(
     () =>
-      fetchAttendanceCached<StudentCourseAttendanceDetail>(
-        `attendance/student/courses/${encodeURIComponent(courseId)}`
+      fetchAttendanceCached<StudentAttendanceDashboard>(
+        "attendance/student/courses/summary"
       ),
-    [courseId]
+    []
   );
 
   if (loading) {
     return (
-      <div className="h-32 rounded-[8px] border border-border bg-surface animate-pulse" />
+      <div className="ledger-surface p-5 space-y-3">
+        <div className="h-5 w-40 rounded-[4px] bg-surface-muted animate-pulse" />
+        <div className="h-12 rounded-[6px] bg-surface-muted animate-pulse" />
+        <div className="h-12 rounded-[6px] bg-surface-muted animate-pulse" />
+      </div>
     );
   }
 
-  const records = data?.attendance ?? [];
+  if (error || !data) {
+    return (
+      <EmptyState
+        icon={<ClipboardCheck className="h-5 w-5" />}
+        title="Unable to load attendance history"
+        description={error || "Please try refreshing the page."}
+      />
+    );
+  }
+
+  const records = data.attendanceRows.filter((r) => r.courseCode === courseId);
   if (records.length === 0) {
     return (
       <EmptyState
@@ -443,26 +489,33 @@ export function StudentCourseAttendanceTab({ courseId }: { courseId: string }) {
         </span>
       </div>
       <ul className="divide-y divide-border">
-        {records.map((rec) => (
-          <li
-            key={rec.recordId}
-            className="px-5 py-3.5 flex items-center justify-between gap-3"
-          >
-            <div className="space-y-0.5">
-              <p className="font-mono-tabular text-xs font-medium text-foreground">
-                Session #{rec.sessionId ?? "—"}
-              </p>
-              <p className="font-mono-tabular text-xs text-muted-foreground">
-                {formatLedgerDate(rec.sessionCreatedAt || rec.recordedAt)} ·{" "}
-                {formatLedgerTime(rec.recordedAt || rec.sessionCreatedAt)}
-              </p>
-            </div>
-            <StatusBadge
-              status={rec.record === 1 ? "present" : "absent"}
-              size="sm"
-            />
-          </li>
-        ))}
+        {records.map((rec, idx) => {
+          const status =
+            rec.record === 1
+              ? "present"
+              : rec.record === 3
+                ? "late"
+                : rec.record === 2
+                  ? "excused"
+                  : "absent";
+          return (
+            <li
+              key={rec.id ?? `${rec.sessionId ?? "row"}-${idx}`}
+              className="px-5 py-3.5 flex items-center justify-between gap-3"
+            >
+              <div className="space-y-0.5">
+                <p className="font-mono-tabular text-xs font-medium text-foreground">
+                  Session #{rec.sessionId ?? "—"}
+                </p>
+                <p className="font-mono-tabular text-xs text-muted-foreground">
+                  {formatLedgerDate(rec.startedAt || rec.recordedAt)} ·{" "}
+                  {formatLedgerTime(rec.recordedAt || rec.startedAt)} UTC
+                </p>
+              </div>
+              <StatusBadge status={status} size="sm" />
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -479,7 +532,11 @@ export function StudentCourseSessionsTab({ courseId }: { courseId: string }) {
 
   if (loading) {
     return (
-      <div className="h-32 rounded-[8px] border border-border bg-surface animate-pulse" />
+      <div className="ledger-surface p-5 space-y-3">
+        <div className="h-5 w-40 rounded-[4px] bg-surface-muted animate-pulse" />
+        <div className="h-12 rounded-[6px] bg-surface-muted animate-pulse" />
+        <div className="h-12 rounded-[6px] bg-surface-muted animate-pulse" />
+      </div>
     );
   }
 
@@ -529,7 +586,7 @@ export function StudentCourseSessionsTab({ courseId }: { courseId: string }) {
                 </div>
                 <p className="font-mono-tabular text-xs text-muted-foreground">
                   {formatLedgerDate(session.startedAt)} ·{" "}
-                  {formatLedgerTime(session.startedAt)} ·{" "}
+                  {formatLedgerTime(session.startedAt)} UTC ·{" "}
                   {formatDuration(session.duration)}
                 </p>
               </div>

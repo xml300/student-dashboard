@@ -23,6 +23,9 @@ export interface DashboardAttendanceTrendLoaderProps {
   subtitle?: string;
   emptyTitle?: string;
   emptyDescription?: string;
+  externalLoading?: boolean;
+  externalError?: string | null;
+  onRetry?: () => void;
 }
 
 const DashboardAttendanceTrendLoader: React.FC<
@@ -34,6 +37,9 @@ const DashboardAttendanceTrendLoader: React.FC<
   subtitle = "Session attendance rate measured against the 75% threshold",
   emptyTitle = "No trend records yet",
   emptyDescription,
+  externalLoading = false,
+  externalError = null,
+  onRetry,
 }) => {
   const uid = useId();
   const hasServerData = initialDataByRange !== undefined;
@@ -48,14 +54,19 @@ const DashboardAttendanceTrendLoader: React.FC<
     return defaultRange;
   });
   const [fetchedData, setFetchedData] = useState<AttendanceTrendPoint[]>([]);
-  const [loading, setLoading] = useState(!hasServerData);
+  const [loading, setLoading] = useState(!hasServerData && !externalLoading);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (hasServerData) return;
+    if (hasServerData || externalLoading || externalError) {
+      setLoading(false);
+      return;
+    }
 
     let active = true;
     async function fetchTrend() {
       setLoading(true);
+      setFetchError(null);
       try {
         const data = await api.get<AttendanceTrendPoint[]>(
           `/admin/attendance/trend?range=${range}`
@@ -63,7 +74,12 @@ const DashboardAttendanceTrendLoader: React.FC<
         if (active) setFetchedData(Array.isArray(data) ? data : []);
       } catch (e) {
         logger.error("Failed to fetch attendance trend", { err: e, range });
-        if (active) setFetchedData([]);
+        if (active) {
+          setFetchedData([]);
+          setFetchError(
+            e instanceof Error ? e.message : "Failed to load trend data."
+          );
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -72,7 +88,10 @@ const DashboardAttendanceTrendLoader: React.FC<
     return () => {
       active = false;
     };
-  }, [hasServerData, range]);
+  }, [hasServerData, externalLoading, externalError, range]);
+
+  const isLoading = externalLoading || loading;
+  const activeError = externalError || fetchError;
 
   const trendData = hasServerData
     ? initialDataByRange?.[range] ?? []
@@ -126,15 +145,34 @@ const DashboardAttendanceTrendLoader: React.FC<
         id={panelId}
         role="tabpanel"
         aria-labelledby={activeTabId}
-        className="flex-1 min-h-[240px] sm:min-h-[280px] w-full"
+        className="h-[260px] sm:h-[280px] w-full"
       >
-        {loading ? (
+        {isLoading ? (
           <div className="h-full w-full flex flex-col items-center justify-center gap-2 rounded-[6px] bg-surface-muted/40">
             <div className="h-5 w-5 rounded-full border-2 border-primary border-t-transparent animate-spin" />
             <span className="font-mono-tabular text-xs text-muted-foreground">
               Loading trend ledger...
             </span>
           </div>
+        ) : activeError ? (
+          <EmptyState
+            compact
+            icon={<TrendingUp />}
+            title="Unable to load attendance trend"
+            description={activeError}
+            action={
+              onRetry ? (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="btn-secondary min-h-[40px] text-xs"
+                >
+                  Retry
+                </button>
+              ) : undefined
+            }
+            className="h-full border-0 bg-surface-muted/50"
+          />
         ) : trendData.length === 0 ? (
           <EmptyState
             compact

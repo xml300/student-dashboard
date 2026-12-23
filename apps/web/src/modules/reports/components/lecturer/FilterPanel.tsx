@@ -27,8 +27,8 @@ interface FilterPanelProps {
 
 const STATUS_OPTIONS = [
   { id: "present", label: "Present" },
-  { id: "absent-unexcused", label: "Absent (Unexcused)" },
-  { id: "absent-excused", label: "Absent (Excused)" },
+  { id: "absent", label: "Absent" },
+  { id: "excused", label: "Excused" },
   { id: "late", label: "Late" },
 ];
 

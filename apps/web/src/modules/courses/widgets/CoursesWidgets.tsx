@@ -40,17 +40,28 @@ interface AdminCoursesOverview {
 }
 
 export function StudentCoursesKpiWidget() {
-  const { data } = useApi<StudentCoursesSummary>(
+  const { data, loading } = useApi<StudentCoursesSummary>(
     () => api.get<StudentCoursesSummary>("courses/student/summary"),
     []
   );
+
+  if (loading) {
+    return (
+      <div className="border-border p-3 sm:p-4 lg:p-5 space-y-2.5">
+        <div className="h-3.5 w-24 rounded-[4px] bg-surface-muted animate-pulse" />
+        <div className="h-8 w-14 rounded-[4px] bg-surface-muted animate-pulse" />
+        <div className="h-3 w-28 rounded-[4px] bg-surface-muted animate-pulse" />
+      </div>
+    );
+  }
+
   const count = data?.enrolledCourses.length ?? 0;
 
   return (
     <KpiTile
       label="Enrolled Courses"
       value={data ? count : "—"}
-      context="Current term enrollments"
+      context={data ? "Current term enrollments" : "Unavailable"}
       icon={<BookOpen className="h-4 w-4" />}
       href="/courses"
     />
@@ -84,7 +95,7 @@ export function StudentDashboardCoursesSection() {
         </div>
         <Link
           href="/courses"
-          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline whitespace-nowrap shrink-0"
         >
           <span>View all</span>
           <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -121,10 +132,12 @@ export function StudentDashboardCoursesSection() {
                   {course.name}
                 </Link>
               </div>
-              <Slot
-                name="courses.student.cardMeta"
-                context={{ courseId: course.code, courseStatus: course.status }}
-              />
+              <div className="w-full sm:w-56 shrink-0">
+                <Slot
+                  name="courses.student.cardMeta"
+                  context={{ courseId: course.code, courseStatus: course.status }}
+                />
+              </div>
             </li>
           ))}
         </ul>
@@ -134,10 +147,20 @@ export function StudentDashboardCoursesSection() {
 }
 
 export function StudentProfileCoursesStat() {
-  const { data } = useApi<StudentCoursesSummary>(
+  const { data, loading } = useApi<StudentCoursesSummary>(
     () => api.get<StudentCoursesSummary>("courses/student/summary"),
     []
   );
+
+  if (loading) {
+    return (
+      <div className="border-border p-3 sm:p-4 lg:p-5 space-y-2.5">
+        <div className="h-3.5 w-24 rounded-[4px] bg-surface-muted animate-pulse" />
+        <div className="h-8 w-14 rounded-[4px] bg-surface-muted animate-pulse" />
+      </div>
+    );
+  }
+
   return (
     <KpiTile
       label="Enrolled Courses"
@@ -149,10 +172,21 @@ export function StudentProfileCoursesStat() {
 }
 
 export function AdminOverviewCoursesKpi({ isAdmin }: { isAdmin: boolean }) {
-  const { data } = useApi<AdminCoursesOverview>(
+  const { data, loading, error } = useApi<AdminCoursesOverview>(
     () => api.get<AdminCoursesOverview>("admin/courses/overview"),
     []
   );
+
+  if (loading) {
+    return (
+      <div className="border-border p-3 sm:p-4 lg:p-5 space-y-2.5">
+        <div className="h-3.5 w-24 rounded-[4px] bg-surface-muted animate-pulse" />
+        <div className="h-8 w-14 rounded-[4px] bg-surface-muted animate-pulse" />
+        <div className="h-3 w-28 rounded-[4px] bg-surface-muted animate-pulse" />
+      </div>
+    );
+  }
+
   const count = isAdmin
     ? (data?.totalCourses ?? 0)
     : (data?.assignedCoursesCount ?? 0);
@@ -161,7 +195,13 @@ export function AdminOverviewCoursesKpi({ isAdmin }: { isAdmin: boolean }) {
     <KpiTile
       label={isAdmin ? "Total Courses" : "Assigned Courses"}
       value={data ? count : "—"}
-      context={isAdmin ? "Active campus catalog" : "Your teaching load"}
+      context={
+        error || !data
+          ? "Unavailable"
+          : isAdmin
+            ? "Active campus catalog"
+            : "Your teaching load"
+      }
       icon={<BookOpen className="h-4 w-4" />}
       href="/admin/courses"
     />
@@ -169,7 +209,7 @@ export function AdminOverviewCoursesKpi({ isAdmin }: { isAdmin: boolean }) {
 }
 
 export function AdminOverviewCoursesPanel({ isAdmin }: { isAdmin: boolean }) {
-  const { data, loading } = useApi<AdminCoursesOverview>(
+  const { data, loading, error, refetch } = useApi<AdminCoursesOverview>(
     () => api.get<AdminCoursesOverview>("admin/courses/overview"),
     []
   );
@@ -180,7 +220,25 @@ export function AdminOverviewCoursesPanel({ isAdmin }: { isAdmin: boolean }) {
     );
   }
 
-  if (!data) return null;
+  if (error || !data) {
+    return (
+      <EmptyState
+        compact
+        icon={<BookOpen className="h-5 w-5" />}
+        title="Unable to load course oversight"
+        description={error || "Course overview data is currently unavailable."}
+        action={
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="btn-secondary min-h-[40px] text-xs"
+          >
+            Retry
+          </button>
+        }
+      />
+    );
+  }
 
   if (!isAdmin && data.courses.length === 0 && data.claimableCourses) {
     return (
@@ -259,10 +317,20 @@ export function AdminOverviewCoursesPanel({ isAdmin }: { isAdmin: boolean }) {
 }
 
 export function AdminProfileCoursesStat({ isAdmin }: { isAdmin: boolean }) {
-  const { data } = useApi<AdminCoursesOverview>(
+  const { data, loading } = useApi<AdminCoursesOverview>(
     () => api.get<AdminCoursesOverview>("admin/courses/overview"),
     []
   );
+
+  if (loading) {
+    return (
+      <div className="border-border p-3 sm:p-4 lg:p-5 space-y-2.5">
+        <div className="h-3.5 w-24 rounded-[4px] bg-surface-muted animate-pulse" />
+        <div className="h-8 w-14 rounded-[4px] bg-surface-muted animate-pulse" />
+      </div>
+    );
+  }
+
   const count = isAdmin
     ? (data?.totalCourses ?? 0)
     : (data?.assignedCoursesCount ?? 0);

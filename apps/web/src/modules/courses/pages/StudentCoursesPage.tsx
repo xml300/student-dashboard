@@ -134,9 +134,8 @@ export default function StudentCoursesPage() {
     <div className="space-y-6">
       <SectionHeader
         eyebrow="Academic Catalog"
-        folio={`TERM ${new Date().getFullYear()} · ENROLLMENTS`}
         title="My Courses"
-        subtitle="Manage your enrolled courses, browse the academic catalog, and view course rosters."
+        subtitle="Your enrolled courses this term."
         headingLevel="h1"
         bordered
         actions={
@@ -180,18 +179,24 @@ export default function StudentCoursesPage() {
         </div>
 
         <div className="inline-flex items-center gap-1 rounded-[6px] border border-border bg-surface p-1">
-          {(["all", "active", "bookmarked"] as const).map((mode) => (
+          {(
+            [
+              { id: "all", label: "All" },
+              { id: "active", label: "Active" },
+              { id: "bookmarked", label: "Bookmarked" },
+            ] as const
+          ).map((mode) => (
             <button
-              key={mode}
+              key={mode.id}
               type="button"
-              onClick={() => setFilterMode(mode)}
-              className={`min-h-[36px] px-3 rounded-[4px] text-xs font-medium capitalize ledger-motion cursor-pointer ${
-                filterMode === mode
+              onClick={() => setFilterMode(mode.id)}
+              className={`relative min-h-[36px] px-3 rounded-[4px] text-xs font-medium ledger-motion cursor-pointer after:absolute after:-inset-y-1 after:inset-x-0 after:content-[''] md:after:hidden ${
+                filterMode === mode.id
                   ? "bg-primary-soft text-primary"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              {mode}
+              {mode.label}
             </button>
           ))}
         </div>
@@ -239,7 +244,7 @@ export default function StudentCoursesPage() {
                       aria-label={
                         isStarred ? "Remove bookmark" : "Bookmark course"
                       }
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] text-muted-foreground hover:text-foreground hover:bg-surface-muted cursor-pointer"
+                      className="relative inline-flex h-8 w-8 items-center justify-center rounded-[4px] text-muted-foreground hover:text-foreground hover:bg-surface-muted cursor-pointer after:absolute after:-inset-1.5 after:content-[''] md:after:hidden"
                     >
                       <Star
                         className={`h-4 w-4 ${isStarred ? "fill-primary text-primary" : ""}`}

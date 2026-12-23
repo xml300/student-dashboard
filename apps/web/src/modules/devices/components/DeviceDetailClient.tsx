@@ -3,6 +3,8 @@ import Link from "@/components/Link";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
+  Check,
+  Clipboard,
   Smartphone,
   Monitor,
   Tablet,
@@ -13,7 +15,8 @@ import {
   X,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { StatusBadge } from "@/components/CivicPrimitives";
+import { formatLedgerDateTime } from "@/utils/format";
+import { SectionHeader, StatusBadge } from "@/components/CivicPrimitives";
 import type { ManagedDeviceItem } from "./DevicesManagementClient";
 
 function getDeviceIcon(type?: string) {
@@ -41,6 +44,7 @@ export default function DeviceDetailClient({
   } | null>(null);
   const [showEdit, setShowEdit] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [copiedUuid, setCopiedUuid] = useState(false);
   const [editName, setEditName] = useState(device.name);
   const [editType, setEditType] = useState(device.type);
   const [editStatus, setEditStatus] = useState(device.status);
@@ -134,15 +138,39 @@ export default function DeviceDetailClient({
     setActionLoading(null);
   };
 
+  const handleCopyUuid = async () => {
+    try {
+      await navigator.clipboard.writeText(device.uuid);
+      setCopiedUuid(true);
+      setTimeout(() => setCopiedUuid(false), 2000);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
+  const displayName = device.name || device.type;
+  const showTypeRow =
+    device.name.trim().toLowerCase() !== device.type.trim().toLowerCase();
+
   return (
     <div className="space-y-6">
-      <Link
-        href="/admin/devices"
-        className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-medium text-muted-foreground hover:text-primary ledger-motion"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Back to Devices
-      </Link>
+      <div>
+        <Link
+          href="/admin/devices"
+          className="inline-flex items-center gap-1.5 min-h-[44px] text-xs font-medium text-muted-foreground hover:text-primary ledger-motion mb-1"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Devices
+        </Link>
+
+        <SectionHeader
+          headingLevel="h1"
+          bordered
+          eyebrow="Hardware Registry"
+          title={displayName}
+          subtitle={`${device.owner} · ${device.ownerRole}`}
+        />
+      </div>
 
       {actionMessage && (
         <div
@@ -160,17 +188,19 @@ export default function DeviceDetailClient({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-4 space-y-5">
           <div className="ledger-surface p-5 space-y-5">
-            <div className="flex items-start gap-3.5">
+            <div className="flex items-center gap-3.5">
               <div className="h-11 w-11 rounded-[6px] border border-border bg-primary-soft text-primary flex items-center justify-center shrink-0">
                 {getDeviceIcon(device.type)}
               </div>
               <div className="min-w-0">
-                <h1 className="font-display text-xl font-medium text-foreground truncate">
-                  {device.name}
-                </h1>
-                <p className="font-mono-tabular text-xs text-muted-foreground mt-0.5">
-                  {device.type}
+                <p className="font-display text-lg font-medium text-foreground truncate">
+                  {displayName}
                 </p>
+                {showTypeRow && (
+                  <p className="font-mono-tabular text-xs text-muted-foreground mt-0.5">
+                    {device.type}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -180,6 +210,10 @@ export default function DeviceDetailClient({
                 <dd>
                   <StatusBadge status={device.status} size="sm" />
                 </dd>
+              </div>
+              <div className="py-2.5 flex items-center justify-between gap-2">
+                <dt className="text-xs text-muted-foreground">Type</dt>
+                <dd className="font-mono-tabular text-xs text-foreground">{device.type}</dd>
               </div>
               <div className="py-2.5 flex items-center justify-between gap-2">
                 <dt className="text-xs text-muted-foreground">Owner</dt>
@@ -256,13 +290,32 @@ export default function DeviceDetailClient({
               Hardware Identity & Telemetry
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="rounded-[6px] border border-border bg-surface-muted/40 p-4 sm:col-span-2">
-                <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
-                  Hardware UUID
+              <div className="rounded-[6px] border border-border bg-surface-muted/40 p-4 sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                    Hardware UUID
+                  </div>
+                  <div className="font-mono-tabular text-sm text-foreground mt-1 break-all">
+                    {device.uuid}
+                  </div>
                 </div>
-                <div className="font-mono-tabular text-sm text-foreground mt-1 break-all">
-                  {device.uuid}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyUuid()}
+                  className="btn-secondary min-h-[40px] text-xs shrink-0 self-start sm:self-center"
+                >
+                  {copiedUuid ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-status-present" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Clipboard className="h-3.5 w-3.5" />
+                      Copy UUID
+                    </>
+                  )}
+                </button>
               </div>
               <div className="rounded-[6px] border border-border bg-surface-muted/40 p-4">
                 <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
@@ -270,7 +323,7 @@ export default function DeviceDetailClient({
                 </div>
                 <div className="font-mono-tabular text-sm text-foreground mt-1">
                   {device.authorizedAt
-                    ? new Date(device.authorizedAt).toLocaleString()
+                    ? formatLedgerDateTime(device.authorizedAt)
                     : "Not recorded"}
                 </div>
               </div>
@@ -279,7 +332,7 @@ export default function DeviceDetailClient({
                   Last Updated
                 </div>
                 <div className="font-mono-tabular text-sm text-foreground mt-1">
-                  {device.updatedAt ? new Date(device.updatedAt).toLocaleString() : "Never"}
+                  {device.updatedAt ? formatLedgerDateTime(device.updatedAt) : "Never"}
                 </div>
               </div>
             </div>

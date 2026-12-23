@@ -218,20 +218,6 @@ export default function AdminCoursesPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="h-48 rounded-[8px] border border-border bg-surface animate-pulse" />
-    );
-  }
-
-  if (error || !data) {
-    return (
-      <div className="p-6 rounded-[8px] border border-border bg-surface text-sm text-status-absent">
-        {error || "Failed to load courses."}
-      </div>
-    );
-  }
-
   return (
     <>
       <div className="space-y-6">
@@ -243,7 +229,6 @@ export default function AdminCoursesPage() {
               ? "Campus Admin · Academic Registry"
               : "Staff Portal · Teaching Load"
           }
-          folio={`TERM ${new Date().getFullYear()} · CATALOG`}
           title={isAdmin ? "Campus Course Catalog" : "My Courses"}
           subtitle={
             isAdmin
@@ -251,28 +236,60 @@ export default function AdminCoursesPage() {
               : "Manage your assigned courses and inspect student rosters."
           }
           actions={
-            isAdmin ? (
-              <button
-                type="button"
-                onClick={() => void handleExportCatalog()}
-                disabled={courseList.length === 0}
-                className="btn-secondary min-h-[44px] disabled:opacity-50 cursor-pointer"
-              >
-                <Download className="h-4 w-4" aria-hidden="true" />
-                Export Catalog CSV
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setModalOpen(true)}
-                className="btn-primary min-h-[44px] cursor-pointer"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Add / Assign Course
-              </button>
-            )
+            !loading && !error && data ? (
+              isAdmin ? (
+                <button
+                  type="button"
+                  onClick={() => void handleExportCatalog()}
+                  disabled={courseList.length === 0}
+                  className="btn-secondary min-h-[44px] disabled:opacity-50 cursor-pointer"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Export Catalog CSV
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(true)}
+                  className="btn-primary min-h-[44px] cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Add / Assign Course
+                </button>
+              )
+            ) : undefined
           }
         />
+
+        {loading ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {[0, 1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="h-24 rounded-[8px] border border-border bg-surface animate-pulse"
+                />
+              ))}
+            </div>
+            <div className="h-48 rounded-[8px] border border-border bg-surface animate-pulse" />
+          </div>
+        ) : error || !data ? (
+          <EmptyState
+            icon={<BookOpen className="h-5 w-5" />}
+            title="Unable to load courses"
+            description={error || "Course catalog data could not be loaded."}
+            action={
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                className="btn-secondary min-h-[44px]"
+              >
+                Retry
+              </button>
+            }
+          />
+        ) : (
+          <>
 
         {feedback && (
           <div
@@ -473,6 +490,8 @@ export default function AdminCoursesPage() {
               </tbody>
             </table>
           </div>
+        )}
+          </>
         )}
       </div>
 

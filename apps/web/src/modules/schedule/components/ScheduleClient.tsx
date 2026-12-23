@@ -119,7 +119,6 @@ export default function ScheduleClient({
     <div className="space-y-5 md:space-y-6">
       <SectionHeader
         eyebrow="Term Timetable"
-        folio="TERM 2026 · TIMETABLE"
         title="Schedule"
         subtitle="Chronological lecture sessions for your enrolled courses, grouped by date."
         headingLevel="h1"
@@ -203,7 +202,7 @@ export default function ScheduleClient({
                       key={session.id}
                       code={session.courseCode}
                       title={session.courseName}
-                      meta={`${session.timeLabel} · ${session.durationLabel}`}
+                      meta={`${session.dateLabel} · ${session.timeLabel} UTC · ${session.durationLabel}`}
                       status={rowStatus}
                       statusLabel={
                         hasAttendance && session.status === "live"
@@ -224,11 +223,13 @@ export default function ScheduleClient({
                     className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-surface-muted/40 ledger-motion"
                   >
                     <div className="flex items-center gap-4 min-w-0 flex-1">
-                      <div className="font-mono-tabular text-xs text-muted-foreground w-28 shrink-0">
+                      <div className="font-mono-tabular text-xs text-muted-foreground w-36 shrink-0">
                         <span className="text-foreground font-medium block">
-                          {session.timeLabel}
+                          {session.timeLabel} UTC
                         </span>
-                        <span className="block">{session.durationLabel}</span>
+                        <span className="block">
+                          {session.dateLabel} · {session.durationLabel}
+                        </span>
                       </div>
 
                       <div className="min-w-0 space-y-0.5 flex-1">

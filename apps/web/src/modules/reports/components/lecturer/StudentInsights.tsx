@@ -56,12 +56,13 @@ export default function StudentInsights({
         };
       }
       summary[id].total += 1;
-      if (r.status === "Present") summary[id].present += 1;
-      if (r.status === "Late") summary[id].lates += 1;
-      if (
-        r.status === "Absent (Unexcused)" ||
-        r.status === "Absent (Excused)"
-      ) {
+      const norm = (r.status || "").toLowerCase();
+      if (norm === "present") summary[id].present += 1;
+      if (norm === "late") {
+        summary[id].lates += 1;
+        summary[id].present += 1;
+      }
+      if (norm.includes("absent")) {
         summary[id].absences += 1;
       }
     }

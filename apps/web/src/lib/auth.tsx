@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import type { AppModuleKey, SessionUser } from "@attendiq/shared";
@@ -35,20 +36,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [enabledModules, setEnabledModules] = useState<AppModuleKey[]>([]);
   const [loading, setLoading] = useState(true);
+  const inFlightRefreshRef = useRef<Promise<SessionUser | null> | null>(null);
 
   const refreshUser = useCallback(async (): Promise<SessionUser | null> => {
-    try {
-      const res = await api.get<AuthResponse>("auth/me");
-      setUser(res.user);
-      setEnabledModules(res.enabledModules ?? []);
-      return res.user;
-    } catch {
-      setUser(null);
-      setEnabledModules([]);
-      return null;
-    } finally {
-      setLoading(false);
+    if (inFlightRefreshRef.current) {
+      return inFlightRefreshRef.current;
     }
+
+    const promise = (async () => {
+      try {
+        const res = await api.get<AuthResponse>("auth/me");
+        setUser(res.user);
+        setEnabledModules(res.enabledModules ?? []);
+        return res.user;
+      } catch {
+        setUser(null);
+        setEnabledModules([]);
+        return null;
+      } finally {
+        setLoading(false);
+        inFlightRefreshRef.current = null;
+      }
+    })();
+
+    inFlightRefreshRef.current = promise;
+    return promise;
   }, []);
 
   useEffect(() => {

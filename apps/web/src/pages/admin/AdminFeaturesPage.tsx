@@ -9,6 +9,7 @@ import {
 import type { AppModuleKey, FeatureFlagItem } from "@attendiq/shared";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
+import { formatLedgerDateTime } from "@/utils/format";
 import { SectionHeader } from "@/components/CivicPrimitives";
 
 interface FeaturesListResponse {
@@ -22,9 +23,7 @@ interface FeatureUpdateResponse extends FeaturesListResponse {
 
 function formatUpdatedAt(iso: string | null): string {
   if (!iso) return "Default (never modified)";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString();
+  return formatLedgerDateTime(iso);
 }
 
 export default function AdminFeaturesPage() {
@@ -112,7 +111,7 @@ export default function AdminFeaturesPage() {
       </div>
 
       {/* Summary strip */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <div className="ledger-surface p-4">
           <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
             Active
@@ -129,8 +128,8 @@ export default function AdminFeaturesPage() {
             {loading ? "—" : disabledCount}
           </div>
         </div>
-        <div className="ledger-surface p-4">
-          <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+        <div className="ledger-surface p-4 col-span-2 sm:col-span-1">
+          <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground whitespace-nowrap">
             Build-Excluded
           </div>
           <div className="mt-1 font-display text-2xl font-semibold text-foreground">
@@ -166,7 +165,7 @@ export default function AdminFeaturesPage() {
               Domain Modules
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Core infrastructure (Auth, Dashboard, Students, Profile, Settings)
+              Core infrastructure (Auth, Dashboard, Profile, Settings)
               is always enabled. All changes are recorded in the audit log.
             </p>
           </div>
@@ -186,7 +185,7 @@ export default function AdminFeaturesPage() {
               return (
                 <li
                   key={item.key}
-                  className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-surface-muted/30 ledger-motion"
+                  className="px-5 py-4 flex items-start justify-between gap-4 hover:bg-surface-muted/30 ledger-motion"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">

@@ -595,7 +595,7 @@ export function SectionHeader({
   const Heading = headingLevel;
   const isPageMasthead = headingLevel === "h1";
   const headingSize = isPageMasthead
-    ? "text-3xl sm:text-[2.25rem] lg:text-[2.625rem] leading-[1.08] tracking-[-0.025em]"
+    ? "text-2xl sm:text-[1.75rem] lg:text-[2rem] leading-[1.15] tracking-[-0.025em]"
     : headingLevel === "h2"
       ? "text-xl sm:text-2xl leading-[1.18] tracking-[-0.02em]"
       : "text-lg sm:text-xl leading-[1.22] tracking-[-0.015em]";
@@ -603,11 +603,11 @@ export function SectionHeader({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3",
+        "flex flex-col gap-2.5",
         bordered &&
           (isPageMasthead
-            ? "ledger-rule-double pb-3.5 sm:pb-5 mb-1"
-            : "border-b border-border pb-3"),
+            ? "ledger-rule-double pb-3 sm:pb-3.5"
+            : "border-b border-border pb-2.5"),
         className
       )}
     >

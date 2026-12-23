@@ -12,6 +12,7 @@ type Props = {
 };
 
 const CORE_ROUTE_TITLES: { prefix: string; title: string }[] = [
+  { prefix: "/attendance", title: "Attendance Check-In" },
   { prefix: "/profile", title: "Profile" },
   { prefix: "/settings", title: "Settings" },
   { prefix: "/dashboard", title: "Dashboard" },

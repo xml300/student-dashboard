@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import DashboardLayout from "@/layouts/DashboardLayout";
 import AdminShell from "@/layouts/AdminShell";
 
-function FullPageLoader() {
+export function FullPageLoader() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background text-muted-foreground text-sm">
       Loading portal…
@@ -63,10 +63,4 @@ export function AdminOnlyGuard({ children }: { children: React.ReactNode }) {
     return <Navigate to="/admin" replace />;
   }
   return <>{children}</>;
-}
-
-export function FallbackRedirect() {
-  const { loading } = useAuth();
-  if (loading) return <FullPageLoader />;
-  return <Navigate to="/" replace />;
 }

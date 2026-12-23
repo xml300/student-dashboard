@@ -327,7 +327,11 @@ const AdminSidebar: React.FC<SidebarProps> = ({
                   isAdmin ? "text-rail-muted" : "text-muted-foreground"
                 )}
               >
-                {displayEmail || (isAdmin ? "admin" : "faculty")}
+                {displayEmail && displayEmail !== displayName
+                  ? displayEmail
+                  : isAdmin
+                    ? "Campus Admin"
+                    : "Faculty Member"}
               </p>
             </div>
           </Link>

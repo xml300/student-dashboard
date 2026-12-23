@@ -1,14 +1,13 @@
 import { Router } from "express";
 import {
   Activities,
-  Lecturers,
   Users,
 } from "@attendiq/db";
 import { NotFoundError } from "@attendiq/shared";
 import { recordAuditLog } from "@/lib/audit";
 import { sendSuccess } from "@/lib/response";
 import {
-  requireLecturer,
+  requireStaffOrAdmin,
   requireStudent,
 } from "@/middleware/auth";
 import { getValidated, validate } from "@/middleware/validate";
@@ -31,13 +30,15 @@ profileRouter.get("/", requireStudent, async (req, res) => {
 });
 
 // GET /api/v1/admin/profile (core lecturer/admin profile only)
-adminProfileRouter.get("/", requireLecturer, async (req, res) => {
+adminProfileRouter.get("/", requireStaffOrAdmin, async (req, res) => {
   const userSession = req.user!;
-  const lecturerId = userSession.lecturerId!;
   const user = await Users.getById(userSession.id);
+  if (!user) {
+    throw new NotFoundError("User not found");
+  }
 
   return sendSuccess(res, {
-    id: lecturerId,
+    id: userSession.lecturerId ?? userSession.id,
     name: user.username,
     department: "",
     email: "",
@@ -50,36 +51,37 @@ adminProfileRouter.get("/", requireLecturer, async (req, res) => {
 // PATCH /api/v1/admin/profile
 adminProfileRouter.patch(
   "/",
-  requireLecturer,
+  requireStaffOrAdmin,
   validate(updateAdminProfileSchema),
   async (req, res) => {
     const userSession = req.user!;
-    const lecturerId = userSession.lecturerId!;
     const {
       body: { name },
     } = getValidated(req, updateAdminProfileSchema);
 
-  const lecturer = await Lecturers.getById(lecturerId);
-  if (!lecturer) {
-    throw new NotFoundError("Lecturer not found");
+  const user = await Users.getById(userSession.id);
+  if (!user) {
+    throw new NotFoundError("User not found");
   }
 
   await Users.update(userSession.id, { username: name });
+
+  const targetId = userSession.lecturerId ?? userSession.id;
 
   await Promise.all([
     Activities.create({
       userId: userSession.id,
       category: "User Management",
       action: "Profile updated",
-      affectedItem: lecturerId.toString(),
-      details: `Lecturer ${lecturerId} profile updated.`,
+      affectedItem: targetId.toString(),
+      details: `Staff account ${user.username} profile updated.`,
     }),
     recordAuditLog(req, userSession, {
       action: "profile.updated",
       entityType: "user",
       entityId: userSession.id,
       metadata: {
-        previousUsername: lecturer.username,
+        previousUsername: user.username,
         newUsername: name,
       },
     }),

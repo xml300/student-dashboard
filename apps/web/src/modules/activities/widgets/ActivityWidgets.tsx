@@ -13,15 +13,46 @@ interface ActivityEntry {
   timestamp: string | null;
 }
 
+const UUID_RE =
+  /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
+
+function sanitizeDetails(text: string): string {
+  return text.replace(UUID_RE, (m) => m.slice(0, 8));
+}
+
 export function AdminOverviewActivityFeed() {
-  const { data, loading } = useApi<ActivityEntry[]>(
+  const { data, loading, error, refetch } = useApi<ActivityEntry[]>(
     () => api.get<ActivityEntry[]>("admin/activities"),
     []
   );
 
   if (loading) {
     return (
-      <div className="h-40 rounded-[8px] border border-border bg-surface animate-pulse" />
+      <div className="h-40 rounded-[8px] border border-border bg-surface p-5 space-y-3">
+        <div className="h-5 w-44 rounded bg-surface-muted animate-pulse" />
+        <div className="h-10 rounded bg-surface-muted animate-pulse" />
+        <div className="h-10 rounded bg-surface-muted animate-pulse" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <EmptyState
+        compact
+        icon={<ActivityIcon className="h-5 w-5" />}
+        title="Unable to load recent activity"
+        description={error}
+        action={
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="btn-secondary min-h-[40px] text-xs"
+          >
+            Retry
+          </button>
+        }
+      />
     );
   }
 
@@ -40,7 +71,7 @@ export function AdminOverviewActivityFeed() {
         </div>
         <Link
           href="/admin/activities"
-          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline whitespace-nowrap shrink-0"
         >
           <span>View all</span>
           <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -68,10 +99,10 @@ export function AdminOverviewActivityFeed() {
                   {item.action}
                 </p>
                 <p className="text-xs text-muted-foreground truncate">
-                  {item.details}
+                  {sanitizeDetails(item.details)}
                 </p>
               </div>
-              <span className="font-mono-tabular text-[11px] text-muted-foreground shrink-0">
+              <span className="font-mono-tabular text-[11px] text-muted-foreground shrink-0 whitespace-nowrap">
                 {formatLedgerDateTime(item.timestamp)}
               </span>
             </li>

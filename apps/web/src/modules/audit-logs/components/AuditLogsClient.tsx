@@ -1,10 +1,7 @@
 import React, { useMemo, useState } from "react";
-import { Search, ShieldCheck } from "lucide-react";
-import {
-  EmptyState,
-  LedgerRow,
-  SectionHeader,
-} from "@/components/CivicPrimitives";
+import { ChevronDown, ChevronRight, Search, ShieldCheck } from "lucide-react";
+import { EmptyState, SectionHeader } from "@/components/CivicPrimitives";
+import { formatLedgerDateTime } from "@/utils/format";
 
 export interface SerializedAuditLog {
   id: number;
@@ -35,33 +32,22 @@ function getEntityClass(entityType: string): string {
   }
 }
 
-function getAccentTone(
-  entityType: string
-): "present" | "late" | "absent" | "verified" | "neutral" {
+function getAccentBarClass(entityType: string): string {
   switch (entityType.toLowerCase()) {
     case "device":
-      return "verified";
+      return "bg-status-verified";
     case "attendance":
     case "user":
-      return "present";
+      return "bg-status-present";
     case "session":
-      return "late";
+      return "bg-status-late";
     default:
-      return "neutral";
+      return "bg-border-strong";
   }
 }
 
 function formatTimestamp(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
+  return formatLedgerDateTime(iso);
 }
 
 export default function AuditLogsClient({
@@ -73,6 +59,13 @@ export default function AuditLogsClient({
   const [entityFilter, setEntityFilter] = useState("all");
   const [roleFilter, setRoleFilter] = useState("all");
   const [sortBy, setSortBy] = useState<"desc" | "asc">("desc");
+  const [expandedMetadataIds, setExpandedMetadataIds] = useState<
+    Record<number, boolean>
+  >({});
+
+  const toggleMetadata = (id: number) => {
+    setExpandedMetadataIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const entityTypes = useMemo(
     () => [
@@ -212,96 +205,166 @@ export default function AuditLogsClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filteredLogs.map((log) => (
-                  <tr
-                    key={log.id}
-                    className="hover:bg-surface-muted/40 ledger-motion align-top"
-                  >
-                    <td className="py-3 px-5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-[4px] border text-[11px] font-mono-tabular uppercase leading-none ${getEntityClass(
-                            log.entityType
-                          )}`}
-                        >
-                          {log.entityType}
-                        </span>
-                        <code className="font-mono-tabular text-xs font-semibold text-foreground">
-                          {log.action}
-                        </code>
-                      </div>
-                      {log.entityId ? (
-                        <div className="font-mono-tabular text-[11px] text-muted-foreground mt-1">
-                          ID: {log.entityId}
+                {filteredLogs.map((log) => {
+                  const hasMeta =
+                    Boolean(log.metadata) &&
+                    Object.keys(log.metadata ?? {}).length > 0;
+                  const metaExpanded = Boolean(expandedMetadataIds[log.id]);
+                  const compactJson = hasMeta ? JSON.stringify(log.metadata) : "";
+
+                  return (
+                    <tr
+                      key={log.id}
+                      className="hover:bg-surface-muted/40 ledger-motion align-top"
+                    >
+                      <td className="py-3 px-5">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-[4px] border text-[11px] font-mono-tabular uppercase leading-none ${getEntityClass(
+                              log.entityType
+                            )}`}
+                          >
+                            {log.entityType}
+                          </span>
+                          <code className="font-mono-tabular text-xs font-semibold text-foreground">
+                            {log.action}
+                          </code>
                         </div>
-                      ) : null}
-                    </td>
-                    <td className="py-3 px-5 whitespace-nowrap">
-                      <div className="font-medium text-foreground">
-                        {log.actorUsername ??
-                          (log.actorId ? `User #${log.actorId}` : "System")}
-                      </div>
-                      {log.actorRole ? (
-                        <div className="font-mono-tabular text-[11px] text-muted-foreground mt-0.5">
-                          {log.actorRole}
+                        {log.entityId ? (
+                          <div className="font-mono-tabular text-[11px] text-muted-foreground mt-1">
+                            ID: {log.entityId}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="py-3 px-5 whitespace-nowrap">
+                        <div className="font-medium text-foreground">
+                          {log.actorUsername ??
+                            (log.actorId ? `User #${log.actorId}` : "System")}
                         </div>
-                      ) : null}
-                    </td>
-                    <td className="py-3 px-5 max-w-md">
-                      {log.metadata && Object.keys(log.metadata).length > 0 ? (
-                        <pre className="max-w-md overflow-x-auto rounded-[6px] border border-border bg-surface-muted/60 px-2.5 py-1.5 text-[11px] font-mono-tabular text-muted-foreground">
-                          {JSON.stringify(log.metadata)}
-                        </pre>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                      {log.ipAddress ? (
-                        <div className="font-mono-tabular text-[11px] text-muted-foreground mt-1">
-                          IP: {log.ipAddress}
-                        </div>
-                      ) : null}
-                    </td>
-                    <td className="py-3 px-5 text-right whitespace-nowrap font-mono-tabular text-xs text-muted-foreground">
-                      {formatTimestamp(log.createdAt)}
-                    </td>
-                  </tr>
-                ))}
+                        {log.actorRole ? (
+                          <div className="font-mono-tabular text-[11px] text-muted-foreground mt-0.5">
+                            {log.actorRole}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="py-3 px-5 max-w-md">
+                        {hasMeta ? (
+                          <div className="space-y-1">
+                            <button
+                              type="button"
+                              aria-expanded={metaExpanded}
+                              onClick={() => toggleMetadata(log.id)}
+                              className="w-full text-left flex items-center gap-1.5 rounded-[6px] border border-border bg-surface-muted/60 hover:bg-surface-muted px-2.5 py-1.5 text-[11px] font-mono-tabular text-muted-foreground cursor-pointer ledger-motion"
+                            >
+                              {metaExpanded ? (
+                                <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                              ) : (
+                                <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                              )}
+                              <span className="truncate flex-1">
+                                {metaExpanded ? "Hide metadata" : compactJson}
+                              </span>
+                            </button>
+                            {metaExpanded && (
+                              <pre className="rounded-[6px] border border-border bg-surface-muted/40 px-2.5 py-2 text-[11px] font-mono-tabular text-foreground whitespace-pre-wrap break-words">
+                                {JSON.stringify(log.metadata, null, 2)}
+                              </pre>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                        {log.ipAddress ? (
+                          <div className="font-mono-tabular text-[11px] text-muted-foreground mt-1">
+                            IP: {log.ipAddress}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="py-3 px-5 text-right whitespace-nowrap font-mono-tabular text-xs text-muted-foreground">
+                        {formatTimestamp(log.createdAt)}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
 
-          {/* Mobile Compact LedgerRow List */}
+          {/* Mobile Stacked Cards */}
           <div className="md:hidden divide-y divide-border">
             {filteredLogs.map((log) => {
               const actorLabel =
                 log.actorUsername ??
                 (log.actorId ? `User #${log.actorId}` : "System");
-              const subtitleParts = [
-                `${actorLabel}${log.actorRole ? ` (${log.actorRole})` : ""}`,
-                log.ipAddress ? `IP ${log.ipAddress}` : null,
-                log.metadata && Object.keys(log.metadata).length > 0
-                  ? JSON.stringify(log.metadata)
-                  : null,
-              ].filter(Boolean);
+              const hasMeta =
+                Boolean(log.metadata) &&
+                Object.keys(log.metadata ?? {}).length > 0;
+              const metaExpanded = Boolean(expandedMetadataIds[log.id]);
+              const compactJson = hasMeta ? JSON.stringify(log.metadata) : "";
 
               return (
-                <LedgerRow
+                <div
                   key={log.id}
-                  code={log.entityId ? `${log.entityType} #${log.entityId}` : log.entityType}
-                  title={log.action}
-                  subtitle={subtitleParts.join(" · ")}
-                  meta={formatTimestamp(log.createdAt)}
-                  accentTone={getAccentTone(log.entityType)}
-                  rightSlot={
-                    <span
-                      className={`shrink-0 inline-flex items-center px-2 py-1 rounded-[4px] border text-[10px] font-mono-tabular uppercase leading-none ${getEntityClass(
-                        log.entityType
-                      )}`}
-                    >
-                      {log.entityType}
+                  className="relative bg-surface pl-4 pr-3.5 py-3.5 space-y-2"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`absolute left-0 top-0 bottom-0 w-[3px] ${getAccentBarClass(
+                      log.entityType
+                    )}`}
+                  />
+
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-[4px] border text-[10px] font-mono-tabular uppercase leading-none shrink-0 ${getEntityClass(
+                          log.entityType
+                        )}`}
+                      >
+                        {log.entityType}
+                        {log.entityId ? ` #${log.entityId}` : ""}
+                      </span>
+                    </div>
+                    <span className="font-mono-tabular text-[11px] text-muted-foreground whitespace-nowrap shrink-0">
+                      {formatTimestamp(log.createdAt)}
                     </span>
-                  }
-                />
+                  </div>
+
+                  <p className="font-mono-tabular text-xs font-semibold text-foreground break-words">
+                    {log.action}
+                  </p>
+
+                  <p className="text-xs text-muted-foreground">
+                    {actorLabel}
+                    {log.actorRole ? ` (${log.actorRole})` : ""}
+                    {log.ipAddress ? ` · IP ${log.ipAddress}` : ""}
+                  </p>
+
+                  {hasMeta && (
+                    <div className="space-y-1">
+                      <button
+                        type="button"
+                        aria-expanded={metaExpanded}
+                        onClick={() => toggleMetadata(log.id)}
+                        className="w-full text-left flex items-center gap-1.5 rounded-[6px] border border-border bg-surface-muted/60 px-2.5 py-1.5 text-[11px] font-mono-tabular text-muted-foreground cursor-pointer"
+                      >
+                        {metaExpanded ? (
+                          <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                        ) : (
+                          <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                        )}
+                        <span className="truncate flex-1">
+                          {metaExpanded ? "Hide metadata" : compactJson}
+                        </span>
+                      </button>
+                      {metaExpanded && (
+                        <pre className="rounded-[6px] border border-border bg-surface-muted/40 px-2.5 py-2 text-[11px] font-mono-tabular text-foreground whitespace-pre-wrap break-words">
+                          {JSON.stringify(log.metadata, null, 2)}
+                        </pre>
+                      )}
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>

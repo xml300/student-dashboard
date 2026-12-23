@@ -4,15 +4,12 @@ import SignupForm from "@/components/SignupForm";
 export default function SignupPage() {
   return (
     <div className="space-y-5">
-      <div className="space-y-1.5 ledger-rule-double pb-4">
-        <p className="font-sans text-[11px] font-medium uppercase tracking-[0.04em] text-primary">
-          Portal Registration
-        </p>
-        <h2 className="font-display text-3xl sm:text-[2.15rem] font-normal tracking-[-0.025em] text-foreground leading-[1.1]">
+      <div className="space-y-1.5">
+        <h2 className="font-display text-[1.75rem] font-normal tracking-[-0.025em] text-foreground leading-[1.15]">
           Create your account
         </h2>
         <p className="text-sm text-ink-muted leading-relaxed">
-          Choose your portal role and register to get started.
+          Choose your role and enter your details to get started.
         </p>
       </div>
 
@@ -20,11 +17,11 @@ export default function SignupPage() {
         <SignupForm />
       </div>
 
-      <p className="text-center text-sm text-muted-foreground">
+      <p className="text-left text-sm text-muted-foreground">
         Already registered?{" "}
         <Link
           href="/login"
-          className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline underline-offset-4 px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-[4px]"
+          className="inline font-medium text-primary hover:underline underline-offset-4 py-1.5 px-1 -mx-1 rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           Sign in
         </Link>

@@ -3,6 +3,7 @@ import {
   getCourseAttendanceWithStudents,
   getCourseSessionsDesc,
 } from "@attendiq/db";
+import { AttendanceStatus } from "@attendiq/shared";
 import { sendSuccess } from "@/lib/response";
 import { courseIdParamsSchema } from "@/lib/schemas";
 import { getValidated, validate } from "@/middleware/validate";
@@ -34,32 +35,41 @@ adminReportsRouter.get(
     )
   );
 
-  const records = uniqueAttendance.map((record) => ({
-    date: record.sessionCreatedAt,
-    studentName: record.username || record.matricNo,
-    studentId: record.studentId,
-    matricNo: record.matricNo,
-    scheduledTime: record.sessionCreatedAt,
-    checkInTime: record.recordedAt,
-    status:
-      record.record === 1
-        ? "Present"
-        : record.record === 0
-          ? "Absent"
-          : record.record === null
-            ? "Excused"
-            : "",
-    notes: "",
-  }));
+  const records = uniqueAttendance.map((record) => {
+    const isPresent = record.record === AttendanceStatus.PRESENT;
+    const isLate = record.record === AttendanceStatus.LATE;
+    const isExcused =
+      record.record === AttendanceStatus.EXCUSED || record.record === null;
+    const status = isPresent
+      ? "Present"
+      : isLate
+        ? "Late"
+        : isExcused
+          ? "Excused"
+          : "Absent";
+
+    return {
+      date: record.sessionCreatedAt,
+      studentName: record.username || record.matricNo,
+      studentId: record.studentId,
+      matricNo: record.matricNo,
+      scheduledTime: record.sessionCreatedAt,
+      checkInTime: isPresent || isLate ? record.recordedAt : null,
+      status,
+      notes: "",
+    };
+  });
 
   const studentsEnrolled = new Set(records.map((r) => r.studentId)).size;
   const sessionsHeld = sessions.length;
   const totalAbsences = records.filter((r) => r.status === "Absent").length;
-  const totalLate = 0;
-  const presentCount = records.filter((r) => r.status === "Present").length;
+  const totalLate = records.filter((r) => r.status === "Late").length;
+  const attendedCount = records.filter(
+    (r) => r.status === "Present" || r.status === "Late"
+  ).length;
   const avgAttendance =
     sessionsHeld > 0 && records.length > 0
-      ? Math.round((presentCount / records.length) * 100)
+      ? Math.round((attendedCount / records.length) * 100)
       : 0;
 
   return sendSuccess(res, {

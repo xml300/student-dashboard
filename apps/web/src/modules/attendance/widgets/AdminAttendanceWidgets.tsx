@@ -58,8 +58,18 @@ interface AdminCourseAttendanceDetail {
   }>;
 }
 
+function KpiSkeleton() {
+  return (
+    <div className="border-border p-3 sm:p-4 lg:p-5 space-y-2.5">
+      <div className="h-3.5 w-24 rounded-[4px] bg-surface-muted animate-pulse" />
+      <div className="h-8 w-16 rounded-[4px] bg-surface-muted animate-pulse" />
+      <div className="h-3 w-28 rounded-[4px] bg-surface-muted animate-pulse" />
+    </div>
+  );
+}
+
 export function AdminAttendanceKpiWidget() {
-  const { data } = useApi<AdminAttendanceOverview>(
+  const { data, loading, error } = useApi<AdminAttendanceOverview>(
     () =>
       fetchAttendanceCached<AdminAttendanceOverview>(
         "admin/attendance/overview"
@@ -67,15 +77,19 @@ export function AdminAttendanceKpiWidget() {
     []
   );
 
+  if (loading) {
+    return <KpiSkeleton />;
+  }
+
   const num = data?.attendance.numeric ?? null;
   return (
     <KpiTile
       label="Attendance Rate"
       value={data ? data.attendance.formatted : "—"}
       context={
-        data
-          ? `${data.sessionsHeldCount} recorded sessions`
-          : "Across lecture sessions"
+        error || !data
+          ? "Unavailable"
+          : `${data.sessionsHeldCount} recorded sessions`
       }
       tone={
         num === null
@@ -92,7 +106,7 @@ export function AdminAttendanceKpiWidget() {
 }
 
 export function AdminAttendanceTrendPanel() {
-  const { data } = useApi<AdminAttendanceOverview>(
+  const { data, loading, error, refetch } = useApi<AdminAttendanceOverview>(
     () =>
       fetchAttendanceCached<AdminAttendanceOverview>(
         "admin/attendance/overview"
@@ -104,18 +118,25 @@ export function AdminAttendanceTrendPanel() {
     <DashboardAttendanceTrendLoader
       initialDataByRange={data?.trendData}
       defaultRange="monthly"
+      externalLoading={loading}
+      externalError={error}
+      onRetry={() => void refetch()}
     />
   );
 }
 
 export function AdminProfileSessionsStat() {
-  const { data } = useApi<AdminAttendanceOverview>(
+  const { data, loading } = useApi<AdminAttendanceOverview>(
     () =>
       fetchAttendanceCached<AdminAttendanceOverview>(
         "admin/attendance/overview"
       ),
     []
   );
+
+  if (loading) {
+    return <KpiSkeleton />;
+  }
 
   return (
     <KpiTile
@@ -132,13 +153,22 @@ export function AdminCoursesAttendanceKpis({
   courseIds: string[];
   isAdmin: boolean;
 }) {
-  const { data } = useApi<AdminCoursesAttendanceSummary>(
+  const { data, loading, error } = useApi<AdminCoursesAttendanceSummary>(
     () =>
       fetchAttendanceCached<AdminCoursesAttendanceSummary>(
         "admin/attendance/courses/summary"
       ),
     []
   );
+
+  if (loading) {
+    return (
+      <>
+        <KpiSkeleton />
+        <KpiSkeleton />
+      </>
+    );
+  }
 
   const entries = courseIds
     .map((id) => data?.byCourse[id])
@@ -159,14 +189,18 @@ export function AdminCoursesAttendanceKpis({
       <KpiTile
         label="Lecture Sessions"
         value={data ? totalSessions : "—"}
-        context="Recorded across listed courses"
+        context={error || !data ? "Unavailable" : "Recorded across listed courses"}
         icon={<CalendarClock className="h-4 w-4" />}
       />
       <KpiTile
         label="Avg Attendance"
         value={avgRate !== null ? `${avgRate}%` : "—"}
         context={
-          rated.length > 0 ? `${rated.length} courses with logs` : "No logs yet"
+          error || !data
+            ? "Unavailable"
+            : rated.length > 0
+              ? `${rated.length} courses with logs`
+              : "No logs yet"
         }
         tone={
           avgRate === null
@@ -322,7 +356,7 @@ export function AdminCourseAttendanceOverviewPanel({
 }
 
 export function AdminCourseSessionsTab({ courseId }: { courseId: string }) {
-  const { data, loading } = useApi<AdminCourseAttendanceDetail>(
+  const { data, loading, error, refetch } = useApi<AdminCourseAttendanceDetail>(
     () =>
       fetchAttendanceCached<AdminCourseAttendanceDetail>(
         `admin/attendance/courses/${encodeURIComponent(courseId)}`
@@ -332,11 +366,35 @@ export function AdminCourseSessionsTab({ courseId }: { courseId: string }) {
 
   if (loading) {
     return (
-      <div className="h-32 rounded-[8px] border border-border bg-surface animate-pulse" />
+      <div className="ledger-surface p-5 space-y-3">
+        <div className="h-5 w-44 rounded-[4px] bg-surface-muted animate-pulse" />
+        <div className="h-14 rounded-[6px] bg-surface-muted animate-pulse" />
+        <div className="h-14 rounded-[6px] bg-surface-muted animate-pulse" />
+      </div>
     );
   }
 
-  const sessions = data?.sessions ?? [];
+  if (error || !data) {
+    return (
+      <EmptyState
+        compact
+        icon={<CalendarClock className="h-5 w-5" />}
+        title="Unable to load lecture sessions"
+        description={error || "Session history could not be loaded."}
+        action={
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="btn-secondary min-h-[40px] text-xs"
+          >
+            Retry
+          </button>
+        }
+      />
+    );
+  }
+
+  const sessions = data.sessions ?? [];
 
   return (
     <div className="space-y-4">
@@ -384,7 +442,7 @@ export function AdminCourseSessionsTab({ courseId }: { courseId: string }) {
                     </div>
                     <p className="font-mono-tabular text-xs text-muted-foreground">
                       {formatLedgerDate(s.startedAt)} ·{" "}
-                      {formatLedgerTime(s.startedAt)} ·{" "}
+                      {formatLedgerTime(s.startedAt)} UTC ·{" "}
                       {formatDuration(s.duration)}
                     </p>
                   </div>
@@ -412,7 +470,7 @@ export function RosterAttendedCell({
   courseId: string;
   studentId: number;
 }) {
-  const { data } = useApi<AdminCourseAttendanceDetail>(
+  const { data, loading } = useApi<AdminCourseAttendanceDetail>(
     () =>
       fetchAttendanceCached<AdminCourseAttendanceDetail>(
         `admin/attendance/courses/${encodeURIComponent(courseId)}`
@@ -420,13 +478,23 @@ export function RosterAttendedCell({
     [courseId]
   );
 
+  if (loading) {
+    return (
+      <span className="inline-block h-4 w-10 rounded bg-surface-muted animate-pulse" />
+    );
+  }
+
   if (!data) {
-    return <span className="font-mono-tabular text-xs text-muted-foreground">—</span>;
+    return (
+      <span className="font-mono-tabular text-xs text-muted-foreground">
+        No records
+      </span>
+    );
   }
 
   const totalSessions = data.sessions.length;
   const attended = data.attendance.filter(
-    (a) => a.studentId === studentId && a.record === 1
+    (a) => a.studentId === studentId && (a.record === 1 || a.record === 3)
   ).length;
 
   return (
@@ -443,7 +511,7 @@ export function RosterRateCell({
   courseId: string;
   studentId: number;
 }) {
-  const { data } = useApi<AdminCourseAttendanceDetail>(
+  const { data, loading } = useApi<AdminCourseAttendanceDetail>(
     () =>
       fetchAttendanceCached<AdminCourseAttendanceDetail>(
         `admin/attendance/courses/${encodeURIComponent(courseId)}`
@@ -451,12 +519,25 @@ export function RosterRateCell({
     [courseId]
   );
 
-  if (!data || data.sessions.length === 0) {
-    return <StatusBadge status="inactive" label="No data" size="sm" />;
+  if (loading) {
+    return (
+      <span className="inline-block h-5 w-12 rounded bg-surface-muted animate-pulse" />
+    );
   }
 
-  const attended = data.attendance.filter(
-    (a) => a.studentId === studentId && a.record === 1
+  if (!data || data.sessions.length === 0) {
+    return <StatusBadge status="inactive" label="No records" size="sm" />;
+  }
+
+  const studentRecords = data.attendance.filter(
+    (a) => a.studentId === studentId
+  );
+  if (studentRecords.length === 0) {
+    return <StatusBadge status="inactive" label="No records" size="sm" />;
+  }
+
+  const attended = studentRecords.filter(
+    (a) => a.record === 1 || a.record === 3
   ).length;
   const pct = Math.round((attended / data.sessions.length) * 100);
   if (pct >= 75) return <StatusBadge status="present" label={`${pct}%`} size="sm" />;

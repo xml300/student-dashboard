@@ -19,11 +19,26 @@ interface AdminDeviceSummary {
   activeDevices: number;
 }
 
+function KpiTileSkeleton() {
+  return (
+    <div className="border-border p-3 sm:p-4 lg:p-5 space-y-2.5">
+      <div className="h-3.5 w-24 rounded-[4px] bg-surface-muted animate-pulse" />
+      <div className="h-8 w-16 rounded-[4px] bg-surface-muted animate-pulse" />
+      <div className="h-3 w-28 rounded-[4px] bg-surface-muted animate-pulse" />
+    </div>
+  );
+}
+
 export function StudentDeviceKpiWidget() {
-  const { data } = useApi<StudentDeviceSummary>(
+  const { data, loading } = useApi<StudentDeviceSummary>(
     () => api.get<StudentDeviceSummary>("device/summary"),
     []
   );
+
+  if (loading) {
+    return <KpiTileSkeleton />;
+  }
+
   const authorized =
     data?.device && (data.device.status ?? "").toLowerCase() === "active";
 
@@ -31,7 +46,13 @@ export function StudentDeviceKpiWidget() {
     <KpiTile
       label="Authorized Device"
       value={data ? (authorized ? "Verified" : "Unpaired") : "—"}
-      context={data?.device ? data.device.type : "Pair a device for check-ins"}
+      context={
+        !data
+          ? "Unavailable"
+          : data.device
+            ? data.device.type
+            : "Pair a device for check-ins"
+      }
       tone={data ? (authorized ? "verified" : "late") : "default"}
       icon={<Smartphone className="h-4 w-4" />}
       href="/device"
@@ -40,10 +61,15 @@ export function StudentDeviceKpiWidget() {
 }
 
 export function StudentProfileDeviceStat() {
-  const { data } = useApi<StudentDeviceSummary>(
+  const { data, loading } = useApi<StudentDeviceSummary>(
     () => api.get<StudentDeviceSummary>("device/summary"),
     []
   );
+
+  if (loading) {
+    return <KpiTileSkeleton />;
+  }
+
   const authorized =
     data?.device && (data.device.status ?? "").toLowerCase() === "active";
 
@@ -59,17 +85,21 @@ export function StudentProfileDeviceStat() {
 }
 
 export function AdminOverviewDeviceKpi({ isAdmin }: { isAdmin: boolean }) {
-  const { data } = useApi<AdminDeviceSummary>(
+  const { data, loading, error } = useApi<AdminDeviceSummary>(
     () => api.get<AdminDeviceSummary>("admin/devices/summary"),
     []
   );
+
+  if (loading) {
+    return <KpiTileSkeleton />;
+  }
 
   return (
     <KpiTile
       label={isAdmin ? "Campus Devices" : "My Devices"}
       value={data ? data.totalDevices : "—"}
       delta={data ? `${data.activeDevices} active` : undefined}
-      context="Authorized classroom hardware"
+      context={error || !data ? "Unavailable" : "Authorized classroom hardware"}
       icon={<Smartphone className="h-4 w-4" />}
       href="/admin/devices"
     />
@@ -77,10 +107,14 @@ export function AdminOverviewDeviceKpi({ isAdmin }: { isAdmin: boolean }) {
 }
 
 export function AdminProfileDeviceStat({ isAdmin }: { isAdmin: boolean }) {
-  const { data } = useApi<AdminDeviceSummary>(
+  const { data, loading } = useApi<AdminDeviceSummary>(
     () => api.get<AdminDeviceSummary>("admin/devices/summary"),
     []
   );
+
+  if (loading) {
+    return <KpiTileSkeleton />;
+  }
 
   return (
     <KpiTile
