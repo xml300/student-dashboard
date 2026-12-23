@@ -624,7 +624,7 @@ adminCoursesRouter.get(
 
   const [course, studentRow, sessions, records] = await Promise.all([
     Courses.getById(courseId),
-    Students.getByStudentId(studentId),
+    Students.getById(studentId),
     getCourseSessionsDesc(courseId),
     Students.getAttendanceRecordsByCourse(studentId, courseId),
   ]);
