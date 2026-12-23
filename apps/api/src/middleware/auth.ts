@@ -7,6 +7,7 @@ import {
   type SessionUser,
 } from "@attendiq/shared";
 import { config } from "@/config";
+import { bindUserToLogger } from "@/middleware/requestContext";
 
 export interface JwtUserPayload {
   id: number;
@@ -143,7 +144,7 @@ export function optionalAuth(
   if (token) {
     const user = verifyAccessToken(token);
     if (user) {
-      req.user = user;
+      bindUserToLogger(req, user);
     }
   }
   next();
@@ -162,7 +163,7 @@ export function requireAuth(
   if (!user) {
     throw new UnauthorizedError("Session expired or invalid");
   }
-  req.user = user;
+  bindUserToLogger(req, user);
   next();
 }
 

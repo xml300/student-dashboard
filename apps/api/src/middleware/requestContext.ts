@@ -1,6 +1,22 @@
 import crypto from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
-import { logger } from "@attendiq/shared";
+import { logger, type SessionUser } from "@attendiq/shared";
+
+export function bindUserToLogger(req: Request, user: SessionUser): void {
+  req.user = user;
+  if (req.log) {
+    req.log = req.log.child({
+      user: {
+        id: user.id,
+        roleId: user.roleId,
+        ...(user.studentId !== undefined ? { studentId: user.studentId } : {}),
+        ...(user.lecturerId !== undefined
+          ? { lecturerId: user.lecturerId }
+          : {}),
+      },
+    });
+  }
+}
 
 function generateRequestId(): string {
   if (typeof crypto.randomUUID === "function") {

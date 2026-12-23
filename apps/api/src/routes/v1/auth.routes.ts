@@ -15,6 +15,7 @@ import {
   setAuthCookies,
   verifyRefreshToken,
 } from "@/middleware/auth";
+import { bindUserToLogger } from "@/middleware/requestContext";
 import { getValidated, validate } from "@/middleware/validate";
 import { loginSchema, signupSchema } from "./auth.schemas";
 
@@ -68,6 +69,7 @@ authRouter.post("/login", validate(loginSchema), async (req, res) => {
     throw new UnauthorizedError("Unable to load user profile");
   }
 
+  bindUserToLogger(req, sessionUser);
   setAuthCookies(res, sessionUser);
   const enabledModules = await getEnabledModules();
   return sendSuccess(res, { user: sessionUser, enabledModules });
@@ -109,6 +111,7 @@ authRouter.post("/signup", validate(signupSchema), async (req, res) => {
     };
   }
 
+  bindUserToLogger(req, sessionUser);
   setAuthCookies(res, sessionUser);
   const enabledModules = await getEnabledModules();
   return sendSuccess(res, { user: sessionUser, enabledModules }, { status: 201 });
@@ -132,6 +135,7 @@ authRouter.post("/refresh", async (req, res) => {
     throw new UnauthorizedError("User not found");
   }
 
+  bindUserToLogger(req, sessionUser);
   setAuthCookies(res, sessionUser);
   const enabledModules = await getEnabledModules();
   return sendSuccess(res, { user: sessionUser, enabledModules });
