@@ -119,14 +119,9 @@ export default function QrProjectorModal({
                 <QrCodeSvg value={qrUrl} size={256} />
               </div>
 
-              <div className="w-full space-y-2">
-                <p className="font-mono-tabular text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
-                  Or enter 6-digit code
-                </p>
-                <div className="font-mono-tabular text-4xl sm:text-5xl font-semibold tracking-[0.22em] text-foreground select-all">
-                  {payload.pin.slice(0, 3)} {payload.pin.slice(3)}
-                </div>
-              </div>
+              <p className="text-xs text-muted-foreground">
+                Students can scan this QR code from the check-in page or their camera app.
+              </p>
 
               <div className="w-full space-y-1.5">
                 <div className="h-2 w-full rounded-full bg-surface-muted overflow-hidden">

@@ -23,7 +23,6 @@ export const markAttendanceSchema = {
     beaconToken: z.string().trim().optional().default(""),
     beaconUuid: z.string().trim().optional().default(""),
     qrToken: z.string().trim().optional().default(""),
-    pin: z.string().trim().optional().default(""),
   }),
 } satisfies ValidationSchemas;
 

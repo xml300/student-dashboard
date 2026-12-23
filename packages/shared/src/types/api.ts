@@ -356,7 +356,6 @@ export interface AdminLectureSessionClosePostResponse {
 export interface AdminLectureSessionQrGetResponse {
   sessionId: number;
   qrPayload: string;
-  pin: string;
   expiresAt: string;
   rotationSeconds: number;
 }
@@ -538,7 +537,6 @@ export interface AttendanceMarkPostRequest {
   beaconToken?: string;
   beaconUuid?: string;
   qrToken?: string;
-  pin?: string;
 }
 
 export interface AttendanceMarkPostResponse {

@@ -24,6 +24,53 @@ import { api } from "@/lib/api";
 import { useSlotRegistry } from "@/hooks/useSlots";
 import { logger } from "@/lib/logger";
 import { SectionHeader, StatusBadge } from "@/components/CivicPrimitives";
+import QrCodeScanner from "@/modules/attendance/components/QrCodeScanner";
+
+const RAW_QR_TOKEN_RE = /^\d+\.\d+\.[A-Za-z0-9_-]+$/;
+
+function parseScannedQr(
+  rawValue: string,
+  expectedSessionId: number
+): { token?: string; error?: string } {
+  const trimmed = rawValue.trim();
+  if (!trimmed) {
+    return { error: "Empty QR code scanned. Please try again." };
+  }
+
+  if (RAW_QR_TOKEN_RE.test(trimmed)) {
+    const tokenSessionId = Number(trimmed.split(".")[0]);
+    if (tokenSessionId !== expectedSessionId) {
+      return {
+        error: `This QR code belongs to Session #${tokenSessionId}, not Session #${expectedSessionId}.`,
+      };
+    }
+    return { token: trimmed };
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    const qrParam = parsed.searchParams.get("qr")?.trim();
+    if (!qrParam) {
+      return {
+        error: "Unrecognized QR code. Please scan the classroom attendance QR code.",
+      };
+    }
+    const pathMatch = parsed.pathname.match(/\/attendance\/(\d+)/);
+    if (pathMatch) {
+      const urlSessionId = Number(pathMatch[1]);
+      if (urlSessionId !== expectedSessionId) {
+        return {
+          error: `This QR code belongs to Session #${urlSessionId}, not Session #${expectedSessionId}.`,
+        };
+      }
+    }
+    return { token: qrParam };
+  } catch {
+    return {
+      error: "Unrecognized QR code. Please scan the classroom attendance QR code.",
+    };
+  }
+}
 
 const validateDeviceAuthorization = async (imageData: string) => {
   try {
@@ -57,8 +104,6 @@ export default function AttendancePage() {
   const [summary, setSummary] = useState<AttendanceSummaryGetResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [pinInput, setPinInput] = useState("");
-  const [qrTokenInput, setQrTokenInput] = useState(qrFromUrl);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     message: string;
@@ -154,15 +199,14 @@ export default function AttendancePage() {
     setTimeout(() => navigate("/dashboard"), 1200);
   };
 
-  const handleQrCheckIn = async (overrideToken?: string) => {
+  const handleQrCheckIn = async (qrToken: string) => {
     if (!currentSession) return;
-    const token = (overrideToken ?? qrTokenInput).trim();
-    const pin = pinInput.replace(/\s+/g, "").trim();
+    const token = qrToken.trim();
 
-    if (!token && !pin) {
+    if (!token) {
       setFeedback({
         type: "error",
-        message: "Enter the 6-digit code shown on the projector or scan the QR code.",
+        message: "Scan the rotating QR code displayed in class.",
       });
       return;
     }
@@ -172,8 +216,7 @@ export default function AttendancePage() {
     try {
       const res = await api.post<AttendanceMarkPostResponse>("/attendance/mark", {
         sessionId: currentSession.id,
-        qrToken: token || undefined,
-        pin: !token ? pin : undefined,
+        qrToken: token,
       });
       handleSuccess(res);
     } catch (error) {
@@ -182,11 +225,24 @@ export default function AttendancePage() {
         message:
           error instanceof Error
             ? error.message
-            : "Could not verify QR code or PIN.",
+            : "Could not verify QR code.",
       });
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleScannedQr = (rawValue: string) => {
+    if (!currentSession) return;
+    const { token, error } = parseScannedQr(rawValue, currentSession.id);
+    if (error || !token) {
+      setFeedback({
+        type: "error",
+        message: error || "Could not read QR code.",
+      });
+      return;
+    }
+    handleQrCheckIn(token);
   };
 
   // Auto-submit if student opened the page by scanning a rotating QR URL
@@ -301,7 +357,7 @@ export default function AttendancePage() {
 
   const methodHeader =
     checkInMethod === "qr"
-      ? { icon: QrCode, label: "Rotating QR / 6-Digit Code" }
+      ? { icon: QrCode, label: "Rotating QR Code" }
       : checkInMethod === "manual"
         ? { icon: ClipboardList, label: "Manual Roll Call" }
         : { icon: Radio, label: "Classroom BLE Beacon" };
@@ -323,7 +379,7 @@ export default function AttendancePage() {
           title="Attendance Check-In"
           subtitle={
             checkInMethod === "qr"
-              ? "Scan the rotating QR code or enter the 6-digit code displayed in class."
+              ? "Scan the rotating QR code displayed in class to mark your attendance."
               : checkInMethod === "manual"
                 ? "Your lecturer is recording attendance manually for this session."
                 : "Verify your physical presence via the classroom Bluetooth Low Energy beacon."
@@ -430,40 +486,11 @@ export default function AttendancePage() {
           )}
 
           {checkInMethod === "qr" ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleQrCheckIn();
-              }}
-              className="space-y-3"
-            >
-              <label className="block space-y-1.5">
-                <span className="text-xs font-medium text-foreground">
-                  6-Digit Projector Code
-                </span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={7}
-                  placeholder="e.g. 482 910"
-                  value={pinInput}
-                  onChange={(e) => {
-                    setPinInput(e.target.value);
-                    setQrTokenInput("");
-                  }}
-                  disabled={!roomOpen || submitting}
-                  className="admin-input font-mono-tabular text-center text-2xl tracking-[0.2em] py-3"
-                />
-              </label>
-              <button
-                type="submit"
-                disabled={!currentSession || !roomOpen || submitting}
-                className="btn-primary w-full min-h-[48px] inline-flex items-center justify-center gap-2 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <QrCode className="h-4 w-4" aria-hidden="true" />
-                <span>{submitting ? "Verifying Code..." : "Submit Check-In Code"}</span>
-              </button>
-            </form>
+            <QrCodeScanner
+              disabled={!currentSession || !roomOpen}
+              submitting={submitting}
+              onScan={handleScannedQr}
+            />
           ) : checkInMethod === "manual" ? (
             <div className="rounded-[6px] border border-border bg-surface-muted/50 p-4 text-xs text-muted-foreground leading-relaxed">
               Self check-in is disabled for this session. Your lecturer or teaching assistant will record attendance directly in the roll.
@@ -489,7 +516,7 @@ export default function AttendancePage() {
             />
             <p className="leading-relaxed">
               {checkInMethod === "qr"
-                ? "Codes rotate automatically every few seconds to verify in-person classroom presence."
+                ? "QR codes rotate automatically every few seconds to verify in-person classroom presence."
                 : checkInMethod === "manual"
                   ? "Manual roll call updates appear in your attendance history as soon as your lecturer saves them."
                   : "Keep Bluetooth enabled and stay inside the lecture hall while AttendIQ verifies the classroom beacon UUID."}

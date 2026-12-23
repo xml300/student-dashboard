@@ -181,7 +181,7 @@ export default function RecurringSchedulesPanel({
             className="admin-input text-xs"
           >
             <option value="ble">BLE Beacon</option>
-            <option value="qr">Rotating QR / PIN</option>
+            <option value="qr">Rotating QR Code</option>
             <option value="manual">Manual Roll Call</option>
           </select>
         </label>

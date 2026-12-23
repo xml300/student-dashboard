@@ -337,7 +337,7 @@ attendanceRouter.post(
   async (req, res) => {
     const user = req.user!;
     const {
-      body: { sessionId, beaconToken, beaconUuid, qrToken, pin },
+      body: { sessionId, beaconToken, beaconUuid, qrToken },
     } = getValidated(req, markAttendanceSchema);
 
   const session = await LectureSessions.getById(sessionId);
@@ -414,12 +414,12 @@ attendanceRouter.post(
     const verification = verifySessionQrProof(
       session.id,
       session.qrSecret,
-      { qrToken, pin },
+      { qrToken },
       session.qrRotationSeconds ?? DEFAULT_QR_ROTATION_SECONDS
     );
     if (!verification.valid) {
       throw new ForbiddenError(
-        verification.reason || "Invalid or expired QR code or PIN"
+        verification.reason || "Invalid or expired QR code"
       );
     }
   }
